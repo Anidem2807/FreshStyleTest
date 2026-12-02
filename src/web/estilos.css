@@ -365,13 +365,16 @@ dialog.dialogo::backdrop { overflow: hidden; overscroll-behavior: contain; backg
 /* ---------- Snackbar ---------- */
 
 .snackbar {
-  position: fixed; left: 50%; bottom: calc(var(--nav-h) + 16px); z-index: 60; translate: -50% 16px; opacity: 0;
-  display: flex; align-items: center; gap: 12px; min-height: 48px; max-width: calc(100% - 32px); padding: 12px 16px;
-  border-radius: var(--shape-xs); background: var(--inverse-surface); color: var(--inverse-on-surface); font-size: 0.875rem;
-  box-shadow: 0 3px 6px rgb(0 0 0 / 0.3); pointer-events: none;
+  position: fixed; inset: auto auto calc(var(--nav-h) + 16px) 50%; margin: 0; border: 0; z-index: 60; translate: -50% 16px; opacity: 0;
+  display: flex; align-items: center; gap: 12px; min-height: 48px; width: max-content; max-width: calc(100% - 32px); padding: 12px 16px; overflow: visible;
+  border-radius: var(--shape-xs); background: var(--inverse-surface); color: var(--inverse-on-surface); font: 500 0.9375rem/1.4 Inter, sans-serif;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45); pointer-events: none;
   transition: opacity var(--dur-short) linear, translate var(--dur-medium) var(--emph-dec);
 }
 .snackbar.ver { opacity: 1; translate: -50% 0; pointer-events: auto; }
+/* Con una hoja abierta, el aviso sale arriba para no tapar sus botones. */
+body:has(dialog[open]) .snackbar { inset: calc(16px + var(--safe-t)) auto auto 50%; translate: -50% -16px; }
+body:has(dialog[open]) .snackbar.ver { translate: -50% 0; }
 body.sin-nav .snackbar { bottom: calc(24px + var(--safe-b)); }
 
 /* ---------- Carga ---------- */

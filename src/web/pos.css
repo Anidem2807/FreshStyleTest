@@ -122,3 +122,13 @@ body:has(.barra-carrito.sin-nav) .snackbar { bottom: calc(96px + var(--safe-b));
 .fab-fijo { position: fixed; right: max(16px, calc(50% - 364px)); bottom: calc(var(--nav-h) + 16px); z-index: 25; }
 .pantalla:has(.fab-fijo) { padding-bottom: calc(var(--nav-h) + 96px); }
 .fila-num { display: grid; grid-template-columns: 96px 1fr; gap: 12px; }
+
+/* Tamaños del catálogo público: el elegido se marca y muestra su cantidad */
+div.tamano { padding: 0; overflow: hidden; gap: 0; transition: box-shadow var(--dur-short) var(--emph); }
+div.tamano .agregar { display: grid; gap: 2px; padding: 12px 16px; min-height: 64px; text-align: start; color: inherit; width: 100%; }
+div.tamano.elegido { box-shadow: inset 0 0 0 2px var(--primary); }
+div.tamano .stepper { margin: 0 8px 8px; justify-content: space-between; background: rgb(0 0 0 / 0.2); }
+div.tamano .stepper b { @media (prefers-reduced-motion: no-preference) { animation: salta var(--dur-medium) var(--emph-dec); } }
+.stepper.compacto button { width: 40px; height: 40px; }
+.detalle-foto.compacta { max-height: 32dvh; }
+.tamanos { align-items: start; }

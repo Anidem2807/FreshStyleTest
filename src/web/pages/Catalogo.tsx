@@ -35,11 +35,14 @@ function mensaje(nombre: string) {
   return [`Hola ${nombre}, quiero pedir estos perfumes FreshStyle:`, '', ...lineas, '', `Total: ${dinero(totalPedido.value)}`].join('\n');
 }
 
+const enPedido = (id: string, ml?: number) => pedido.value.filter((l) => l.id.startsWith(`${id}:`) && (ml === undefined || l.ml === ml)).reduce((n, l) => n + l.cantidad, 0);
+
 export function CatalogoPublico() {
   const [q, setQ] = useState('');
   const [filtro, setFiltro] = useState('Todos');
   const [detalle, setDetalle] = useState<Perfume | null>(null);
   const [verPedido, setVerPedido] = useState(false);
+  const [late, setLate] = useState(0);
 
   useEffect(() => void cargarCatalogo(), []);
   const c = catalogo.value;
@@ -85,6 +88,7 @@ export function CatalogoPublico() {
                 <span class="foto">
                   <img src={p.imagen || '/icon-192.png'} alt="" loading="lazy" decoding="async" />
                   <span class="codigo">{p.codigo}</span>
+                  {enPedido(p.id) > 0 && <span class="cuenta" key={enPedido(p.id)} aria-label={`${enPedido(p.id)} en tu pedido`}>{enPedido(p.id)}</span>}
                 </span>
                 <span class="meta">
                   <small>{p.genero}{p.mas_vendido ? ' · Top' : ''}</small>
@@ -99,7 +103,7 @@ export function CatalogoPublico() {
       </div>
 
       {piezasPedido.value > 0 && (
-        <div class="barra-carrito sin-nav">
+        <div class={`barra-carrito sin-nav ${late ? 'late' : ''}`} key={late}>
           <div class="resumen">
             <b>{dinero(totalPedido.value)}</b>
             <small>{piezasPedido.value} {piezasPedido.value === 1 ? 'pieza' : 'piezas'}</small>
@@ -108,20 +112,39 @@ export function CatalogoPublico() {
         </div>
       )}
 
-      <Hoja abierta={!!detalle} onCerrar={() => setDetalle(null)} titulo={detalle ? `#${detalle.codigo} ${detalle.nombre}` : ''}>
+      <Hoja abierta={!!detalle} onCerrar={() => setDetalle(null)} titulo={detalle ? `#${detalle.codigo} ${detalle.nombre}` : ''}
+        pie={piezasPedido.value > 0 && (
+          <button type="button" class="btn filled grande ancho tocable" onClick={() => { setDetalle(null); setVerPedido(true); }}>
+            Ver pedido · {piezasPedido.value} {piezasPedido.value === 1 ? 'pieza' : 'piezas'} · {dinero(totalPedido.value)}
+          </button>
+        )}>
         {detalle && (
           <>
-            <img class="detalle-foto" src={detalle.imagen || '/icon-192.png'} alt="" />
+            <img class="detalle-foto compacta" src={detalle.imagen || '/icon-192.png'} alt="" />
             <p class="muted" style="margin:0">{detalle.genero} · {detalle.familias.join(', ')}</p>
-            {detalle.descripcion && <p style="margin:0">{detalle.descripcion}</p>}
             <div class="tamanos">
-              {presentaciones.value.map((pr) => (
-                <button key={pr.ml} type="button" class="tamano tocable" onClick={() => { sumar(detalle, pr.ml); vibrar(); toast(`Agregado: ${pr.ml} ml`); }}>
-                  <small>{pr.ml} ml</small>
-                  <b>{dinero(precioDe(detalle, pr.ml))}</b>
-                </button>
-              ))}
+              {presentaciones.value.map((pr) => {
+                const n = enPedido(detalle.id, pr.ml);
+                return (
+                  <div key={pr.ml} class={`tamano ${n ? 'elegido' : ''}`}>
+                    <button type="button" class="tocable agregar" onClick={() => { sumar(detalle, pr.ml); vibrar(); setLate((x) => x + 1); toast(`Agregaste ${detalle.nombre} ${pr.ml} ml (${n + 1} en tu pedido)`); }}
+                      aria-label={`Agregar ${pr.ml} ml, ${dinero(precioDe(detalle, pr.ml))}`}>
+                      <small>{pr.ml} ml</small>
+                      <b>{dinero(precioDe(detalle, pr.ml))}</b>
+                    </button>
+                    {n > 0 && (
+                      <div class="stepper compacto" role="group" aria-label={`${pr.ml} ml en tu pedido`}>
+                        <button type="button" class="tocable" aria-label="Uno menos" onClick={() => sumar(detalle, pr.ml, -1)}><Icono n={n === 1 ? 'basura' : 'menos'} /></button>
+                        <b aria-live="polite" key={n}>{n}</b>
+                        <button type="button" class="tocable" aria-label="Uno más" onClick={() => { sumar(detalle, pr.ml); setLate((x) => x + 1); }}><Icono n="mas" /></button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
+            <p class="muted" style="margin:0;font-size:.875rem">Toca un tamaño para agregarlo. Ajusta la cantidad con − y +.</p>
+            {detalle.descripcion && <p style="margin:0">{detalle.descripcion}</p>}
             <p class="muted" style="margin:0;font-size:.875rem">¿Traes tu frasco FreshStyle? Al rellenarlo te hacemos descuento.</p>
           </>
         )}
