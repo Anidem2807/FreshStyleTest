@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { supabase, cargarPerfil, sesion } from '../api';
 import { Barra } from '../components/Barra';
+import { Marca } from '../components/Marca';
 
 export function Entrar() {
   const { route } = useLocation();
@@ -33,6 +34,7 @@ export function Entrar() {
     <main class="pantalla sin-nav">
       <Barra titulo="Acceso del equipo" atras="/" />
       <div class="contenido entra" style="max-width:440px">
+        <p style="text-align:center;margin:8px 0 24px"><Marca v="snoop" /></p>
         <form class="form" onSubmit={enviar} aria-describedby={error ? 'err' : undefined}>
           <label class="campo">
             <span>Correo</span>

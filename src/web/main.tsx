@@ -6,6 +6,8 @@ import './estilos.css';
 import './pos.css';
 import './agenda.css';
 import './sobrio.css';
+import './marca.css';
+import './movimiento.css';
 import { iniciarSesion, perfil, sesion } from './api';
 import { Cargando } from './components/Barra';
 import { NavBar } from './components/NavBar';

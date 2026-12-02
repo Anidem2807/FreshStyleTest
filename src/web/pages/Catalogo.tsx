@@ -3,6 +3,7 @@ import { signal, computed } from '@preact/signals';
 import { Barra, Cargando } from '../components/Barra';
 import { Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
+import { Compartir } from '../components/Compartir';
 import { toast } from '../components/toast';
 import { vibrar } from '../components/ripple';
 import { dinero } from '../formato';
@@ -39,6 +40,7 @@ const enPedido = (id: string, ml?: number) => pedido.value.filter((l) => l.id.st
 
 export function CatalogoPublico() {
   const [q, setQ] = useState('');
+  const [qr, setQr] = useState(false);
   const [filtro, setFiltro] = useState('Todos');
   const [detalle, setDetalle] = useState<Perfume | null>(null);
   const [verPedido, setVerPedido] = useState(false);
@@ -58,7 +60,10 @@ export function CatalogoPublico() {
 
   return (
     <main class="pantalla sin-nav">
-      <Barra titulo="Perfumes FreshStyle" atras="/" />
+      <Barra titulo="Perfumes FreshStyle" marca="fresh" atras="/">
+        <button type="button" class="icon-btn tocable" aria-label="Compartir catálogo" onClick={() => setQr(true)}><Icono n="compartir" /></button>
+      </Barra>
+      <Compartir abierta={qr} onCerrar={() => setQr(false)} inicial="catalogo" />
       <div class="contenido">
         <div class="cabecera-pos" style="top:calc(64px + var(--safe-t));padding-top:8px">
           <search>

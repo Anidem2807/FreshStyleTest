@@ -1,0 +1,143 @@
+/* SNOOPSTYLE · responsivo (teléfono, tablet y escritorio) y animaciones.
+   Todo lo que se mueve respeta prefers-reduced-motion. */
+
+/* ======================= Responsivo ======================= */
+
+/* Tablet: portada en dos columnas y rejillas más holgadas */
+@media (min-width: 600px) {
+  .portada { grid-template-columns: 1fr 1fr; }
+  .portada .grande { flex-direction: column; align-items: flex-start; min-height: 200px; }
+  .banda-marca { padding: 40px 16px 32px; }
+  .horas { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+  .galeria { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* Escritorio y tablet horizontal: riel de navegación a la izquierda, contenido más ancho */
+@media (min-width: 840px) {
+  :root { --riel: 88px; }
+  .nav-bar {
+    inset: 0 auto 0 0; width: var(--riel); height: auto; flex-direction: column; justify-content: center; gap: 12px;
+    padding: var(--safe-t) 0 var(--safe-b); box-shadow: 1px 0 0 var(--borde);
+  }
+  .nav-bar a { flex: none; min-height: 64px; }
+  .pantalla:has(.nav-bar), .pantalla:has(+ .nav-bar), body:has(.nav-bar) .pantalla { padding-inline-start: var(--riel); padding-bottom: 32px; }
+  body:has(.nav-bar) .barra-carrito, body:has(.nav-bar) .fab-fijo { margin-inline-start: calc(var(--riel) / 2); }
+  .contenido:has(.rejilla, .mosaicos, .kpis, .galeria) { max-width: 1120px; padding-inline: 24px; }
+  .rejilla { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+  .mosaicos { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .kpis { grid-template-columns: repeat(4, 1fr); }
+  .kpis .kpi.ancho { grid-column: span 2; grid-row: span 2; align-content: center; }
+  .kpis .kpi.ancho b { font-size: 2.5rem; }
+  .galeria { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .galeria > * { border-radius: var(--shape-md); overflow: hidden; }
+  /* Las hojas se vuelven diálogo centrado */
+  dialog.hoja { inset: 0; margin: auto; max-width: 560px; max-height: 86dvh; border: 1px solid var(--borde); border-radius: var(--shape-xl); translate: 0 24px; opacity: 0;
+    transition-property: translate, opacity, display, overlay; }
+  dialog.hoja[open] { translate: 0 0; opacity: 1; }
+  @starting-style { dialog.hoja[open] { translate: 0 24px; opacity: 0; } }
+  .hoja .asa { display: none; }
+  .banda-marca { padding: 56px 24px 44px; }
+  .logo.grande { font-size: 4.5rem; }
+}
+
+/* Pantallas grandes: la reserva y Finanzas aprovechan el ancho */
+@media (min-width: 1024px) {
+  .contenido { max-width: 860px; }
+  .portada .grande { min-height: 240px; }
+  .lista.tendencia { display: grid; grid-template-columns: 1fr 1fr; }
+  .lista.tendencia > * + * { border-top: 0; }
+  .lista.tendencia > * { border-bottom: 1px solid var(--borde); }
+  .lista.tendencia > :nth-child(odd) { border-inline-end: 1px solid var(--borde); }
+}
+
+/* ======================= Animaciones ======================= */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Entradas escalonadas: cada elemento llega un poco después del anterior */
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > * {
+    animation: aparece 420ms var(--emph-dec) both;
+    animation-delay: calc(min(var(--i, 0), 12) * 40ms);
+  }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(1) { --i: 0; }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(2) { --i: 1; }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(3) { --i: 2; }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(4) { --i: 3; }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(5) { --i: 4; }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(6) { --i: 5; }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(7) { --i: 6; }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(8) { --i: 7; }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(9) { --i: 8; }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(10) { --i: 9; }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(11) { --i: 10; }
+  :is(.rejilla, .mosaicos, .kpis, .portada, .lista, .horas, .galeria, .servicios, .chips.envolver) > :nth-child(n+12) { --i: 11; }
+  .franja { animation: aparece 420ms var(--emph-dec) both; }
+  .franja + .franja { animation-delay: 120ms; }
+  .franja + .franja + .franja { animation-delay: 240ms; }
+  .calendario .celda { animation: aparece-chico 360ms var(--emph-dec) both; animation-delay: calc(var(--col, 0) * 25ms); }
+
+  /* Letrero: flores de lis que entran girando, brillo metálico que barre las letras y chispas que suben */
+  .banda-marca .logo .lis { animation: lis-entra 900ms var(--emph-dec) both, lis-late 3.2s 900ms ease-in-out infinite alternate; }
+  .banda-marca .logo .lis.espejo { animation-name: lis-entra-espejo, lis-late; }
+  .banda-marca .logo b {
+    background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.95) 48%, transparent 60%), var(--plata);
+    background-size: 260% 100%, 100% 100%; background-repeat: no-repeat;
+    -webkit-background-clip: text; background-clip: text;
+    animation: letrero-entra 800ms var(--emph-dec) both, brillo-metal 5s 1s ease-in-out infinite;
+  }
+  .banda-marca .logo small { animation: aparece 600ms 450ms var(--emph-dec) both; }
+  .banda-marca p { animation: aparece 600ms 600ms var(--emph-dec) both; }
+  .chispas i { animation: chispa var(--t) var(--d) linear infinite; }
+
+  /* El logotipo viaja de la portada a la barra de la sección (view transition) */
+  ::view-transition-group(marca) { animation-duration: 520ms; animation-timing-function: var(--emph); }
+
+  /* Microinteracciones */
+  .btn, .chip, .hora, .celda, .dia, .mosaico, .portada .grande, .servicio, .icon-btn, .fab, .rejilla > * {
+    transition: scale 160ms var(--emph), translate 220ms var(--emph), border-color 220ms var(--emph), box-shadow 220ms var(--emph), background-color 220ms var(--emph);
+  }
+  :is(.btn, .chip, .hora, .celda, .dia, .icon-btn, .fab):active { scale: 0.95; }
+  :is(.mosaico, .portada .grande, .servicio, .rejilla > *):active { scale: 0.98; }
+  .chip[aria-pressed='true'] svg.i, .segmentado button[aria-pressed='true'] svg.i { animation: pop 300ms var(--emph-dec); }
+  .hora:has(input:checked), .celda:has(input:checked), .dia:has(input:checked) { animation: pop 320ms var(--emph-dec); }
+  .franja h3 svg.i { animation: icono-franja 2.4s ease-in-out infinite alternate; }
+  .franja.noche h3 svg.i { animation-name: icono-luna; }
+  .kpi b { animation: cifra 700ms var(--emph-dec) both; animation-delay: inherit; }
+  .vacio::before { animation: lis-late 3s ease-in-out infinite alternate; }
+}
+
+/* Levantar tarjetas al pasar el mouse (solo con mouse) */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.mosaico, .portada .grande, .servicio, .rejilla > *):hover {
+    translate: 0 -3px; border-color: color-mix(in srgb, var(--primary) 45%, var(--borde));
+    box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--primary) 35%, transparent);
+  }
+  .portada .perfumeria:hover { border-color: color-mix(in srgb, var(--brasa) 50%, var(--borde)); box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--brasa) 40%, transparent); }
+  .portada .grande:hover .ico { animation: pop 380ms var(--emph-dec); }
+}
+
+.banda-marca .logo { view-transition-name: marca; }
+.app-bar .logo { view-transition-name: marca; }
+
+.chispas { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.chispas i {
+  position: absolute; bottom: -6px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%;
+  background: #ffb47a; box-shadow: 0 0 6px 1px #ff7a2e; opacity: 0;
+}
+.banda-marca.v-renew .chispas i { background: #cfe3fd; box-shadow: 0 0 6px 1px #6aa8f0; }
+
+@keyframes aparece { from { opacity: 0; translate: 0 14px; scale: 0.98; } }
+@keyframes aparece-chico { from { opacity: 0; scale: 0.85; } }
+@keyframes pop { 0% { scale: 1; } 40% { scale: 1.08; } 100% { scale: 1; } }
+@keyframes lis-entra { from { opacity: 0; rotate: -35deg; scale: 0.4; translate: 30px 0; } }
+@keyframes lis-entra-espejo { from { opacity: 0; rotate: 35deg; scale: 0.4; translate: -30px 0; } }
+@keyframes lis-late { to { filter: drop-shadow(0 0 0.35em color-mix(in srgb, var(--acento, var(--primary)) 70%, transparent)); } }
+@keyframes letrero-entra { from { opacity: 0; letter-spacing: 0.12em; filter: blur(6px); } }
+@keyframes brillo-metal { 0%, 55% { background-position: 130% 0, 0 0; } 100% { background-position: -40% 0, 0 0; } }
+@keyframes chispa {
+  0% { opacity: 0; translate: 0 0; }
+  15% { opacity: 1; }
+  100% { opacity: 0; translate: 18px -190px; scale: 0.3; }
+}
+@keyframes icono-franja { to { rotate: 18deg; scale: 1.08; } }
+@keyframes icono-luna { to { rotate: -14deg; translate: 0 -1px; } }
+@keyframes cifra { from { opacity: 0; translate: 0 8px; filter: blur(4px); } }

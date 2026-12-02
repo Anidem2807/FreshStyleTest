@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { api, perfil, salir } from '../api';
 import { Barra } from '../components/Barra';
 import { Icono } from '../components/Icono';
+import { Compartir } from '../components/Compartir';
 import { PERMISOS } from '../../shared/tipos';
 
 const MODULOS = [
@@ -21,12 +22,16 @@ export function Equipo() {
   const p = perfil.value!;
   const permitidos = [...PERMISOS[p.rol], ...(p.rol === 'admin' ? ['inventario'] : p.permisos ?? [])];
   const [bajos, setBajos] = useState(0);
+  const [qr, setQr] = useState(false);
   useEffect(() => {
     if (permitidos.includes('inventario')) api<{ porAgotarse: number }>('/api/inventario/alertas').then((r) => setBajos(r.porAgotarse)).catch(() => {});
   }, []);
   return (
     <main class="pantalla">
       <Barra titulo={`Hola, ${p.nombre.split(' ')[0]}`}>
+        <button class="icon-btn tocable" onClick={() => setQr(true)} aria-label="Compartir catálogo o reservas con QR">
+          <Icono n="qr" />
+        </button>
         <button class="icon-btn tocable" onClick={salir} aria-label="Salir">
           <Icono n="salir" />
         </button>
@@ -48,7 +53,13 @@ export function Equipo() {
             </a>
           ))}
         </div>
+        <button type="button" class="banda-compartir tocable" onClick={() => setQr(true)}>
+          <Icono n="qr" />
+          <span><b>QR para el tianguis</b><small>Catálogo de perfumes o reservas, para escanear, copiar o imprimir</small></span>
+          <Icono n="siguiente" />
+        </button>
       </div>
+      <Compartir abierta={qr} onCerrar={() => setQr(false)} elegir inicial={permitidos.includes('pos') ? 'catalogo' : 'reservar'} />
     </main>
   );
 }

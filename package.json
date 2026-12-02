@@ -19,7 +19,8 @@
     "@supabase/supabase-js": "2.119.0",
     "hono": "4.13.18",
     "preact": "10.29.8",
-    "preact-iso": "2.12.2"
+    "preact-iso": "2.12.2",
+    "uqr": "^0.1.2"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261114.1",

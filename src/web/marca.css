@@ -1,0 +1,130 @@
+/* SNOOPSTYLE · identidad: letra gótica, flores de lis y brasa (del letrero original de FreshStyle). */
+:root {
+  --brasa: #f2894a;
+  --brasa-fondo: #f2894a;
+  --plata: linear-gradient(180deg, #ffffff 0%, #d4d4d8 42%, #8b8b94 58%, #e4e4e7 100%);
+  --gotica: 'New Rocker', 'Cinzel', serif;
+  --manana: #fbbf24;
+  --tarde: var(--brasa);
+  --noche: var(--primary);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --brasa: #c2410c;
+    --plata: linear-gradient(180deg, #3f3f46 0%, #18181b 55%, #52525b 100%);
+    --manana: #b45309;
+  }
+}
+
+/* ---------- Logotipo ---------- */
+.logo { display: inline-flex; align-items: center; gap: 0.35em; line-height: 1; color: var(--on-surface); }
+.logo .letrero { display: grid; justify-items: center; gap: 0.18em; }
+.logo b {
+  font: 400 1em/1 var(--gotica); letter-spacing: 0.01em; white-space: nowrap;
+  background: var(--plata); -webkit-background-clip: text; background-clip: text; color: transparent;
+  padding-block-end: 0.06em;
+}
+.logo small {
+  display: flex; align-items: center; gap: 0.5em; width: 100%;
+  font: 600 0.26em/1 Cinzel, serif; letter-spacing: 0.18em; text-transform: uppercase; color: var(--acento); white-space: nowrap;
+}
+.logo small::before, .logo small::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
+.logo .lis { width: 0.95em; height: 1.1em; fill: var(--acento); filter: drop-shadow(0 0 0.15em color-mix(in srgb, var(--acento) 45%, transparent)); flex: none; }
+.logo .lis.espejo { transform: scaleX(-1); }
+.logo.chica { font-size: 1.6rem; }
+.logo.chica .lis { width: 0.7em; height: 0.8em; }
+.logo.mediana { font-size: 2.25rem; }
+.logo.grande { font-size: clamp(2.2rem, 10.5vw, 3.6rem); }
+
+.v-snoop { --acento: var(--primary); }
+.v-fresh { --acento: var(--brasa); }
+.v-renew { --acento: var(--primary); }
+.v-snoop .lis { fill: color-mix(in srgb, var(--primary) 55%, var(--brasa)); }
+
+/* ---------- Banda sobre brasa (siempre oscura, como el letrero) ---------- */
+.banda-marca {
+  --plata: linear-gradient(180deg, #ffffff 0%, #d4d4d8 42%, #8b8b94 58%, #e4e4e7 100%);
+  --brasa: #f2894a;
+  --primary: #a0cafc;
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; justify-items: center; gap: 10px; padding: 28px 12px 24px;
+  border-radius: var(--shape-xl); border: 1px solid #27272a; color: #fafafa;
+  background:
+    radial-gradient(120% 80% at 50% 115%, color-mix(in srgb, var(--acento) 38%, transparent), transparent 62%),
+    radial-gradient(60% 50% at 12% 0%, rgb(120 40 20 / 0.35), transparent 70%),
+    radial-gradient(60% 50% at 88% 10%, rgb(90 30 60 / 0.3), transparent 70%),
+    linear-gradient(180deg, #0d0b0c, #120c0b);
+}
+/* Chispas de brasa */
+.banda-marca::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0.85;
+  background:
+    radial-gradient(1.5px 1.5px at 8% 72%, #ffb47a, transparent), radial-gradient(1px 1px at 17% 38%, #ff9b5c, transparent),
+    radial-gradient(2px 2px at 27% 86%, #ffc48f, transparent), radial-gradient(1px 1px at 36% 20%, #ff8a4c, transparent),
+    radial-gradient(1.5px 1.5px at 46% 64%, #ffb47a, transparent), radial-gradient(1px 1px at 58% 30%, #ffa066, transparent),
+    radial-gradient(2px 2px at 66% 80%, #ff9b5c, transparent), radial-gradient(1px 1px at 74% 46%, #ffc48f, transparent),
+    radial-gradient(1.5px 1.5px at 84% 70%, #ff8a4c, transparent), radial-gradient(1px 1px at 92% 26%, #ffb47a, transparent),
+    radial-gradient(1px 1px at 52% 92%, #ffd2a8, transparent), radial-gradient(1.5px 1.5px at 4% 18%, #ff9b5c, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .banda-marca::before { animation: chispas 6s ease-in-out infinite alternate; }
+  @keyframes chispas { from { opacity: 0.55; translate: 0 2px; } to { opacity: 0.95; translate: 0 -3px; } }
+}
+.banda-marca .logo { color: #fafafa; }
+.banda-marca p { margin: 0; color: #a1a1aa; font-size: 0.875rem; text-align: center; }
+
+/* ---------- Adorno separador ---------- */
+.adorno { display: flex; align-items: center; gap: 10px; color: var(--outline); margin: 8px 0; }
+.adorno span { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--borde) 30%, var(--borde) 70%, transparent); }
+.adorno .lis { width: 18px; height: 18px; fill: currentColor; }
+
+/* ---------- Barra superior con logotipo ---------- */
+.app-bar .logo { font-size: 1.55rem; margin-inline-start: 4px; }
+.app-bar .logo small { display: none; }
+.app-bar .logo .lis { width: 0.62em; height: 0.75em; }
+
+/* ---------- Estados vacíos con flor de lis ---------- */
+.vacio::before {
+  content: ''; display: block; width: 36px; height: 36px; margin: 0 auto 12px; background: var(--outline-variant);
+  -webkit-mask: var(--lis-svg) center / contain no-repeat; mask: var(--lis-svg) center / contain no-repeat;
+}
+:root { --lis-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c1.9 2.3 2.8 4.6 2.4 6.9-.3 1.9-1.3 3.4-2.4 4.7-1.1-1.3-2.1-2.8-2.4-4.7C9.2 6.1 10.1 3.8 12 1.5ZM10.7 14.3C9.3 11.6 7.3 10 5.2 10.2 3.1 10.4 1.8 12.1 2 14c.2 1.7 1.7 2.8 3.2 2.4-1-.6-1.5-1.6-1.1-2.6.5-1.1 1.9-1.4 3.2-.8 1.2.6 2 1.6 2.4 2.5ZM13.3 14.3c1.4-2.7 3.4-4.3 5.5-4.1 2.1.2 3.4 1.9 3.2 3.8-.2 1.7-1.7 2.8-3.2 2.4 1-.6 1.5-1.6 1.1-2.6-.5-1.1-1.9-1.4-3.2-.8-1.2.6-2 1.6-2.4 2.5ZM7.4 14.6h9.2a.95.95 0 0 1 0 1.9H7.4a.95.95 0 0 1 0-1.9ZM12 17c-.8 1.8-2 3-3.6 3.6 1.5.3 2.7.9 3.6 1.9.9-1 2.1-1.6 3.6-1.9-1.6-.6-2.8-1.8-3.6-3.6Z'/%3E%3C/svg%3E"); }
+
+/* ---------- Mañana, tarde y noche ---------- */
+.franja.manana h3 svg.i { color: var(--manana); }
+.franja.tarde h3 svg.i { color: var(--tarde); }
+.franja.noche h3 svg.i { color: var(--noche); }
+
+/* ---------- Portada ---------- */
+.portada .grande .nombre-marca { font: 400 1.5rem/1.1 var(--gotica); letter-spacing: 0.01em; background: var(--plata); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.portada .perfumeria .ico { color: var(--brasa); }
+
+/* ---------- Compartir con QR ---------- */
+.compartir { display: grid; gap: 12px; padding: 0 16px 16px; }
+.tarjeta-qr {
+  display: grid; justify-items: center; gap: 14px; padding: 20px 16px; cursor: zoom-in;
+  border-radius: var(--shape-xl); border: 1px solid #27272a; color: #fafafa;
+  --plata: linear-gradient(180deg, #ffffff 0%, #d4d4d8 42%, #8b8b94 58%, #e4e4e7 100%); --brasa: #f2894a; --primary: #a0cafc;
+  background: radial-gradient(120% 70% at 50% 120%, color-mix(in srgb, var(--acento) 35%, transparent), transparent 62%), linear-gradient(180deg, #0d0b0c, #140c0b);
+}
+.tarjeta-qr .logo { font-size: 1.9rem; color: #fafafa; }
+.tarjeta-qr .qr { width: min(240px, 70vw); height: auto; border-radius: 12px; box-shadow: 0 12px 40px -12px color-mix(in srgb, var(--acento) 60%, transparent); }
+.tarjeta-qr p { margin: 0; color: #d4d4d8; text-align: center; font-weight: 500; }
+.tarjeta-qr:fullscreen { cursor: default; place-content: center; border: 0; border-radius: 0; gap: 4vh; }
+.tarjeta-qr:fullscreen .qr { width: min(70vmin, 520px); }
+.tarjeta-qr:fullscreen .logo { font-size: clamp(2.5rem, 8vmin, 4.5rem); }
+.tarjeta-qr:fullscreen p { font-size: 1.4rem; }
+.enlace-copiar { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border: 1px solid var(--borde); border-radius: var(--shape-md); background: var(--surface-container-low); }
+.enlace-copiar > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-surface-variant); font-size: 0.9375rem; }
+.enlace-copiar .btn { min-height: 40px; padding: 0 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .tarjeta-qr .qr { animation: aparece 500ms 120ms var(--emph-dec) both; }
+}
+.banda-compartir {
+  display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 16px; padding: 16px; text-align: start; color: #fafafa;
+  border: 1px solid #27272a; border-radius: var(--shape-lg);
+  background: radial-gradient(90% 120% at 100% 100%, rgb(242 137 74 / 0.28), transparent 60%), linear-gradient(180deg, #0d0b0c, #140c0b);
+}
+.banda-compartir > svg.i:first-child { width: 32px; height: 32px; color: #f2894a; }
+.banda-compartir span { flex: 1; display: grid; gap: 2px; }
+.banda-compartir small { color: #a1a1aa; }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Icono } from './Icono';
+import { Marca, type Variante } from './Marca';
 
 /** Barra superior M3 (small). Se eleva de tono al desplazar. */
-export function Barra({ titulo, atras, onAtras, children }: { titulo: string; atras?: string; onAtras?: () => void; children?: ComponentChildren }) {
+export function Barra({ titulo, atras, onAtras, marca, children }: { titulo: string; atras?: string; onAtras?: () => void; marca?: Variante; children?: ComponentChildren }) {
   const elevada = useDesplazado();
   return (
     <header class={`app-bar ${elevada ? 'elevada' : ''}`}>
@@ -18,7 +19,7 @@ export function Barra({ titulo, atras, onAtras, children }: { titulo: string; at
       ) : (
         <span style="width:4px" />
       )}
-      <h1 tabIndex={-1}>{titulo}</h1>
+      {marca ? <h1 tabIndex={-1} class="con-marca"><span class="sr">{titulo}</span><Marca v={marca} tam="chica" giro={false} /></h1> : <h1 tabIndex={-1}>{titulo}</h1>}
       {children}
     </header>
   );

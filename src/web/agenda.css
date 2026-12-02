@@ -50,7 +50,9 @@ fieldset.paso { border: 0; margin: 0; min-width: 0; }
 
 /* Horarios */
 .franja { display: grid; gap: 8px; }
-.franja h3 { margin: 4px 0 0; font: 600 0.8125rem/1.25rem Inter, sans-serif; color: var(--on-surface-variant); }
+.franja h3 { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font: 600 0.875rem/1.25rem Inter, sans-serif; color: var(--on-surface); }
+.franja h3 svg.i { width: 20px; height: 20px; color: var(--brasa); }
+.franja h3 small { margin-inline-start: auto; font-weight: 500; color: var(--on-surface-variant); }
 .horas { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .hora {
   min-height: 48px; display: grid; place-items: center; border-radius: var(--shape-sm); border: 1px solid var(--outline-variant);

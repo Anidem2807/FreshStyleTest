@@ -4,6 +4,7 @@ import { api } from '../api';
 import { Barra } from '../components/Barra';
 import { Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
+import { Compartir } from '../components/Compartir';
 import { toast } from '../components/toast';
 import { vibrar } from '../components/ripple';
 import { dinero } from '../formato';
@@ -17,6 +18,7 @@ import { capital, diaCorto, diaLargo, duracionTxt, horaCita, horaDe, numDia } fr
 interface Dia { dia: string; libres: number; lleno?: boolean }
 interface Foto { id: string; imagen: string; servicio_id: string | null; descripcion: string }
 type Paso = 1 | 2 | 3 | 4;
+const FRANJA_ICONO: Record<string, string> = { Mañana: 'manana', Tarde: 'tarde', Noche: 'noche' };
 const TITULOS = ['Elige el servicio', 'Elige el día', 'Elige la hora', 'Tus datos'];
 const SEMANA_CORTA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
@@ -53,6 +55,7 @@ export function Reservar() {
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [verFoto, setVerFoto] = useState<Foto | null>(null);
   const [anotado, setAnotado] = useState('');
+  const [qr, setQr] = useState(false);
   const guardado = useMemo(leerCliente, []);
 
   // El paso sale de la URL, pero nunca se salta uno sin completar.
@@ -204,7 +207,10 @@ export function Reservar() {
 
   return (
     <main class="pantalla sin-nav">
-      <Barra titulo="Reserva tu cita" onAtras={atras} />
+      <Barra titulo="Reserva tu cita" marca="renew" onAtras={atras}>
+        <button type="button" class="icon-btn tocable" aria-label="Compartir enlace para reservar" onClick={() => setQr(true)}><Icono n="compartir" /></button>
+      </Barra>
+      <Compartir abierta={qr} onCerrar={() => setQr(false)} inicial="reservar" />
       <div class="progreso-pasos" role="progressbar" aria-label="Avance de la reserva" aria-valuemin={1} aria-valuemax={4} aria-valuenow={paso}>
         <span style={`width:${paso * 25}%`} />
       </div>
@@ -307,8 +313,8 @@ export function Reservar() {
             ))}
             <div style="display:grid;gap:16px">
               {franjas.map(([nombre, lista]) => (
-                <div class="franja" key={nombre}>
-                  <h3>{nombre}</h3>
+                <div class={`franja ${FRANJA_ICONO[nombre]}`} key={nombre}>
+                  <h3><Icono n={FRANJA_ICONO[nombre]} />{nombre}<small>{lista.length} {lista.length === 1 ? 'horario' : 'horarios'}</small></h3>
                   <div class="horas" role="radiogroup" aria-label={nombre}>
                     {lista.map((h) => (
                       <label key={h} class="hora opcion tocable">
