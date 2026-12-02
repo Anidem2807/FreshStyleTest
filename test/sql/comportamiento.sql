@@ -118,5 +118,48 @@ insert into ventas (folio, vendedor_nombre, fecha, total, metodo, origen) values
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values ('66666666-6666-4666-8666-666666666666', 'c@x.mx', '{"rol":"vendedor"}', '{"nombre":"CHOKO"}');
 do $$ begin assert (select vendedor_id from ventas where folio = 'FS-H1') = '66666666-6666-4666-8666-666666666666', 'historial ligado'; end $$;
 
+-- Conteo cíclico: guarda esperado y diferencia, y la existencia queda en lo contado.
+select registrar_conteo('1-million', 950, 'Derrame', '11111111-1111-4111-8111-111111111111');
+do $$ begin
+  assert (select ml from existencias where perfume_id = '1-million') = 950, 'existencia igual a lo contado';
+  assert (select diferencia_ml = 950 - esperado_ml and esperado_ml is not null from conteos_inventario where perfume_id = '1-million'), 'diferencia guardada';
+end $$;
+-- Un perfume sin control queda controlado con su primer conteo.
+select registrar_conteo('212-man', 300, '', '11111111-1111-4111-8111-111111111111');
+do $$ begin
+  assert (select esperado_ml from conteos_inventario where perfume_id = '212-man') is null, 'sin esperado previo';
+  assert (select ml from existencias where perfume_id = '212-man') = 300, 'inicia control';
+end $$;
+do $$ begin
+  begin perform registrar_conteo('1-million', -1, '', null); assert false, 'no acepta negativos';
+  exception when raise_exception then null; end;
+end $$;
+
+-- Lealtad: los cortes atendidos suman sellos y los canjes los descuentan.
+insert into clientes (id, nombre, telefono) values ('77777777-7777-4777-8777-777777777777', 'Fiel', '3300000077');
+insert into citas (barbero_id, servicio_id, cliente_id, inicio, fin, precio, estado)
+select '11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000101', '77777777-7777-4777-8777-777777777777',
+       now() - (n || ' days')::interval - interval '1 hour', now() - (n || ' days')::interval, 150, 'completada'
+from generate_series(1, 3) n;
+insert into canjes_lealtad (cliente_id, sellos, premio) values ('77777777-7777-4777-8777-777777777777', 2, 'Corte gratis');
+do $$ begin
+  assert (select cortes - canjeados from sellos_lealtad where cliente_id = '77777777-7777-4777-8777-777777777777') = 1, 'sellos disponibles';
+end $$;
+
+-- Lista de espera: una sola activa por cliente y día.
+insert into lista_espera (cliente_id, servicio_id, dia) values ('77777777-7777-4777-8777-777777777777', '00000000-0000-4000-8000-000000000101', '2026-12-20');
+do $$ begin
+  begin
+    insert into lista_espera (cliente_id, servicio_id, dia) values ('77777777-7777-4777-8777-777777777777', '00000000-0000-4000-8000-000000000101', '2026-12-20');
+    assert false, 'duplicado en lista de espera';
+  exception when unique_violation then null; end;
+end $$;
+
+-- Portafolio: el público solo ve lo activo.
+insert into portafolio (imagen, ruta, activo) values ('https://x/a.webp', 'a.webp', true), ('https://x/b.webp', 'b.webp', false);
+set local role anon;
+do $$ begin assert (select count(*) from portafolio) = 1, 'portafolio público solo activo'; end $$;
+reset role;
+
 rollback;
 \echo 'OK: comportamiento del esquema'
