@@ -13,6 +13,7 @@ import { mesSiguiente } from '../../shared/csv';
 interface Resumen {
   perfumeria: number; barberia: number; ingresos: number; gastos: number; balance: number; ventas: number; cortes: number; canceladas: number;
   porMetodo: Record<string, number>; gastosPorNegocio: Record<string, number>;
+  barberiaPorMetodo?: Record<string, number>; propinas?: number;
 }
 interface Gasto { id: string; fecha: string; concepto: string; monto: number; metodo: string; negocio: string; categoria: string | null; registro: string | null }
 interface Datos { mes: string; desde: string; hasta: string; resumen: Resumen; tendencia: { mes: string; perfumeria: number; barberia: number; gastos: number; balance: number }[]; gastos: Gasto[]; categorias: string[] }
@@ -102,6 +103,12 @@ export function Finanzas() {
               <div class="kpi"><small>Gastos</small><b>{dinero(r.gastos)}</b></div>
               <div class="kpi"><small>Efectivo en perfumería</small><b>{dinero(r.porMetodo.Efectivo ?? 0)}</b></div>
             </div>
+            {r.barberia > 0 && r.barberiaPorMetodo && (
+              <p class="muted" style="margin:0;font-size:.875rem">
+                Barbería por método: {Object.entries(r.barberiaPorMetodo).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${dinero(v)}`).join(' · ')}
+                {r.propinas ? ` · incluye ${dinero(r.propinas)} de propinas` : ''}
+              </p>
+            )}
             {r.canceladas > 0 && <p class="muted" style="margin:0;font-size:.875rem">{r.canceladas} {r.canceladas === 1 ? 'venta cancelada' : 'ventas canceladas'} (no cuentan). Revísalas en Supervisión.</p>}
 
             <section style="display:grid;gap:8px">

@@ -384,3 +384,9 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
 .etiqueta-pago { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--shape-full); font-size: 0.75rem; font-weight: 600; background: var(--surface-container-high); color: var(--on-surface-variant); }
 .etiqueta-pago.aprobado { background: color-mix(in srgb, #4ade80 18%, transparent); color: #4ade80; }
 .etiqueta-pago.pendiente { background: color-mix(in srgb, var(--brasa) 18%, transparent); color: var(--brasa); }
+
+/* Cobro al marcar Atendido: desglose con anticipo y lo que falta cobrar */
+.cobro-cita { display: grid; gap: 10px; }
+.cobro-desglose { display: grid; gap: 2px; font-size: .9375rem; }
+.cobro-desglose span { display: flex; justify-content: space-between; gap: 12px; color: var(--on-surface-variant); }
+.cobro-desglose .por-cobrar { color: var(--on-surface); font-size: 1.0625rem; padding-top: 4px; border-top: 1px solid var(--outline-variant); margin-top: 2px; }

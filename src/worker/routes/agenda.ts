@@ -316,17 +316,46 @@ agenda.post('/agenda/citas', panel, async (c) => {
 });
 
 const ESTADOS = ['pendiente', 'confirmada', 'cancelada', 'completada', 'no_asistio'];
+const METODOS_COBRO = ['Efectivo', 'Tarjeta', 'Transferencia'];
+
+/**
+ * Deja en cobros lo que entró por la cita: el anticipo pagado en Mercado Pago y el resto cobrado en la barbería
+ * (con método y propina). Si no vino y pagó anticipo, ese anticipo se queda como ingreso.
+ */
+async function registrarCobro(sb: SupabaseClient, cita: CitaFila, estado: string, metodo: string, propina: number, quien?: string) {
+  await sb.from('cobros').delete().eq('cita_id', cita.id);
+  const { data: pago } = await sb.from('pagos').select('monto').eq('cita_id', cita.id).eq('tipo', 'anticipo').eq('estado', 'aprobado').maybeSingle();
+  const anticipo = Number(pago?.monto ?? 0);
+  const base = { cita_id: cita.id, servicio_id: cita.servicio_id, registrado_por: quien ?? null };
+  const filas = [];
+  if (anticipo > 0)
+    filas.push({ ...base, concepto: `${estado === 'no_asistio' ? 'Anticipo retenido (no vino)' : 'Anticipo'} · ${cita.servicios.nombre}`, monto: anticipo, metodo: 'Mercado Pago' });
+  if (estado === 'completada') {
+    const resto = Math.max(0, Number(cita.precio) - anticipo);
+    if (resto > 0 || propina > 0 || anticipo === 0)
+      filas.push({ ...base, concepto: `${cita.servicios.nombre} · ${cita.clientes.nombre}`, monto: resto, propina, metodo });
+  }
+  if (!filas.length) return;
+  const { error } = await sb.from('cobros').insert(filas);
+  if (error) throw new Error(error.message);
+}
 
 agenda.patch('/agenda/citas/:id', panel, async (c) => {
   const id = c.req.param('id');
-  const { estado } = await c.req.json<{ estado?: string }>().catch(() => ({ estado: undefined }));
+  const { estado, cobro } = await c.req.json<{ estado?: string; cobro?: { metodo?: string; propina?: number } }>().catch(() => ({ estado: undefined, cobro: undefined }));
   if (!UUID.test(id) || !estado || !ESTADOS.includes(estado)) return c.json({ error: 'Cambio inválido' }, 400);
+  const metodo = cobro?.metodo ?? 'Efectivo';
+  const propina = Math.round(Number(cobro?.propina ?? 0) * 100) / 100;
+  if (!METODOS_COBRO.includes(metodo) || !(propina >= 0) || propina > 10000) return c.json({ error: 'Cobro inválido' }, 400);
   const sb = supabaseAdmin(c.env);
   const { data: antes } = await sb.from('citas').select(SELECT_CITA).eq('id', id).maybeSingle();
   const cita = antes as unknown as CitaFila | null;
   if (!cita) return c.json({ error: 'No encontramos esa cita' }, 404);
   const { error } = await sb.from('citas').update({ estado, ...(estado === 'cancelada' ? { cancelada_por: 'barbero' } : {}) }).eq('id', id);
   if (error) return c.json({ error: error.code === '23P01' ? 'Ese horario ya está ocupado' : error.message }, error.code === '23P01' ? 409 : 500);
+  if (estado === 'completada' || estado === 'no_asistio')
+    await registrarCobro(sb, cita, estado, metodo, propina, c.get('perfil')?.id).catch((e) => console.log('Cobro de cita', (e as Error).message));
+  else if (cita.estado === 'completada' || cita.estado === 'no_asistio') await sb.from('cobros').delete().eq('cita_id', cita.id); // se corrigió el estado
   // Avisar al cliente si el barbero cancela una cita futura.
   if (estado === 'cancelada' && ACTIVAS.includes(cita.estado) && Date.parse(cita.inicio) > Date.now()) {
     await correoCancelacion(c.env, {

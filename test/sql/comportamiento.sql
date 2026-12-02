@@ -176,6 +176,14 @@ do $$ begin
   assert (select valor->>'activo' from ajustes where clave = 'anticipo') = 'false', 'anticipo apagado de inicio';
   assert (select valor->>'para' from ajustes where clave = 'anticipo') = 'reglas', 'por defecto, solo por reglas';
 end $$;
+insert into cobros (cita_id, concepto, monto, metodo) values ('88888888-8888-4888-8888-888888888882', 'Anticipo · Corte', 75, 'Mercado Pago');
+do $$ begin
+  begin
+    insert into cobros (concepto, monto, metodo) values ('x', 1, 'Bitcoin');
+    assert false, 'método de cobro inválido aceptado';
+  exception when check_violation then null;
+  end;
+end $$;
 update clientes set anticipo = 'nunca' where id = '77777777-7777-4777-8777-777777777777';
 do $$ begin
   begin

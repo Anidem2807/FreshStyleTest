@@ -34,32 +34,41 @@ function rango(env: { ZONA_HORARIA: string }, desdeDia: string, hastaDia: string
 }
 
 interface Venta { folio: string; fecha: string; vendedor_nombre: string; punto_venta: string; productos: number; rellenos: number; descuento: number; total: number; metodo: string; estado: string; origen: string; notas: string }
-interface Cita { inicio: string; estado: string; precio: number; origen: string; servicios: { nombre: string }; clientes: { nombre: string } }
+interface Cita { id: string; inicio: string; estado: string; precio: number; origen: string; servicios: { nombre: string }; clientes: { nombre: string } }
 interface Gasto { id: string; fecha: string; concepto: string; monto: number; metodo: string; negocio: string; categorias: { nombre: string } | null; perfiles: { nombre: string } | null }
 
 async function datos(sb: SupabaseClient, env: { ZONA_HORARIA: string }, desdeDia: string, hastaDia: string) {
   const r = rango(env, desdeDia, hastaDia);
   const [ventas, citas, gastos, cobros] = await Promise.all([
     todo<Venta>((a, z) => sb.from('ventas').select('folio, fecha, vendedor_nombre, punto_venta, productos, rellenos, descuento, total, metodo, estado, origen, notas').gte('fecha', r.desde).lt('fecha', r.hasta).order('fecha').range(a, z)),
-    todo<Cita>((a, z) => sb.from('citas').select('inicio, estado, precio, origen, servicios(nombre), clientes(nombre)').eq('estado', 'completada').gte('inicio', r.desde).lt('inicio', r.hasta).order('inicio').range(a, z) as never),
+    todo<Cita>((a, z) => sb.from('citas').select('id, inicio, estado, precio, origen, servicios(nombre), clientes(nombre)').eq('estado', 'completada').gte('inicio', r.desde).lt('inicio', r.hasta).order('inicio').range(a, z) as never),
     todo<Gasto>((a, z) => sb.from('gastos').select('id, fecha, concepto, monto, metodo, negocio, categorias(nombre), perfiles:registrado_por(nombre)').gte('fecha', desdeDia).lt('fecha', r.finDia).order('fecha').range(a, z) as never),
-    todo<{ monto: number; propina: number; fecha: string }>((a, z) => sb.from('cobros').select('monto, propina, fecha').gte('fecha', r.desde).lt('fecha', r.hasta).range(a, z)),
+    todo<Cobro>((a, z) => sb.from('cobros').select('cita_id, monto, propina, fecha, metodo').gte('fecha', r.desde).lt('fecha', r.hasta).range(a, z)),
   ]);
-  return { ventas, citas, gastos, cobros };
+  // Citas atendidas sin cobro registrado (de antes, o si falló el registro): cuentan a precio completo en efectivo.
+  const conCobro = new Set(cobros.map((x) => x.cita_id).filter(Boolean));
+  const sinCobro = citas.filter((x) => !conCobro.has(x.id));
+  return { ventas, citas, gastos, cobros, sinCobro };
 }
+
+interface Cobro { cita_id: string | null; monto: number; propina: number; fecha: string; metodo: string }
 
 const suma = (l: number[]) => Math.round(l.reduce((s, n) => s + Number(n), 0) * 100) / 100;
 
 function resumir(d: Awaited<ReturnType<typeof datos>>) {
   const pagadas = d.ventas.filter((v) => v.estado === 'pagada');
   const perfumeria = suma(pagadas.map((v) => v.total));
-  const barberia = suma(d.citas.map((c) => c.precio)) + suma(d.cobros.map((c) => Number(c.monto) + Number(c.propina)));
+  const barberia = suma(d.sinCobro.map((c) => c.precio)) + suma(d.cobros.map((c) => Number(c.monto) + Number(c.propina)));
+  const barberiaPorMetodo: Record<string, number> = {};
+  for (const x of d.cobros) barberiaPorMetodo[x.metodo] = suma([barberiaPorMetodo[x.metodo] ?? 0, Number(x.monto) + Number(x.propina)]);
+  if (d.sinCobro.length) barberiaPorMetodo.Efectivo = suma([barberiaPorMetodo.Efectivo ?? 0, ...d.sinCobro.map((c) => c.precio)]);
   const gastos = suma(d.gastos.map((g) => g.monto));
   const porMetodo = Object.fromEntries(METODOS.map((m) => [m, suma(pagadas.filter((v) => v.metodo === m).map((v) => v.total))]));
   const porNegocio = Object.fromEntries(NEGOCIOS.map((n) => [n, suma(d.gastos.filter((g) => g.negocio === n).map((g) => g.monto))]));
   return {
     perfumeria, barberia, ingresos: perfumeria + barberia, gastos, balance: Math.round((perfumeria + barberia - gastos) * 100) / 100,
     ventas: pagadas.length, cortes: d.citas.length, canceladas: d.ventas.length - pagadas.length, porMetodo, gastosPorNegocio: porNegocio,
+    barberiaPorMetodo, propinas: suma(d.cobros.map((c) => c.propina)),
   };
 }
 
@@ -86,6 +95,7 @@ finanzas.get('/finanzas', admin, async (c) => {
         citas: todos.citas.filter((x) => delMes(x.inicio) === m),
         gastos: todos.gastos.filter((g) => g.fecha.slice(0, 7) === m),
         cobros: todos.cobros.filter((x) => delMes(x.fecha) === m),
+        sinCobro: todos.sinCobro.filter((x) => delMes(x.inicio) === m),
       });
       return { mes: m, perfumeria: r.perfumeria, barberia: r.barberia, gastos: r.gastos, balance: r.balance };
     });
@@ -96,6 +106,7 @@ finanzas.get('/finanzas', admin, async (c) => {
       citas: todos.citas.filter((x) => dentro(delDia(x.inicio))),
       gastos: todos.gastos.filter((g) => dentro(g.fecha.slice(0, 10))),
       cobros: todos.cobros.filter((x) => dentro(delDia(x.fecha))),
+      sinCobro: todos.sinCobro.filter((x) => dentro(delDia(x.inicio))),
     };
     return c.json({
       mes, desde: porRango ? desde : `${mes}-01`, hasta: porRango ? hasta : ultimoDia(mes), resumen: resumir(actual), tendencia, categorias: CATEGORIAS_GASTO,
@@ -165,14 +176,22 @@ finanzas.get('/finanzas/exportar', admin, async (c) => {
         filas = [['Fecha', 'Hora', 'Folio', 'Vendedor', 'Punto de venta', 'Productos', 'Rellenos', 'Descuento', 'Total', 'Método', 'Estado', 'Origen', 'Notas'],
           ...d.ventas.map((v) => [fecha(v.fecha), hora(v.fecha), v.folio, v.vendedor_nombre, v.punto_venta, Number(v.productos), Number(v.rellenos), Number(v.descuento), Number(v.total), v.metodo, v.estado, v.origen, v.notas])];
       } else if (tipo === 'cortes') {
-        filas = [['Fecha', 'Hora', 'Cliente', 'Servicio', 'Precio', 'Origen'], ...d.citas.map((x) => [fecha(x.inicio), hora(x.inicio), x.clientes.nombre, x.servicios.nombre, Number(x.precio), x.origen === 'web' ? 'En línea' : 'Panel'])];
+        const deCita = (id: string) => d.cobros.filter((k) => k.cita_id === id);
+        filas = [['Fecha', 'Hora', 'Cliente', 'Servicio', 'Precio', 'Anticipo (Mercado Pago)', 'Cobrado en barbería', 'Método', 'Propina', 'Origen'], ...d.citas.map((x) => {
+          const ks = deCita(x.id);
+          const ant = ks.find((k) => k.metodo === 'Mercado Pago');
+          const resto = ks.find((k) => k.metodo !== 'Mercado Pago');
+          return [fecha(x.inicio), hora(x.inicio), x.clientes.nombre, x.servicios.nombre, Number(x.precio), Number(ant?.monto ?? 0),
+            ks.length ? Number(resto?.monto ?? 0) : Number(x.precio), ks.length ? (resto?.metodo ?? '') : 'Efectivo', Number(resto?.propina ?? 0), x.origen === 'web' ? 'En línea' : 'Panel'];
+        })];
       } else if (tipo === 'gastos') {
         filas = [['Fecha', 'Concepto', 'Categoría', 'Negocio', 'Método', 'Monto', 'Registró'], ...d.gastos.map((g) => [g.fecha, g.concepto, g.categorias?.nombre ?? '', g.negocio, g.metodo, Number(g.monto), g.perfiles?.nombre ?? ''])];
       } else if (tipo === 'resumen') {
         const dias = new Map<string, { p: number; b: number; g: number }>();
         const de = (k: string) => dias.get(k) ?? dias.set(k, { p: 0, b: 0, g: 0 }).get(k)!;
         for (const v of d.ventas) if (v.estado === 'pagada') de(fecha(v.fecha)).p += Number(v.total);
-        for (const x of d.citas) de(fecha(x.inicio)).b += Number(x.precio);
+        for (const x of d.sinCobro) de(fecha(x.inicio)).b += Number(x.precio);
+        for (const x of d.cobros) de(fecha(x.fecha)).b += Number(x.monto) + Number(x.propina);
         for (const g of d.gastos) de(g.fecha).g += Number(g.monto);
         filas = [['Fecha', 'Perfumería', 'Barbería', 'Gastos', 'Balance'],
           ...[...dias.entries()].sort(([a], [z]) => a.localeCompare(z)).map(([k, x]) => [k, x.p, x.b, x.g, Math.round((x.p + x.b - x.g) * 100) / 100])];

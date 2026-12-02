@@ -79,4 +79,28 @@ describe('Mercado Pago', () => {
     expect(cambios.find((x) => x.tabla === 'pagos')?.body).toMatchObject({ estado: 'aprobado', mp_pago: '99', metodo: 'credit_card' });
     expect(cambios.find((x) => x.tabla === 'citas')?.body).toMatchObject({ estado: 'confirmada' });
   });
+
+  it('al marcar Atendido registra el anticipo y el resto con su método y propina', async () => {
+    const citaId = '5f0c1a2b-0000-4000-8000-0000000000c1';
+    const insertados: any[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = input instanceof Request ? input : null;
+      const url = new URL(req ? req.url : String(input));
+      const metodo = (init?.method ?? req?.method ?? 'GET').toUpperCase();
+      if (url.pathname === '/auth/v1/user') return Response.json({ id: 'b1', aud: 'authenticated' });
+      const tabla = url.pathname.replace('/rest/v1/', '');
+      if (tabla === 'perfiles') return Response.json({ id: 'b1', nombre: 'Snoop', rol: 'barbero', sucursal_id: null, punto_venta: 'Sucursal', activo: true, permisos: [] });
+      if (tabla === 'cobros' && metodo === 'POST') { insertados.push(...JSON.parse(String(init?.body ?? (req ? await req.text() : '[]')))); return new Response(null, { status: 201 }); }
+      if (metodo !== 'GET') return new Response(null, { status: 204 });
+      if (tabla === 'citas') return Response.json({ id: citaId, token: 't', inicio: '2026-12-02T17:00:00Z', fin: '2026-12-02T17:45:00Z', estado: 'confirmada', precio: 150, notas: '', origen: 'web', servicio_id: 's1', cliente_id: 'c1', servicios: { nombre: 'Corte', duracion_min: 45 }, clientes: { nombre: 'Luis', telefono: '3312345678', email: null, sin_correos: false } });
+      if (tabla === 'pagos') return Response.json({ monto: '75.00' });
+      return Response.json([]);
+    });
+    const res = await app.request(`/api/agenda/citas/${citaId}`, { method: 'PATCH', headers: { Authorization: 'Bearer x', 'Content-Type': 'application/json' }, body: JSON.stringify({ estado: 'completada', cobro: { metodo: 'Tarjeta', propina: 20 } }) }, env);
+    expect(res.status).toBe(200);
+    expect(insertados).toEqual([
+      expect.objectContaining({ cita_id: citaId, monto: 75, metodo: 'Mercado Pago' }),
+      expect.objectContaining({ cita_id: citaId, monto: 75, propina: 20, metodo: 'Tarjeta' }),
+    ]);
+  });
 });

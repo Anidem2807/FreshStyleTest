@@ -19,6 +19,8 @@ interface CitaPanel {
   servicios: { nombre: string; duracion_min: number }; clientes: { nombre: string; telefono: string; email: string | null };
   anticipo?: { monto: number; estado: string; vence: string | null; metodo: string | null } | null;
 }
+const anticipoPagado = (c: CitaPanel) => (c.anticipo?.estado === 'aprobado' ? Number(c.anticipo.monto) : 0);
+const porCobrar = (c: CitaPanel) => Math.max(0, Number(c.precio) - anticipoPagado(c));
 const ANTICIPO: Record<string, string> = { aprobado: 'Anticipo pagado', pendiente: 'Esperando anticipo', vencido: 'Anticipo vencido', reembolsado: 'Anticipo reembolsado', rechazado: 'Anticipo rechazado' };
 interface Bloqueo { id: string; inicio: string; fin: string; motivo: string }
 interface HorarioFila { dia: number; abre: string; cierra: string }
@@ -36,6 +38,10 @@ export function AgendaPanel() {
   const [datos, setDatos] = useState<DatosPanel | null>(null);
   const [error, setError] = useState('');
   const [cita, setCita] = useState<CitaPanel | null>(null);
+  const [cobrando, setCobrando] = useState(false);
+  const [metodoCobro, setMetodoCobro] = useState('Efectivo');
+  const [propina, setPropina] = useState('');
+  useEffect(() => { setCobrando(false); setMetodoCobro('Efectivo'); setPropina(''); }, [cita?.id]);
   const [nuevo, setNuevo] = useState<'cita' | 'apartar' | null>(null);
   const [horarioAbierto, setHorarioAbierto] = useState(false);
   const [serviciosAbierto, setServiciosAbierto] = useState(false);
@@ -69,8 +75,9 @@ export function AgendaPanel() {
 
   async function estado(c: CitaPanel, e: string) {
     try {
-      await api(`/api/agenda/citas/${c.id}`, { method: 'PATCH', json: { estado: e } });
-      toast(e === 'cancelada' ? 'Cita cancelada. Le avisamos por correo.' : `Marcada: ${ESTADO[e]}`);
+      const cobro = e === 'completada' ? { metodo: metodoCobro, propina: Number(propina) || 0 } : undefined;
+      await api(`/api/agenda/citas/${c.id}`, { method: 'PATCH', json: { estado: e, cobro } });
+      toast(e === 'cancelada' ? 'Cita cancelada. Le avisamos por correo.' : e === 'completada' ? `Atendido · cobrado ${dinero(porCobrar(c) + (Number(propina) || 0))}` : `Marcada: ${ESTADO[e]}`);
       setCita(null);
       cargar();
     } catch (err) {
@@ -197,12 +204,30 @@ export function AgendaPanel() {
       </div>
 
       <Hoja abierta={!!cita} onCerrar={() => setCita(null)} titulo={cita ? cita.clientes.nombre : ''}
-        pie={cita && ['pendiente', 'confirmada'].includes(cita.estado) && (
+        pie={cita && ['pendiente', 'confirmada'].includes(cita.estado) && (cobrando ? (
+          <div class="cobro-cita">
+            <div class="cobro-desglose">
+              <span>Servicio <b>{dinero(Number(cita.precio))}</b></span>
+              {anticipoPagado(cita) > 0 && <span>Anticipo pagado <b>− {dinero(anticipoPagado(cita))}</b></span>}
+              <span class="por-cobrar">Por cobrar <b>{dinero(porCobrar(cita))}</b></span>
+            </div>
+            <div class="segmentado compacto" role="group" aria-label="Cómo pagó">
+              {['Efectivo', 'Tarjeta', 'Transferencia'].map((m) => (
+                <button key={m} type="button" class="tocable" aria-pressed={metodoCobro === m} onClick={() => setMetodoCobro(m)}><Icono n="check" class="check" />{m}</button>
+              ))}
+            </div>
+            <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end">
+              <label class="campo"><span>Propina (opcional)</span>
+                <input inputMode="decimal" value={propina} onInput={(e) => setPropina(e.currentTarget.value.replace(/[^0-9.]/g, ''))} placeholder="0" autocomplete="off" /></label>
+              <button type="button" class="btn filled tocable" onClick={() => estado(cita, 'completada')}><Icono n="check" /> Cobrar {dinero(porCobrar(cita) + (Number(propina) || 0))}</button>
+            </div>
+          </div>
+        ) : (
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
             <button type="button" class="btn tonal tocable" onClick={() => estado(cita, 'no_asistio')}>No vino</button>
-            <button type="button" class="btn filled tocable" onClick={() => estado(cita, 'completada')}><Icono n="check" /> Atendido</button>
+            <button type="button" class="btn filled tocable" onClick={() => setCobrando(true)}><Icono n="check" /> Atendido</button>
           </div>
-        )}>
+        ))}>
         {cita && (
           <>
             <div class="boleto">
