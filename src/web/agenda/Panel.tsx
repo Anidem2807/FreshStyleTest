@@ -41,9 +41,14 @@ export function AgendaPanel() {
   const [portafolio, setPortafolio] = useState(false);
   const [quitar, setQuitar] = useState<Bloqueo | null>(null);
   const [cancelar, setCancelar] = useState<CitaPanel | null>(null);
+  // En laptop o tablet, Snoop puede ver la semana completa.
+  const [vista, setVista] = useState<'dia' | 'semana'>(() => (matchMedia('(min-width: 1024px)').matches ? 'semana' : 'dia'));
+  const [recarga, setRecarga] = useState(0);
 
-  const cargar = () =>
-    api<DatosPanel>(`/api/agenda/panel?desde=${dia}`).then((d) => { setDatos(d); setError(''); }).catch((e) => setError(e.message));
+  const cargar = () => {
+    setRecarga((n) => n + 1);
+    return api<DatosPanel>(`/api/agenda/panel?desde=${dia}`).then((d) => { setDatos(d); setError(''); }).catch((e) => setError(e.message));
+  };
   useEffect(() => { cargar(); }, [dia]);
 
   const dias = useMemo(() => Array.from({ length: DIAS_AGENDA }, (_, i) => sumarDias(hoy, i)), [hoy]);
@@ -105,7 +110,16 @@ export function AgendaPanel() {
           <Icono n="reloj" />
         </button>
       </Barra>
-      <div class="contenido">
+      <div class={`contenido ${vista === 'semana' ? 'con-semana' : ''}`}>
+        <div class="segmentado compacto selector-vista" role="group" aria-label="Vista">
+          <button type="button" class="tocable" aria-pressed={vista === 'dia'} onClick={() => setVista('dia')}><Icono n="check" class="check" />Día</button>
+          <button type="button" class="tocable" aria-pressed={vista === 'semana'} onClick={() => setVista('semana')}><Icono n="check" class="check" />Semana</button>
+        </div>
+        {vista === 'semana' && (
+          <Semana dia={dia} hoy={hoy} recarga={recarga} onCita={setCita} onDia={(d) => { setDia(d); setVista('dia'); }}
+            onNueva={(d) => { setDia(d); setNuevo('cita'); }} onCambiarDia={setDia} />
+        )}
+        <div class="vista-dia" hidden={vista === 'semana'}>
         <div class="dias" role="radiogroup" aria-label="Día">
           {dias.map((d, i) => (
             <label key={d} class={`dia opcion tocable ${i === 0 ? 'hoy' : ''}`}>
@@ -171,6 +185,7 @@ export function AgendaPanel() {
             ))}
           </section>
         )}
+        </div>
       </div>
 
       <div class="fab-fijo" style="display:flex;gap:12px">
@@ -648,3 +663,97 @@ function AjustesLealtad() {
     </form>
   );
 }
+
+// ---------------------------------------------------------------- Vista de semana (laptop)
+
+const minutos = (hhmmTxt: string) => { const [h, m] = hhmmTxt.split(':').map(Number); return h * 60 + m; };
+const ALTO_HORA = 56; // px por hora
+
+/** Semana de lunes a domingo en rejilla de horas. ← y → cambian de semana; clic en un hueco agenda ahí. */
+function Semana({ dia, hoy, recarga, onCita, onDia, onNueva, onCambiarDia }: {
+  dia: string; hoy: string; recarga: number;
+  onCita: (c: CitaPanel) => void; onDia: (d: string) => void; onNueva: (d: string) => void; onCambiarDia: (d: string) => void;
+}) {
+  const lunes = sumarDias(dia, -((diaSemana(dia) + 6) % 7));
+  const dias = Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i));
+  const [d, setD] = useState<DatosPanel | null>(null);
+  useEffect(() => {
+    setD(null);
+    api<DatosPanel>(`/api/agenda/panel?desde=${lunes}&hasta=${dias[6]}`).then(setD).catch((e) => toast(e.message));
+  }, [lunes, recarga]);
+
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select') || document.querySelector('dialog[open]')) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); onCambiarDia(sumarDias(lunes, -7)); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); onCambiarDia(sumarDias(lunes, 7)); }
+      if (e.key.toLowerCase() === 't') { e.preventDefault(); onCambiarDia(hoy); }
+    };
+    addEventListener('keydown', f);
+    return () => removeEventListener('keydown', f);
+  }, [lunes, hoy]);
+
+  const horario = d?.horario ?? [];
+  const desdeMin = Math.floor(Math.min(...(horario.length ? horario.map((h) => minutos(h.abre)) : [600])) / 60) * 60;
+  const hastaMin = Math.ceil(Math.max(...(horario.length ? horario.map((h) => minutos(h.cierra)) : [1140])) / 60) * 60;
+  const horas = Array.from({ length: (hastaMin - desdeMin) / 60 }, (_, i) => desdeMin / 60 + i);
+  const y = (iso: string) => ((minutos(hora24(iso)) - desdeMin) / 60) * ALTO_HORA;
+  const alto = (a: string, z: string) => Math.max(22, ((Date.parse(z) - Date.parse(a)) / 3600e3) * ALTO_HORA - 2);
+  const delDia = (iso: string) => diaEn(new Date(iso), ZONA);
+  const ahora = new Date();
+  const ahoraY = ((minutos(hora24(ahora.toISOString())) - desdeMin) / 60) * ALTO_HORA;
+  const mesDe = (x: string) => new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: 'UTC' }).format(new Date(`${x}T12:00:00Z`));
+  const titulo = dias[0].slice(0, 7) === dias[6].slice(0, 7)
+    ? `${numDia(dias[0])} – ${numDia(dias[6])} de ${mesDe(dias[6])} ${dias[6].slice(0, 4)}`
+    : `${numDia(dias[0])} de ${mesDe(dias[0])} – ${numDia(dias[6])} de ${mesDe(dias[6])} ${dias[6].slice(0, 4)}`;
+  const activas = (d?.citas ?? []).filter((c) => ['pendiente', 'confirmada', 'completada'].includes(c.estado));
+
+  return (
+    <section class="semana-agenda" aria-label="Semana">
+      <header class="semana-cab">
+        <div class="semana-nav">
+          <button type="button" class="icon-btn tocable" aria-label="Semana anterior" aria-keyshortcuts="ArrowLeft" onClick={() => onCambiarDia(sumarDias(lunes, -7))}><Icono n="atras" /></button>
+          <button type="button" class="btn tonal tocable" onClick={() => onCambiarDia(hoy)} aria-keyshortcuts="t">Hoy <kbd>T</kbd></button>
+          <button type="button" class="icon-btn tocable" aria-label="Semana siguiente" aria-keyshortcuts="ArrowRight" style="transform:scaleX(-1)" onClick={() => onCambiarDia(sumarDias(lunes, 7))}><Icono n="atras" /></button>
+          <h1 class="title-m" tabIndex={-1}>{titulo}</h1>
+        </div>
+        <span class="muted">{activas.length} citas · {dinero(activas.reduce((n, c) => n + Number(c.precio), 0))}</span>
+      </header>
+      <div class="semana-rejilla" style={`--horas:${horas.length};--alto-hora:${ALTO_HORA}px`}>
+        <div class="semana-esquina" />
+        {dias.map((x) => (
+          <button key={x} type="button" class={`semana-dia-cab tocable ${x === hoy ? 'hoy' : ''}`} onClick={() => onDia(x)} aria-label={`Ver ${diaLargo(x)}`}>
+            <small>{diaCorto(x)}</small><b>{numDia(x)}</b>
+          </button>
+        ))}
+        <div class="semana-horas">{horas.map((h) => <span key={h}>{`${String(h).padStart(2, '0')}:00`}</span>)}</div>
+        {dias.map((x) => {
+          const hd = horario.find((h) => h.dia === diaSemana(x));
+          return (
+            <div key={x} class={`semana-col ${x === hoy ? 'hoy' : ''} ${hd ? '' : 'cerrado'}`}
+              onClick={(e) => { if (e.target === e.currentTarget && hd && x >= hoy) onNueva(x); }} title={hd ? 'Clic para agendar este día' : 'Cerrado'}>
+              {hd && <div class="semana-abierto" style={`top:${((minutos(hd.abre) - desdeMin) / 60) * ALTO_HORA}px;height:${((minutos(hd.cierra) - minutos(hd.abre)) / 60) * ALTO_HORA}px`} />}
+              {(d?.bloqueos ?? []).filter((b) => delDia(b.inicio) <= x && delDia(b.fin) >= x).map((b) => {
+                const ini = delDia(b.inicio) < x ? 0 : y(b.inicio);
+                const fin = delDia(b.fin) > x ? horas.length * ALTO_HORA : y(b.fin);
+                return <div key={b.id} class="semana-bloqueo" style={`top:${Math.max(0, ini)}px;height:${Math.max(18, fin - ini)}px`}><Icono n="candado" />{b.motivo || 'Apartado'}</div>;
+              })}
+              {(d?.citas ?? []).filter((c) => delDia(c.inicio) === x).map((c) => (
+                <button key={c.id} type="button" class={`semana-cita tocable ${c.estado}`} style={`top:${y(c.inicio)}px;height:${alto(c.inicio, c.fin)}px`} onClick={() => onCita(c)}
+                  aria-label={`${hora24(c.inicio)} ${c.clientes.nombre}, ${c.servicios.nombre}, ${ESTADO[c.estado]}`}>
+                  <b>{hora24(c.inicio)} {c.clientes.nombre.split(' ')[0]}</b>
+                  <small>{c.servicios.nombre}</small>
+                </button>
+              ))}
+              {x === hoy && ahoraY > 0 && ahoraY < horas.length * ALTO_HORA && <div class="semana-ahora" style={`top:${ahoraY}px`} aria-hidden="true" />}
+            </div>
+          );
+        })}
+      </div>
+      {!d && <Cargando />}
+      <p class="muted semana-ayuda">Clic en una cita para verla, en un día vacío para agendar, en la fecha para ver el día. Teclas: ← → cambian de semana, T vuelve a hoy.</p>
+    </section>
+  );
+}
+

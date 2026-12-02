@@ -21,7 +21,8 @@
   }
   .nav-bar a { flex: none; min-height: 64px; }
   .pantalla:has(.nav-bar), .pantalla:has(+ .nav-bar), body:has(.nav-bar) .pantalla { padding-inline-start: var(--riel); padding-bottom: 32px; }
-  body:has(.nav-bar) .barra-carrito, body:has(.nav-bar) .fab-fijo { margin-inline-start: calc(var(--riel) / 2); }
+  body:has(.nav-bar) .barra-carrito { margin-inline-start: calc(var(--riel) / 2); }
+  body:has(.nav-bar) .fab-fijo { right: 24px; bottom: 24px; }
   .contenido:has(.rejilla, .mosaicos, .kpis, .galeria) { max-width: 1120px; padding-inline: 24px; }
   .rejilla { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
   .mosaicos { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
