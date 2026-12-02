@@ -28,6 +28,12 @@ npm run deploy
 
 Comprobación: `https://snoopstyle.jep.digital/api/salud` responde `{"ok":true}` y `/catalogo` muestra los perfumes.
 
+### Publicación automática (Workers Builds)
+
+El Worker `snoopstyle` está conectado al repositorio en Cloudflare (Workers & Pages → snoopstyle → Settings → Build):
+rama de producción `snoopstyle`, build `npm run build`, deploy `npx wrangler deploy`. Cada push a esa rama se publica solo.
+Cambiar la rama en el panel no lanza un build; hace falta un push nuevo o **Retry deployment**.
+
 ## 3. Primer administrador
 
 ```bash
