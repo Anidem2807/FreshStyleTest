@@ -1,41 +1,41 @@
-/* SNOOPSTYLE · Material Design 3 (esquema oscuro con semilla dorada FreshStyle)
+/* SNOOPSTYLE · Material Design 3 (paleta "Barbería clásica": azul marino y rojo; sigue el modo claro u oscuro del celular)
    Mobile first: objetivos táctiles de 48 px o más, campos de 16 px (sin zoom en iOS), zonas seguras.
    Movimiento: easing "emphasized" de M3, solo opacity/transform, y versión reducida si el usuario la pide. */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
-  /* Color (roles M3) */
-  --primary: #ebc173;
-  --on-primary: #3f2e00;
-  --primary-container: #5a4300;
-  --on-primary-container: #ffdf9e;
-  --secondary: #d6c4a0;
-  --on-secondary: #3a2f15;
-  --secondary-container: #52452a;
-  --on-secondary-container: #f3e0bb;
-  --tertiary: #ffb59a;
-  --on-tertiary: #5a1b04;
-  --tertiary-container: #7d2d12;
-  --on-tertiary-container: #ffdbcf;
+  /* Color (roles M3): paleta "Barbería clásica", azul marino con rojo. Oscuro por defecto. */
+  --primary: #a0cafc;
+  --on-primary: #003257;
+  --primary-container: #184974;
+  --on-primary-container: #d1e4ff;
+  --secondary: #bbc8d8;
+  --on-secondary: #26313e;
+  --secondary-container: #3c4855;
+  --on-secondary-container: #d7e4f4;
+  --tertiary: #ffb4aa;
+  --on-tertiary: #690003;
+  --tertiary-container: #910809;
+  --on-tertiary-container: #ffdad5;
   --error: #ffb4ab;
   --on-error: #690005;
   --error-container: #93000a;
   --on-error-container: #ffdad6;
+  --surface: #111418;
+  --surface-container-lowest: #0b0e13;
+  --surface-container-low: #191c20;
+  --surface-container: #1d2024;
+  --surface-container-high: #272a2f;
+  --surface-container-highest: #32353a;
+  --on-surface: #e1e2e8;
+  --on-surface-variant: #c1c7d2;
+  --outline: #8b919c;
+  --outline-variant: #414750;
+  --inverse-surface: #e1e2e8;
+  --inverse-on-surface: #2e3135;
+  --inverse-primary: #35618d;
   --ok: #9ad6a7;
-  --surface: #16130e;
-  --surface-container-lowest: #110e09;
-  --surface-container-low: #1f1b15;
-  --surface-container: #231f19;
-  --surface-container-high: #2e2a23;
-  --surface-container-highest: #39342d;
-  --on-surface: #eae1d6;
-  --on-surface-variant: #d0c5b4;
-  --outline: #998f80;
-  --outline-variant: #4d4639;
-  --inverse-surface: #eae1d6;
-  --inverse-on-surface: #343029;
-  --inverse-primary: #755b13;
   --scrim: rgb(0 0 0 / 0.55);
 
   /* Forma */
@@ -57,6 +57,42 @@
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --nav-h: calc(80px + var(--safe-b));
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --primary: #35618d;
+    --on-primary: #ffffff;
+    --primary-container: #d1e4ff;
+    --on-primary-container: #184974;
+    --secondary: #54606d;
+    --on-secondary: #ffffff;
+    --secondary-container: #d7e4f4;
+    --on-secondary-container: #3c4855;
+    --tertiary: #b4271f;
+    --on-tertiary: #ffffff;
+    --tertiary-container: #ffdad5;
+    --on-tertiary-container: #910809;
+    --error: #ba1a1a;
+    --on-error: #ffffff;
+    --error-container: #ffdad6;
+    --on-error-container: #93000a;
+    --surface: #f8f9ff;
+    --surface-container-lowest: #ffffff;
+    --surface-container-low: #f2f3fa;
+    --surface-container: #eceef4;
+    --surface-container-high: #e7e8ee;
+    --surface-container-highest: #e1e2e8;
+    --on-surface: #191c20;
+    --on-surface-variant: #414750;
+    --outline: #717782;
+    --outline-variant: #c1c7d2;
+    --inverse-surface: #2e3135;
+    --inverse-on-surface: #eff0f7;
+    --inverse-primary: #a0cafc;
+    --ok: #2e7d32;
+    --scrim: rgb(0 0 0 / 0.32);
+  }
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
