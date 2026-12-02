@@ -10,6 +10,7 @@ import { itemsDeCarrito, totalCarrito } from './calculo';
 import { precioDe } from './Vender';
 import { enlaceWhatsApp } from './ticket';
 import { perfil } from '../api';
+import { ControlEtiquetas, EstadoEtiquetas, imprimirTrasVenta } from './Etiquetas';
 
 const METODOS = ['Efectivo', 'Tarjeta', 'Transferencia'] as const;
 const PUNTOS = ['Sucursal', 'Tianguis', 'Evento'];
@@ -53,6 +54,8 @@ export function Cobro({ abierta, onCerrar }: { abierta: boolean; onCerrar: () =>
     vibrar(30);
     carrito.value = [];
     setHecha(venta);
+    // La venta ya quedó guardada; la etiqueta va aparte y si falla solo se avisa.
+    imprimirTrasVenta(venta.folio, venta.items);
     setDescTxt('');
     setRecibidoTxt('');
     setNotas('');
@@ -181,6 +184,8 @@ export function Cobro({ abierta, onCerrar }: { abierta: boolean; onCerrar: () =>
             <input id="notas" value={notas} onInput={(e) => setNotas(e.currentTarget.value)} placeholder="Opcional" autocomplete="off" />
           </div>
 
+          <ControlEtiquetas />
+
           <div class="totales" aria-live="polite">
             <div><span>Productos</span><span>{dinero(t.productos)}</span></div>
             {t.rellenos > 0 && <div><span>Relleno FreshStyle</span><span>−{dinero(t.rellenos)}</span></div>}
@@ -214,6 +219,7 @@ function Exito({ venta, abierta, onCerrar }: { venta: VentaLocal; abierta: boole
         <span class="muted">{venta.folio} · {venta.metodo}</span>
         {venta.cambio ? <span class="title-m" style="color:var(--ok)">Cambio: {dinero(venta.cambio)}</span> : null}
       </div>
+      <EstadoEtiquetas folio={venta.folio} />
       <div class="campo">
         <label class="label-l muted" for="tel">WhatsApp del cliente (opcional)</label>
         <input id="tel" type="tel" inputMode="tel" autocomplete="off" placeholder="33 1234 5678" value={tel} onInput={(e) => setTel(e.currentTarget.value)} />

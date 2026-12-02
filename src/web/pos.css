@@ -149,3 +149,20 @@ button.fila-perfume { width: 100%; padding: 8px 16px 8px 12px; gap: 12px; text-a
 .tendencia .item { min-height: 56px; }
 .tendencia .num small { display: block; font-weight: 400; color: var(--on-surface-variant); font-size: 0.75rem; }
 .exportar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* Etiquetas Niimbot */
+.etq-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.etq-control .relleno small, .etq-estado { color: var(--on-surface-variant); font-weight: 500; }
+.etq-estado.conectada { color: var(--ok); }
+.etq-estado.error { color: var(--error); }
+.etq-aviso { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
+.etq-aviso .i { width: 18px; height: 18px; flex: none; }
+.etq-aviso span { flex: 1 1 200px; }
+.etq-aviso .btn { min-height: 36px; padding: 0 12px; color: inherit; border: 1px solid currentColor; }
+.etq-reimprimir { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--outline-variant); }
+.etq-fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.etq-fila .btn { flex: 1 1 auto; }
+.etq-tamano { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.etq-tamano .chip { min-height: 32px; height: 32px; }
+.etq-vista canvas { display: block; max-width: 100%; height: auto; border-radius: 4px; box-shadow: 0 0 0 1px var(--outline-variant); }
+.etq-nota { font-size: 0.8125rem; margin: 0; }

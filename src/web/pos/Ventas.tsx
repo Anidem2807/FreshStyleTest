@@ -8,6 +8,7 @@ import { dinero, hora } from '../formato';
 import { diaEn } from '../../shared/fechas';
 import { cancelarLocal, estadoSync, sincronizar, ventasLocales, type VentaLocal } from './cola';
 import { enlaceWhatsApp } from './ticket';
+import { ReimprimirEtiquetas } from './Etiquetas';
 
 interface VentaServidor {
   folio: string;
@@ -144,6 +145,7 @@ export function Ventas() {
               <div><span>{abierta.punto_venta}</span><span>{hora(abierta.fecha)}</span></div>
             </div>
             {abierta.notas && <p class="muted">{abierta.notas}</p>}
+            {abierta.estado === 'pagada' && <ReimprimirEtiquetas folio={abierta.folio} items={abierta.items} />}
           </>
         )}
       </Hoja>
