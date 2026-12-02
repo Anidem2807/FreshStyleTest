@@ -373,7 +373,7 @@ dialog.hoja::backdrop {
 .hoja .asa { display: block; width: 32px; height: 4px; margin: 16px auto 8px; border-radius: var(--shape-full); background: var(--on-surface-variant); opacity: 0.4; }
 .hoja header { display: flex; align-items: center; gap: 8px; padding: 0 8px 8px 24px; }
 .hoja header h1 { flex: 1; margin: 0; font: 500 1.375rem/1.75rem Inter, sans-serif; }
-.hoja .cuerpo { padding: 0 24px 24px; display: grid; gap: 16px; }
+.hoja .cuerpo { padding: 0 24px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .hoja .pie {
   position: sticky; bottom: 0; padding: 12px 24px calc(12px + var(--safe-b)); margin-bottom: calc(-1 * var(--safe-b));
   background: var(--surface-container-low); border-top: 1px solid var(--outline-variant);

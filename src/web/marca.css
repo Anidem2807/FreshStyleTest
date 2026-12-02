@@ -100,7 +100,8 @@
 .portada .perfumeria .ico { color: var(--brasa); }
 
 /* ---------- Compartir con QR ---------- */
-.compartir { display: grid; gap: 12px; padding: 0 16px 16px; }
+/* minmax(0, 1fr): el enlace largo (sin saltos) no ensancha la hoja más que la pantalla */
+.compartir { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 0 8px; min-width: 0; }
 .tarjeta-qr {
   display: grid; justify-items: center; gap: 14px; padding: 20px 16px; cursor: zoom-in;
   border-radius: var(--shape-xl); border: 1px solid #27272a; color: #fafafa;
@@ -108,7 +109,7 @@
   background: radial-gradient(120% 70% at 50% 120%, color-mix(in srgb, var(--acento) 35%, transparent), transparent 62%), linear-gradient(180deg, #0d0b0c, #140c0b);
 }
 .tarjeta-qr .logo { font-size: 1.9rem; color: #fafafa; }
-.tarjeta-qr .qr { width: min(240px, 70vw); height: auto; border-radius: 12px; box-shadow: 0 12px 40px -12px color-mix(in srgb, var(--acento) 60%, transparent); }
+.tarjeta-qr .qr { width: min(240px, 100%, 42dvh); height: auto; border-radius: 12px; box-shadow: 0 12px 40px -12px color-mix(in srgb, var(--acento) 60%, transparent); }
 .tarjeta-qr p { margin: 0; color: #d4d4d8; text-align: center; font-weight: 500; }
 .tarjeta-qr:fullscreen { cursor: default; place-content: center; border: 0; border-radius: 0; gap: 4vh; }
 .tarjeta-qr:fullscreen .qr { width: min(70vmin, 520px); }
