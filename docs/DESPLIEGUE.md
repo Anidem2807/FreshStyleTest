@@ -18,8 +18,7 @@ Requisito: el dominio `jep.digital` debe estar en tu cuenta de Cloudflare.
 ```bash
 npm ci
 npx wrangler login
-# Pega en wrangler.jsonc → vars.SUPABASE_URL la Project URL de Supabase, y luego:
-npx wrangler secret put SUPABASE_ANON_KEY
+# wrangler.jsonc ya trae SUPABASE_URL y la llave pública (anon) del proyecto snoopstyle. Solo falta el secreto:
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npm run deploy
 ```
@@ -46,7 +45,7 @@ de Weibook: L–V 10:00–19:00, sábado 10:00–17:00; la comida u otros pendie
    con el proxy apagado (nube gris). Espera a que Resend marque el dominio como **Verified**.
 3. **API Keys → Create** con permiso *Sending access* y guárdala: `npx wrangler secret put RESEND_API_KEY`.
 
-El remitente se configura en `wrangler.jsonc → vars.CORREO_REMITENTE` (hoy `Renew Style <citas@snoopstyle.jep.digital>`).
+El remitente se configura en `wrangler.jsonc → vars.CORREO_REMITENTE` (hoy `Renew Style <citas@mail.jep.digital>`, porque el plan gratis de Resend permite un solo dominio y `mail.jep.digital` ya está verificado).
 
 ## Desarrollo local
 
