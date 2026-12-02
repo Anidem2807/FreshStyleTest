@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import { requiere } from '../lib/auth';
 import { supabaseAdmin } from '../lib/supabase';
+import { anotar } from '../lib/bitacora';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 
 // Ventas de perfumería. El teléfono manda lotes (también los que guardó sin señal); repetir es seguro.
@@ -42,7 +43,7 @@ ventas.get('/ventas', requiere('vendedor'), async (c) => {
 ventas.post('/ventas/:folio/cancelar', requiere('vendedor'), async (c) => {
   const yo = c.get('perfil');
   const sb = supabaseAdmin(c.env);
-  const { data: v } = await sb.from('ventas').select('id, vendedor_id, fecha, estado').eq('folio', c.req.param('folio')).maybeSingle();
+  const { data: v } = await sb.from('ventas').select('id, folio, vendedor_id, vendedor_nombre, fecha, estado, total').eq('folio', c.req.param('folio')).maybeSingle();
   if (!v) return c.json({ error: 'No encontré esa venta' }, 404);
   if (v.estado === 'cancelada') return c.json({ ok: true });
   if (yo.rol !== 'admin') {
@@ -51,5 +52,6 @@ ventas.post('/ventas/:folio/cancelar', requiere('vendedor'), async (c) => {
   }
   const { error } = await sb.from('ventas').update({ estado: 'cancelada', cancelada_en: new Date().toISOString(), cancelada_por: yo.id }).eq('id', v.id);
   if (error) return c.json({ error: error.message }, 500);
+  await anotar(sb, yo, 'venta.cancelar', { folio: v.folio, total: Number(v.total), vendedor: v.vendedor_nombre });
   return c.json({ ok: true });
 });

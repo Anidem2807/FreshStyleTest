@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import { requiere } from '../lib/auth';
 import { supabaseAdmin } from '../lib/supabase';
+import { anotar } from '../lib/bitacora';
 import { ML_BASE, precioEn, type TablaPrecios } from '../../shared/precios';
 
 // Administración del catálogo de perfumes (solo administrador). Nunca se borra: se desactiva, por el historial.
@@ -93,6 +94,7 @@ catalogoAdmin.post('/admin/perfumes', admin, async (c) => {
   const { data, error } = await sb.from('perfumes').insert({ id, ...v.campos }).select('id, codigo').single();
   if (error) return c.json({ error: error.message }, 500);
   await guardarPrecios(sb, id, v.precios!);
+  await anotar(sb, c.get('perfil'), 'catalogo.agregar', { perfume_id: id, nombre: v.campos.nombre, precios: v.precios });
   return c.json(data, 201);
 });
 
@@ -105,6 +107,7 @@ catalogoAdmin.patch('/admin/perfumes/:id', admin, async (c) => {
   if (error) return c.json({ error: error.code === '23505' ? 'Ese número ya lo tiene otro perfume' : error.message }, error.code === '23505' ? 409 : 500);
   if (!data) return c.json({ error: 'No encontramos ese perfume' }, 404);
   if (v.precios) await guardarPrecios(sb, id, v.precios);
+  await anotar(sb, c.get('perfil'), 'catalogo.editar', { perfume_id: id, ...v.campos, ...(v.precios ? { precios: v.precios } : {}) });
   return c.json({ ok: true });
 });
 

@@ -132,3 +132,20 @@ div.tamano .stepper b { @media (prefers-reduced-motion: no-preference) { animati
 .stepper.compacto button { width: 40px; height: 40px; }
 .detalle-foto.compacta { max-height: 32dvh; }
 .tamanos { align-items: start; }
+
+/* ---------- Inventario ---------- */
+button.fila-perfume { width: 100%; padding: 8px 16px 8px 12px; gap: 12px; text-align: start; color: inherit; min-height: 72px; }
+.fila-perfume.bajo .num, .fila-perfume.bajo small { color: var(--error); }
+.chip.alerta:not([aria-pressed='true']) { border-color: var(--error); color: var(--error); }
+
+/* ---------- Finanzas y supervisión ---------- */
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kpi { display: grid; gap: 2px; padding: 14px 16px; border-radius: var(--shape-md); background: var(--surface-container-low); }
+.kpi small { color: var(--on-surface-variant); font-size: 0.8125rem; }
+.kpi b { font: 700 1.375rem/1.2 Inter, sans-serif; font-variant-numeric: tabular-nums; }
+.kpi.ancho { grid-column: 1 / -1; background: var(--primary-container); color: var(--on-primary-container); }
+.kpi.ancho small { color: inherit; opacity: 0.85; }
+.kpi .neg { color: var(--error); }
+.tendencia .item { min-height: 56px; }
+.tendencia .num small { display: block; font-weight: 400; color: var(--on-surface-variant); font-size: 0.75rem; }
+.exportar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

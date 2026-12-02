@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api, perfil } from '../api';
 import { Barra, Cargando } from '../components/Barra';
+import { Icono } from '../components/Icono';
 import { toast } from '../components/toast';
 import type { Rol } from '../../shared/tipos';
 
@@ -11,6 +12,7 @@ interface Usuario {
   rol: Rol;
   punto_venta: string;
   activo: boolean;
+  permisos: string[];
 }
 
 const ROLES: [Rol, string][] = [
@@ -49,6 +51,17 @@ export function Usuarios() {
     }
   }
 
+  async function permisoInventario(u: Usuario) {
+    const tiene = u.permisos.includes('inventario');
+    try {
+      await api(`/api/usuarios/${u.id}`, { method: 'PATCH', json: { permisos: tiene ? u.permisos.filter((x) => x !== 'inventario') : [...u.permisos, 'inventario'] } });
+      toast(tiene ? `${u.nombre} ya no hace inventario` : `${u.nombre} ahora puede hacer inventario`);
+      cargar();
+    } catch (err) {
+      toast((err as Error).message);
+    }
+  }
+
   async function alternar(u: Usuario) {
     try {
       await api(`/api/usuarios/${u.id}`, { method: 'PATCH', json: { activo: !u.activo } });
@@ -73,6 +86,12 @@ export function Usuarios() {
                 <b>{u.nombre}</b>
                 <small>{u.email} · {ROLES.find((r) => r[0] === u.rol)?.[1]}</small>
               </div>
+              {u.rol !== 'admin' && (
+                <button class="chip tocable" aria-pressed={u.permisos.includes('inventario')} onClick={() => permisoInventario(u)}
+                  title="Permiso extra: contar inventario" aria-label={`Inventario para ${u.nombre}`}>
+                  {u.permisos.includes('inventario') && <Icono n="check" />}Inventario
+                </button>
+              )}
               {u.id !== perfil.value?.id && (
                 <button class="chip tocable" aria-pressed={u.activo} onClick={() => alternar(u)}>
                   {u.activo ? 'Activo' : 'Pausado'}

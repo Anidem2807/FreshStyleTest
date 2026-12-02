@@ -1,4 +1,5 @@
-import { perfil, salir } from '../api';
+import { useEffect, useState } from 'preact/hooks';
+import { api, perfil, salir } from '../api';
 import { Barra } from '../components/Barra';
 import { Icono } from '../components/Icono';
 import { PERMISOS } from '../../shared/tipos';
@@ -8,8 +9,9 @@ const MODULOS = [
   { id: 'pos', href: '/equipo/ventas', icono: 'recibo', titulo: 'Ventas', sub: 'Del día y cancelaciones', clase: 'perfumeria', fase: '' },
   { id: 'agenda', href: '/equipo/agenda', icono: 'calendario', titulo: 'Agenda', sub: 'Citas de hoy y próximas', clase: 'barberia', fase: '' },
   { id: 'admin', href: '/equipo/catalogo', icono: 'frasco', titulo: 'Catálogo', sub: 'Perfumes, precios y fotos', clase: 'perfumeria', fase: '' },
-  { id: 'admin', href: '/equipo/inventario', icono: 'caja', titulo: 'Inventario', sub: 'Mililitros por perfume', clase: '', fase: 'Fase 3' },
-  { id: 'admin', href: '/equipo/finanzas', icono: 'grafica', titulo: 'Finanzas', sub: 'Ingresos, gastos y balance', clase: '', fase: 'Fase 3' },
+  { id: 'inventario', href: '/equipo/inventario', icono: 'caja', titulo: 'Inventario', sub: 'Conteos, entradas y existencia baja', clase: 'perfumeria', fase: '' },
+  { id: 'admin', href: '/equipo/finanzas', icono: 'grafica', titulo: 'Finanzas', sub: 'Balance, gastos y exportar', clase: '', fase: '' },
+  { id: 'admin', href: '/equipo/supervision', icono: 'ojo', titulo: 'Supervisión', sub: 'Ventas por vendedor y bitácora', clase: '', fase: '' },
   { id: 'admin', href: '/equipo/usuarios', icono: 'usuarios', titulo: 'Equipo', sub: 'Cuentas y roles', clase: '', fase: '' },
 ];
 
@@ -17,7 +19,11 @@ const ROL: Record<string, string> = { admin: 'Administrador', barbero: 'Barbero'
 
 export function Equipo() {
   const p = perfil.value!;
-  const permitidos = PERMISOS[p.rol];
+  const permitidos = [...PERMISOS[p.rol], ...(p.rol === 'admin' ? ['inventario'] : p.permisos ?? [])];
+  const [bajos, setBajos] = useState(0);
+  useEffect(() => {
+    if (permitidos.includes('inventario')) api<{ porAgotarse: number }>('/api/inventario/alertas').then((r) => setBajos(r.porAgotarse)).catch(() => {});
+  }, []);
   return (
     <main class="pantalla">
       <Barra titulo={`Hola, ${p.nombre.split(' ')[0]}`}>
@@ -33,6 +39,7 @@ export function Equipo() {
               <span style="display:flex;justify-content:space-between;align-items:flex-start">
                 <span class="ico"><Icono n={m.icono} /></span>
                 {m.fase && <span class="etiqueta">{m.fase}</span>}
+                {m.id === 'inventario' && bajos > 0 && <span class="etiqueta alerta">{bajos} por agotarse</span>}
               </span>
               <span>
                 <b>{m.titulo}</b>

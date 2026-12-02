@@ -458,3 +458,4 @@ body.sin-nav .snackbar { bottom: calc(24px + var(--safe-b)); }
 .chips.mas-inicio, .dias.mas-inicio { --fade-start: var(--fade-size); }
 .chips.mas-fin, .dias.mas-fin { --fade-end: var(--fade-size); }
 .chips, .dias { transition: --fade-start 0.2s, --fade-end 0.2s; }
+.etiqueta.alerta { background: var(--error-container); color: var(--on-error-container); }

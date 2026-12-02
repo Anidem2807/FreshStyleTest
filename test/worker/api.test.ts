@@ -71,3 +71,35 @@ describe('catálogo', () => {
     expect(slug('  ')).toBe('perfume');
   });
 });
+
+describe('Permisos extra y finanzas', () => {
+  const vendedor = (permisos: string[]) => ({ id: 'u2', perfil: { id: 'u2', nombre: 'Choko', rol: 'vendedor', sucursal_id: null, punto_venta: 'Tianguis', activo: true, permisos } });
+  const auth = { headers: { Authorization: 'Bearer x' } };
+  it('inventario solo con el permiso extra', async () => {
+    simular(vendedor([]));
+    expect((await app.request('/api/inventario', auth, env)).status).toBe(403);
+    simular(vendedor(['inventario']));
+    const res = await app.request('/api/inventario', auth, env);
+    expect(res.status).toBe(200);
+    const body: any = await res.json();
+    expect(body.perfumes[0]).toMatchObject({ id: '1-million', ml: 968 });
+    expect(body.minimo).toBe(60);
+  });
+  it('con permiso de inventario no puede registrar entradas ni ver finanzas', async () => {
+    simular(vendedor(['inventario']));
+    expect((await app.request('/api/inventario/entradas', { ...auth, method: 'POST', body: '{}' }, env)).status).toBe(403);
+    expect((await app.request('/api/finanzas', auth, env)).status).toBe(403);
+    expect((await app.request('/api/finanzas/exportar?tipo=ventas&desde=2026-12-01&hasta=2026-12-31', auth, env)).status).toBe(403);
+  });
+  it('el administrador exporta CSV listo para Sheets', async () => {
+    simular({ id: 'a1', perfil: { id: 'a1', nombre: 'Snoop', rol: 'admin', sucursal_id: null, punto_venta: 'Sucursal', activo: true } });
+    tablas.ventas = [{ folio: 'FS-1', fecha: '2026-12-01T18:00:00Z', vendedor_nombre: 'Choko', punto_venta: 'Tianguis', productos: 160, rellenos: 0, descuento: 0, total: 160, metodo: 'Efectivo', estado: 'pagada', origen: 'pos', notas: '' }];
+    const res = await app.request('/api/finanzas/exportar?tipo=ventas&desde=2026-12-01&hasta=2026-12-31', auth, { ...env, ZONA_HORARIA: 'America/Mexico_City' });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toContain('text/csv');
+    const t = await res.text();
+    expect(t).toContain('Fecha,Hora,Folio,Vendedor');
+    expect(t).toContain('2026-12-01,12:00,FS-1,Choko,Tianguis,160,0,0,160,Efectivo,pagada,pos,');
+    delete tablas.ventas;
+  });
+});

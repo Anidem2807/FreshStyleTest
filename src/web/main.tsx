@@ -20,6 +20,9 @@ import { Cita } from './agenda/Cita';
 import { AgendaPanel } from './agenda/Panel';
 import { CatalogoPublico } from './pages/Catalogo';
 import { Pronto } from './pages/Pronto';
+import { Inventario } from './pages/Inventario';
+import { Finanzas } from './pages/Finanzas';
+import { Supervision } from './pages/Supervision';
 import { Vender } from './pos/Vender';
 import { Ventas } from './pos/Ventas';
 import { iniciarSincronizacion } from './pos/cola';
@@ -64,7 +67,7 @@ function TransicionesDeVista() {
 }
 
 /** Pantalla del equipo: exige sesión y, si se indica, rol. Lleva la barra de navegación. */
-function Protegida({ roles, children }: { roles?: Rol[]; children: ComponentChildren }) {
+function Protegida({ roles, permiso, children }: { roles?: Rol[]; permiso?: string; children: ComponentChildren }) {
   const { route } = useLocation();
   const s = sesion.value;
   const p = perfil.value;
@@ -73,7 +76,8 @@ function Protegida({ roles, children }: { roles?: Rol[]; children: ComponentChil
   }, [s]);
   if (s === undefined || (s && !p)) return <Cargando />;
   if (!s || !p) return null;
-  if (roles && !roles.includes(p.rol) && p.rol !== 'admin') return <Pronto titulo="Sin acceso" fase="cuenta de otro rol" atras="/equipo" />;
+  const porPermiso = !!permiso && !!p.permisos?.includes(permiso);
+  if (roles && !roles.includes(p.rol) && p.rol !== 'admin' && !porPermiso) return <Pronto titulo="Sin acceso" fase="cuenta de otro rol" atras="/equipo" />;
   return (
     <>
       {children}
@@ -90,8 +94,9 @@ const RVentas = equipo(['vendedor'], () => <Ventas />);
 const RUsuarios = equipo(['admin'], () => <Usuarios />);
 const RCatalogo = equipo(['admin'], () => <CatalogoAdmin />);
 const RAgenda = equipo(['barbero'], () => <AgendaPanel />);
-const RInventario = equipo(['admin'], () => <Pronto titulo="Inventario" fase="Fase 3" atras="/equipo" />);
-const RFinanzas = equipo(['admin'], () => <Pronto titulo="Finanzas" fase="Fase 3" atras="/equipo" />);
+const RInventario = () => <Protegida roles={['admin']} permiso="inventario"><Inventario /></Protegida>;
+const RFinanzas = equipo(['admin'], () => <Finanzas />);
+const RSupervision = equipo(['admin'], () => <Supervision />);
 const RNoEncontrada = () => <Pronto titulo="Página no encontrada" fase="—" />;
 
 function App() {
@@ -112,6 +117,7 @@ function App() {
         <Route path="/equipo/agenda" component={RAgenda} />
         <Route path="/equipo/inventario" component={RInventario} />
         <Route path="/equipo/finanzas" component={RFinanzas} />
+        <Route path="/equipo/supervision" component={RSupervision} />
         <Route default component={RNoEncontrada} />
       </Router>
     </LocationProvider>
