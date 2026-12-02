@@ -547,6 +547,7 @@ function Servicios() {
 interface Ficha {
   lealtad: Lealtad | null;
   id: string; notas: string; visitas: number; faltas: number; gastado: number; sin_correos: boolean;
+  anticipo?: 'siempre' | 'nunca' | null; faltasAnticipo?: number;
   historial: { inicio: string; estado: string; servicio: string; calificacion: number | null }[];
 }
 
@@ -575,7 +576,17 @@ function FichaCliente({ id }: { id: string }) {
       toast((e as Error).message);
     }
   }
+  async function marcarAnticipo(v: 'siempre' | 'nunca' | null) {
+    try {
+      await api(`/api/agenda/clientes/${id}`, { method: 'PATCH', json: { anticipo: v } });
+      setF({ ...f!, anticipo: v });
+      toast(v === 'siempre' ? 'A este cliente siempre se le pedirá anticipo' : v === 'nunca' ? 'A este cliente nunca se le pedirá anticipo' : 'Anticipo según las reglas');
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  }
   const pasadas = f.historial.filter((h) => Date.parse(h.inicio) < Date.now());
+  const marca = f.anticipo ?? null;
   return (
     <section class="card" style="display:grid;gap:8px" aria-label="Historial del cliente">
       <div style="display:flex;gap:16px;flex-wrap:wrap">
@@ -589,6 +600,14 @@ function FichaCliente({ id }: { id: string }) {
         </small>
       )}
       {f.lealtad?.activa && <TarjetaLealtad l={f.lealtad} onCanjear={canjear} />}
+      <div style="display:grid;gap:4px">
+        <small class="muted">Anticipo al reservar en línea{f.faltasAnticipo ? ` · ${f.faltasAnticipo} ${f.faltasAnticipo === 1 ? 'falta o cancelación' : 'faltas o cancelaciones'}` : ''}</small>
+        <div class="segmentado compacto" role="group" aria-label="Anticipo para este cliente">
+          {([[null, 'Según reglas'], ['siempre', 'Siempre'], ['nunca', 'Nunca']] as const).map(([v, t]) => (
+            <button key={t} type="button" class="tocable" aria-pressed={marca === v} onClick={() => marca !== v && marcarAnticipo(v)}><Icono n="check" class="check" />{t}</button>
+          ))}
+        </div>
+      </div>
       <label class="campo">
         <span>Notas del cliente</span>
         <textarea value={notas} onInput={(e) => setNotas(e.currentTarget.value)} onBlur={guardar} placeholder="Corte, degradado, alergias, cómo le gusta…" maxLength={1000} style="min-height:72px" />
@@ -676,15 +695,19 @@ function AjustesLealtad() {
 
 /** Anticipo con Mercado Pago al reservar: apagado, porcentaje del servicio o monto fijo. */
 function AjustesAnticipo() {
-  const [a, setA] = useState<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number; mercadoPago: boolean } | null>(null);
+  const [a, setA] = useState<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number; para: 'todos' | 'reglas'; nuevos: boolean; faltas: number; mercadoPago: boolean } | null>(null);
   const [tipo, setTipo] = useState<'porcentaje' | 'monto'>('porcentaje');
-  useEffect(() => { api<NonNullable<typeof a>>('/api/agenda/anticipo').then((x) => { setA(x); setTipo(x.tipo); }).catch(() => {}); }, []);
+  const [para, setPara] = useState<'todos' | 'reglas'>('reglas');
+  useEffect(() => { api<NonNullable<typeof a>>('/api/agenda/anticipo').then((x) => { setA(x); setTipo(x.tipo); setPara(x.para ?? 'reglas'); }).catch(() => {}); }, []);
   if (!a) return null;
   async function guardar(e: Event) {
     e.preventDefault();
     const f = new FormData(e.currentTarget as HTMLFormElement);
     try {
-      await api('/api/agenda/anticipo', { method: 'PUT', json: { activo: f.get('activo') === 'on', tipo, valor: Number(f.get('valor')), minutos: Number(f.get('minutos')) } });
+      await api('/api/agenda/anticipo', { method: 'PUT', json: {
+        activo: f.get('activo') === 'on', tipo, valor: Number(f.get('valor')), minutos: Number(f.get('minutos')),
+        para, nuevos: para === 'todos' ? a!.nuevos : f.get('nuevos') === 'on', faltas: para === 'todos' ? a!.faltas : Number(f.get('faltas') || 0),
+      } });
       toast(f.get('activo') === 'on' ? 'Anticipo activado' : 'Anticipo guardado (apagado)');
     } catch (err) {
       toast((err as Error).message);
@@ -704,6 +727,22 @@ function AjustesAnticipo() {
           <input key={tipo} name="valor" required inputMode="numeric" pattern="[0-9]+" defaultValue={String(tipo === a.tipo ? a.valor : tipo === 'porcentaje' ? 50 : 100)} autocomplete="off" /></label>
         <label class="campo"><span>Minutos para pagar</span><input name="minutos" required inputMode="numeric" pattern="[0-9]+" defaultValue={String(a.minutos)} autocomplete="off" /></label>
       </div>
+      <small class="muted">¿A quién se le pide?</small>
+      <div class="segmentado compacto" role="group" aria-label="A quién se le pide anticipo">
+        <button type="button" class="tocable" aria-pressed={para === 'reglas'} onClick={() => setPara('reglas')}><Icono n="check" class="check" />Nuevos y con faltas</button>
+        <button type="button" class="tocable" aria-pressed={para === 'todos'} onClick={() => setPara('todos')}><Icono n="check" class="check" />A todos</button>
+      </div>
+      {para === 'reglas' && (
+        <>
+          <label class="relleno">
+            <span class="switch"><input type="checkbox" role="switch" name="nuevos" defaultChecked={a.nuevos} /><span class="pista" /></span>
+            <span>Clientes nuevos (sin visitas atendidas)</span>
+          </label>
+          <label class="campo"><span>Clientes con tantas faltas o cancelaciones (0 = no)</span>
+            <input name="faltas" required inputMode="numeric" pattern="[0-9]+" defaultValue={String(a.faltas)} autocomplete="off" /></label>
+        </>
+      )}
+      <small class="muted">En la ficha de cada cliente puedes marcar “Siempre” o “Nunca”, y eso gana sobre estas reglas.</small>
       <label class="relleno">
         <span class="switch"><input type="checkbox" role="switch" name="activo" defaultChecked={a.activo} disabled={!a.mercadoPago} /><span class="pista" /></span>
         <span>Pedir anticipo al reservar en línea</span>

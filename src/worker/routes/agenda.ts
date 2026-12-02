@@ -8,7 +8,7 @@ import { DIAS_AGENDA, HORA_VALIDA, correoValido, diaSemana, horariosLibres, suma
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { normalizarTelefono } from '../../shared/telefono';
 import { avisarEspera, lealtadDe } from './barberia';
-import { iniciarAnticipo, liberarVencidos, pagosDeCitas } from './pagos';
+import { historialCliente, iniciarAnticipo, liberarVencidos, pagosDeCitas } from './pagos';
 
 // Agenda de la barbería: reservas públicas (sin cuenta) y panel del barbero.
 export const agenda = new Hono<AppEnv>();
@@ -159,7 +159,7 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
       inicio: inicio.toISOString(), fin: fin.toISOString(), precio: s.precio, notas: (b.notas ?? '').trim().slice(0, 300), origen,
       estado: origen === 'panel' ? 'confirmada' : 'pendiente',
     })
-    .select('id, token')
+    .select('id, token, cliente_id')
     .single();
   if (e2) {
     if (e2.code === '23P01') return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409 } as const; // choque de citas
@@ -344,17 +344,20 @@ agenda.get('/agenda/clientes/:id', panel, async (c) => {
   if (!UUID.test(id)) return c.json({ error: 'Cliente inválido' }, 400);
   const sb = supabaseAdmin(c.env);
   const [cl, ci, lealtad] = await Promise.all([
-    sb.from('clientes').select('id, nombre, telefono, email, notas, sin_correos, creado').eq('id', id).maybeSingle(),
+    sb.from('clientes').select('*').eq('id', id).maybeSingle(),
     sb.from('citas').select('inicio, estado, precio, servicios(nombre), encuestas(calificacion, comentario)').eq('cliente_id', id).order('inicio', { ascending: false }).limit(30),
     lealtadDe(sb, id).catch(() => null),
   ]);
+  const h = await historialCliente(sb, id).catch(() => null);
   if (!cl.data) return c.json({ error: 'No encontramos al cliente' }, 404);
   const citas = (ci.data ?? []) as unknown as { inicio: string; estado: string; precio: number; servicios: { nombre: string }; encuestas: { calificacion: number; comentario: string } | null }[];
   const atendidas = citas.filter((x) => x.estado === 'completada' || (x.estado === 'confirmada' && Date.parse(x.inicio) < Date.now()));
+  const { id: _id, nombre, telefono, email, notas, sin_correos, creado, anticipo } = cl.data;
   return c.json({
-    ...cl.data,
+    id: _id, nombre, telefono, email, notas, sin_correos, creado, anticipo: anticipo ?? null,
     visitas: atendidas.length,
     faltas: citas.filter((x) => x.estado === 'no_asistio').length,
+    faltasAnticipo: h?.faltas ?? 0,
     gastado: atendidas.reduce((n, x) => n + Number(x.precio), 0),
     lealtad,
     historial: citas.slice(0, 10).map((x) => ({ inicio: x.inicio, estado: x.estado, servicio: x.servicios.nombre, calificacion: x.encuestas?.calificacion ?? null })),
@@ -363,9 +366,15 @@ agenda.get('/agenda/clientes/:id', panel, async (c) => {
 
 agenda.patch('/agenda/clientes/:id', panel, async (c) => {
   const id = c.req.param('id');
-  const { notas } = await c.req.json<{ notas?: string }>().catch(() => ({ notas: undefined }));
-  if (!UUID.test(id) || typeof notas !== 'string') return c.json({ error: 'Cambio inválido' }, 400);
-  const { error } = await supabaseAdmin(c.env).from('clientes').update({ notas: notas.trim().slice(0, 1000), actualizado: new Date().toISOString() }).eq('id', id);
+  const b = await c.req.json<{ notas?: string; anticipo?: string | null }>().catch(() => ({}) as { notas?: string; anticipo?: string | null });
+  const cambio: Record<string, unknown> = {};
+  if (typeof b.notas === 'string') cambio.notas = b.notas.trim().slice(0, 1000);
+  if (b.anticipo !== undefined) {
+    if (b.anticipo !== null && b.anticipo !== 'siempre' && b.anticipo !== 'nunca') return c.json({ error: 'Cambio inválido' }, 400);
+    cambio.anticipo = b.anticipo;
+  }
+  if (!UUID.test(id) || !Object.keys(cambio).length) return c.json({ error: 'Cambio inválido' }, 400);
+  const { error } = await supabaseAdmin(c.env).from('clientes').update({ ...cambio, actualizado: new Date().toISOString() }).eq('id', id);
   if (error) return c.json({ error: error.message }, 500);
   return c.json({ ok: true });
 });

@@ -14,7 +14,11 @@ export const pagos = new Hono<AppEnv>();
 const panel = requiere('barbero');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export interface AjusteAnticipo { activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number }
+/**
+ * para: 'todos' pide a cualquiera; 'reglas' solo a clientes nuevos (si nuevos) y a quien junte `faltas` o más
+ * (plantones y cancelaciones suyas; 0 = no cuenta). La marca del cliente (siempre/nunca) gana sobre todo.
+ */
+export interface AjusteAnticipo { activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number; para: 'todos' | 'reglas'; nuevos: boolean; faltas: number }
 
 export async function leerAnticipo(sb: SupabaseClient): Promise<AjusteAnticipo> {
   const { data } = await sb.from('ajustes').select('valor').eq('clave', 'anticipo').maybeSingle();
@@ -24,7 +28,36 @@ export async function leerAnticipo(sb: SupabaseClient): Promise<AjusteAnticipo> 
     tipo: v.tipo === 'monto' ? 'monto' : 'porcentaje',
     valor: Number(v.valor) > 0 ? Number(v.valor) : 50,
     minutos: Math.min(120, Math.max(10, Number(v.minutos) || 20)),
+    para: v.para === 'todos' ? 'todos' : 'reglas',
+    nuevos: v.nuevos !== false,
+    faltas: Number.isInteger(Number(v.faltas)) && Number(v.faltas) >= 0 ? Math.min(20, Number(v.faltas)) : 2,
   };
+}
+
+export interface Historial { visitas: number; faltas: number }
+
+/** Visitas atendidas y faltas (no llegó, o canceló él) de un cliente. Las que se liberaron por no pagar no cuentan. */
+export async function historialCliente(sb: SupabaseClient, clienteId: string, sinCita?: string): Promise<Historial> {
+  const { data } = await sb.from('citas').select('id, inicio, estado, cancelada_por').eq('cliente_id', clienteId).limit(500);
+  const citas = (data ?? []).filter((x) => x.id !== sinCita);
+  let vencidas = new Set<string>();
+  const canceladas = citas.filter((x) => x.estado === 'cancelada' && x.cancelada_por === 'cliente').map((x) => x.id);
+  if (canceladas.length) {
+    const { data: p } = await sb.from('pagos').select('cita_id').eq('estado', 'vencido').in('cita_id', canceladas);
+    vencidas = new Set((p ?? []).map((x) => x.cita_id as string));
+  }
+  return {
+    visitas: citas.filter((x) => x.estado === 'completada' || (x.estado === 'confirmada' && Date.parse(x.inicio) < Date.now())).length,
+    faltas: citas.filter((x) => x.estado === 'no_asistio' || (x.estado === 'cancelada' && x.cancelada_por === 'cliente' && !vencidas.has(x.id))).length,
+  };
+}
+
+/** Decide si a este cliente se le pide anticipo. */
+export function tocaAnticipo(a: AjusteAnticipo, marca: string | null | undefined, h: Historial) {
+  if (marca === 'nunca') return false;
+  if (marca === 'siempre' || a.para === 'todos') return true;
+  if (a.nuevos && h.visitas === 0) return true;
+  return a.faltas > 0 && h.faltas >= a.faltas;
 }
 
 /** Libera horarios de anticipos vencidos. Si la migración aún no existe, no hace nada. */
@@ -32,7 +65,7 @@ export async function liberarVencidos(sb: SupabaseClient) {
   await sb.rpc('liberar_anticipos_vencidos').then(() => undefined, () => undefined);
 }
 
-interface CitaNueva { id: string; token: string }
+interface CitaNueva { id: string; token: string; cliente_id: string }
 interface DatosNueva { cliente: string; email: string | null; servicio: string; precio: number }
 
 /** Si el anticipo está activo, crea el cobro y devuelve a dónde mandar al cliente. Si algo falla, la reserva sigue normal. */
@@ -40,6 +73,8 @@ export async function iniciarAnticipo(env: Env, sb: SupabaseClient, cita: CitaNu
   if (!mpConfigurado(env)) return null;
   const a = await leerAnticipo(sb);
   if (!a.activo) return null;
+  const { data: cl } = await sb.from('clientes').select('anticipo').eq('id', cita.cliente_id).maybeSingle();
+  if (!tocaAnticipo(a, cl?.anticipo, await historialCliente(sb, cita.cliente_id, cita.id))) return null;
   const monto = montoAnticipo(d.precio, a);
   const vence = new Date(Date.now() + a.minutos * 60e3).toISOString();
   const { data: pago, error } = await sb.from('pagos').insert({ tipo: 'anticipo', cita_id: cita.id, monto, vence }).select('id').single();
@@ -74,7 +109,7 @@ export async function pagosDeCitas(sb: SupabaseClient, ids: string[]): Promise<M
 pagos.get('/anticipo', async (c) => {
   const a = await leerAnticipo(supabaseAdmin(c.env));
   c.header('Cache-Control', 'public, max-age=60');
-  return c.json({ activo: a.activo && mpConfigurado(c.env), tipo: a.tipo, valor: a.valor, minutos: a.minutos });
+  return c.json({ activo: a.activo && mpConfigurado(c.env), tipo: a.tipo, valor: a.valor, minutos: a.minutos, para: a.para, nuevos: a.nuevos, faltas: a.faltas });
 });
 
 pagos.get('/agenda/anticipo', panel, async (c) => c.json({ ...(await leerAnticipo(supabaseAdmin(c.env))), mercadoPago: mpConfigurado(c.env) }));
@@ -87,7 +122,9 @@ pagos.put('/agenda/anticipo', panel, async (c) => {
   if (tipo === 'porcentaje' && (!Number.isInteger(valor) || valor < 10 || valor > 100)) return c.json({ error: 'El porcentaje va de 10 a 100' }, 400);
   if (tipo === 'monto' && (!(valor >= 10) || valor > 5000)) return c.json({ error: 'El monto va de $10 a $5,000' }, 400);
   if (!Number.isInteger(minutos) || minutos < 10 || minutos > 120) return c.json({ error: 'El tiempo para pagar va de 10 a 120 minutos' }, 400);
-  const valorFinal = { activo: b.activo === true, tipo, valor, minutos };
+  const faltas = Number(b.faltas ?? 2);
+  if (!Number.isInteger(faltas) || faltas < 0 || faltas > 20) return c.json({ error: 'Las faltas van de 0 a 20' }, 400);
+  const valorFinal = { activo: b.activo === true, tipo, valor, minutos, para: b.para === 'todos' ? 'todos' : 'reglas', nuevos: b.nuevos !== false, faltas };
   if (valorFinal.activo && !mpConfigurado(c.env)) return c.json({ error: 'Primero hay que conectar Mercado Pago' }, 409);
   const sb = supabaseAdmin(c.env);
   const { error } = await sb.from('ajustes').upsert({ clave: 'anticipo', valor: valorFinal, actualizado: new Date().toISOString() });

@@ -174,6 +174,15 @@ do $$ begin
   assert (select estado from citas where id = '88888888-8888-4888-8888-888888888882') = 'pendiente', 'cita a tiempo sigue';
   assert (select estado from pagos where cita_id = '88888888-8888-4888-8888-888888888881') = 'vencido', 'pago vencido';
   assert (select valor->>'activo' from ajustes where clave = 'anticipo') = 'false', 'anticipo apagado de inicio';
+  assert (select valor->>'para' from ajustes where clave = 'anticipo') = 'reglas', 'por defecto, solo por reglas';
+end $$;
+update clientes set anticipo = 'nunca' where id = '77777777-7777-4777-8777-777777777777';
+do $$ begin
+  begin
+    update clientes set anticipo = 'a veces' where id = '77777777-7777-4777-8777-777777777777';
+    assert false, 'marca de anticipo inválida aceptada';
+  exception when check_violation then null;
+  end;
 end $$;
 set local role anon;
 do $$ begin assert (select count(*) from pagos) = 0, 'el público no ve pagos'; end $$;

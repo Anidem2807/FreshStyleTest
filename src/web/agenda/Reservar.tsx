@@ -57,7 +57,7 @@ export function Reservar() {
   const [verFoto, setVerFoto] = useState<Foto | null>(null);
   const [anotado, setAnotado] = useState('');
   const [qr, setQr] = useState(false);
-  const [anticipo, setAnticipo] = useState<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number } | null>(null);
+  const [anticipo, setAnticipo] = useState<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number; para?: 'todos' | 'reglas'; nuevos?: boolean; faltas?: number } | null>(null);
   const guardado = useMemo(leerCliente, []);
 
   // El paso sale de la URL, pero nunca se salta uno sin completar.
@@ -83,7 +83,7 @@ export function Reservar() {
       })
       .catch((e) => setError(e.message));
     api<Foto[]>('/api/portafolio').then(setFotos).catch(() => {});
-    api<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number }>('/api/anticipo').then(setAnticipo).catch(() => {});
+    api<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number; para?: 'todos' | 'reglas'; nuevos?: boolean; faltas?: number }>('/api/anticipo').then(setAnticipo).catch(() => {});
     if (query.espera) api(`/api/lista-espera/${query.espera}/salir`, { method: 'POST' }).then(() => toast('Listo, saliste de la lista de espera')).catch(() => {});
   }, []);
 
@@ -106,9 +106,15 @@ export function Reservar() {
   }, [servicio?.id]);
 
  // Mismo cálculo que el servidor: porcentaje o monto fijo, nunca más que el precio ni menos de $10.
-  const montoAnticipo = anticipo?.activo && servicio
+  const calculado = anticipo?.activo && servicio
     ? Math.min(Number(servicio.precio), Math.max(10, anticipo.tipo === 'porcentaje' ? Math.round((Number(servicio.precio) * anticipo.valor) / 100) : Math.round(anticipo.valor)))
     : 0;
+  // Con "todos" el anticipo es seguro; con reglas depende de su historial y solo se avisa.
+  const montoAnticipo = anticipo?.para === 'todos' ? calculado : 0;
+  const posibleAnticipo = !montoAnticipo && calculado && (anticipo?.nuevos !== false || (anticipo?.faltas ?? 0) > 0) ? calculado : 0;
+  const quienes = anticipo?.nuevos !== false
+    ? ((anticipo?.faltas ?? 0) > 0 ? 'En tu primera visita (o si tienes faltas previas)' : 'En tu primera visita')
+    : 'Si tienes faltas previas';
 
   const diaLleno = !!dias?.find((d) => d.dia === dia)?.lleno;
 
@@ -320,6 +326,9 @@ export function Reservar() {
             </div>
             {camposCliente}
             <small class="ayuda" style="margin-top:-8px">Te mandamos la confirmación y un recordatorio unas horas antes.</small>
+            {posibleAnticipo > 0 && (
+              <p class="aviso-anticipo"><Icono n="candado" /><span>{quienes}, para apartar se pide un anticipo de <b>{dinero(posibleAnticipo)}</b> con Mercado Pago (tarjeta, OXXO o saldo). Si te toca, te llevamos a pagarlo al reservar; el resto lo pagas en la barbería.</span></p>
+            )}
             {montoAnticipo > 0 && (
               <p class="aviso-anticipo"><Icono n="candado" /><span>Para apartar tu lugar pagas un anticipo de <b>{dinero(montoAnticipo)}</b> con Mercado Pago (tarjeta, OXXO o saldo). El resto lo pagas en la barbería. Tienes {anticipo!.minutos} minutos para pagarlo.</span></p>
             )}

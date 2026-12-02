@@ -15,6 +15,11 @@ publico.get('/salud', (c) =>
       llavePublica: Boolean(c.env.SUPABASE_ANON_KEY),
       llaveServicio: Boolean(c.env.SUPABASE_SERVICE_ROLE_KEY),
       correo: Boolean(c.env.RESEND_API_KEY),
+      mercadoPago: {
+        token: Boolean(c.env.MP_ACCESS_TOKEN),
+        llavePublica: Boolean(c.env.MP_PUBLIC_KEY),
+        webhook: Boolean(c.env.MP_WEBHOOK_SECRET),
+      },
     },
   }),
 );

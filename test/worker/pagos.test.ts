@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../../src/worker/index';
 import { firmaValida, montoAnticipo } from '../../src/worker/lib/mercadopago';
+import { tocaAnticipo, type AjusteAnticipo } from '../../src/worker/routes/pagos';
 
 const env = {
   SUPABASE_URL: 'https://demo.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service',
@@ -21,6 +22,18 @@ describe('Mercado Pago', () => {
     expect(montoAnticipo(150, { tipo: 'monto', valor: 100 })).toBe(100);
     expect(montoAnticipo(150, { tipo: 'monto', valor: 400 })).toBe(150);
     expect(montoAnticipo(15, { tipo: 'porcentaje', valor: 10 })).toBe(10);
+  });
+
+  it('a quién se le pide: nuevos, con faltas, todos, y la marca del cliente gana', () => {
+    const reglas: AjusteAnticipo = { activo: true, tipo: 'porcentaje', valor: 50, minutos: 20, para: 'reglas', nuevos: true, faltas: 2 };
+    expect(tocaAnticipo(reglas, null, { visitas: 0, faltas: 0 })).toBe(true); // nuevo
+    expect(tocaAnticipo(reglas, null, { visitas: 3, faltas: 1 })).toBe(false); // conocido y cumplido
+    expect(tocaAnticipo(reglas, null, { visitas: 3, faltas: 2 })).toBe(true); // ya juntó faltas
+    expect(tocaAnticipo({ ...reglas, nuevos: false }, null, { visitas: 0, faltas: 0 })).toBe(false);
+    expect(tocaAnticipo({ ...reglas, faltas: 0 }, null, { visitas: 3, faltas: 9 })).toBe(false);
+    expect(tocaAnticipo(reglas, 'nunca', { visitas: 0, faltas: 5 })).toBe(false);
+    expect(tocaAnticipo(reglas, 'siempre', { visitas: 9, faltas: 0 })).toBe(true);
+    expect(tocaAnticipo({ ...reglas, para: 'todos' }, null, { visitas: 9, faltas: 0 })).toBe(true);
   });
 
   it('firma del webhook: acepta la buena, rechaza alterada o vieja', async () => {
