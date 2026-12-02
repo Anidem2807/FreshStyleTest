@@ -5,6 +5,7 @@ import { Barra } from '../components/Barra';
 import { Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
 import { Compartir } from '../components/Compartir';
+import { PortadaBarberia } from './PortadaBarberia';
 import { toast } from '../components/toast';
 import { vibrar } from '../components/ripple';
 import { dinero } from '../formato';
@@ -215,8 +216,8 @@ export function Reservar() {
         <span style={`width:${paso * 25}%`} />
       </div>
       <div class="contenido paso-reserva">
-        <p class="paso-de">Paso {paso} de 4</p>
-        <h1 class="title-l" style="margin:0 0 16px" tabIndex={-1}>{TITULOS[paso - 1]}</h1>
+        <p class={paso === 1 ? 'sr' : 'paso-de'}>Paso {paso} de 4</p>
+        <h1 class={paso === 1 ? 'sr' : 'title-l'} style="margin:0 0 16px" tabIndex={-1}>{TITULOS[paso - 1]}</h1>
         {error && <p class="aviso error">{error}</p>}
 
         {paso > 1 && servicio && (
@@ -228,35 +229,7 @@ export function Reservar() {
         )}
 
         {paso === 1 && (
-          <>
-            {trabajos.length > 0 && (
-              <section aria-label="Trabajos de Snoop" style="display:grid;gap:8px;margin-bottom:16px">
-                <h2 class="title-s" style="margin:0">Trabajos de Snoop</h2>
-                <div class="trabajos">
-                  {trabajos.map((f) => (
-                    <button key={f.id} type="button" class="tocable" onClick={() => setVerFoto(f)} aria-label={f.descripcion || 'Ver foto'}>
-                      <img src={f.imagen} alt="" loading="lazy" decoding="async" />
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
-            <div class="servicios" role="radiogroup" aria-label="Servicio">
-              {!servicios && !error && [1, 2, 3].map((n) => <div key={n} class="esqueleto" style="min-height:72px" />)}
-              {servicios?.map((s) => (
-                <label key={s.id} class="servicio opcion tocable">
-                  <input type="radio" name="servicio" value={s.id} checked={servicio?.id === s.id} onClick={() => { setServicio(s); ir(2); }} />
-                  <span class="txt">
-                    <b>{s.nombre}{s.es_paquete && <span class="marca-paquete">Incluye perfume</span>}</b>
-                    <small>{duracionTxt(s.duracion_min)}{s.descripcion ? ` · ${s.descripcion}` : ''}</small>
-                  </span>
-                  <span class="precio">{dinero(Number(s.precio))}</span>
-                  <Icono n="siguiente" class="flecha" />
-                </label>
-              ))}
-            </div>
-            <p class="muted" style="margin:16px 0 0;font-size:.875rem">Renew Style · Marina Mazatlán 892, Zapopan. No necesitas cuenta.</p>
-          </>
+          <PortadaBarberia servicios={servicios} fotos={trabajos} elegido={servicio?.id} onElegir={(s) => { setServicio(s); ir(2); }} onFoto={setVerFoto} />
         )}
 
         {paso === 2 && (

@@ -166,7 +166,7 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
   return { cita, datos } as const;
 }
 
-async function direccion(sb: SupabaseClient) {
+export async function direccion(sb: SupabaseClient) {
   const { data } = await sb.from('sucursales').select('direccion').limit(1).maybeSingle();
   return data?.direccion ?? 'Renew Style';
 }

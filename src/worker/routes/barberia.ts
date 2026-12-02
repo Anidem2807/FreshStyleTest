@@ -8,7 +8,7 @@ import { supabaseAdmin } from '../lib/supabase';
 import { DIAS_AGENDA, correoValido, diaSemana, horariosLibres, sumarDias } from '../../shared/agenda';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { normalizarTelefono } from '../../shared/telefono';
-import { barberoPrincipal, datosAgenda } from './agenda';
+import { barberoPrincipal, datosAgenda, direccion } from './agenda';
 
 // Portafolio de Snoop, tarjeta de lealtad y lista de espera.
 export const barberia = new Hono<AppEnv>();
@@ -16,6 +16,49 @@ const panel = requiere('barbero');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 const TIPOS = ['image/webp', 'image/jpeg', 'image/png'];
+
+// ---------------------------------------------------------------- Página de la barbería
+
+const iniciales = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('');
+const nombreCorto = (n: string) => { const [a, b] = n.trim().split(/\s+/); return b ? `${a} ${b[0].toUpperCase()}.` : a; };
+
+/** Datos públicos para la portada de RenewStyle: horario, lo más pedido del mes y calificación de los clientes. */
+barberia.get('/barberia/resumen', async (c) => {
+  const sb = supabaseAdmin(c.env);
+  const barbero = await barberoPrincipal(sb);
+  const desde = new Date(Date.now() - 30 * 864e5).toISOString();
+  const [dir, h, citas, enc] = await Promise.all([
+    direccion(sb),
+    barbero ? sb.from('horario_semanal').select('dia, abre, cierra').eq('barbero_id', barbero.id).order('dia') : Promise.resolve({ data: [] }),
+    sb.from('citas').select('servicio_id, clientes(nombre)').in('estado', ['pendiente', 'confirmada', 'completada']).gte('inicio', desde).limit(2000),
+    sb.from('encuestas').select('calificacion, comentario, creado, citas(servicios(nombre), clientes(nombre))').order('creado', { ascending: false }).limit(300),
+  ]);
+  const cuenta = new Map<string, { reservas: number; clientes: string[] }>();
+  for (const r of (citas.data ?? []) as unknown as { servicio_id: string; clientes: { nombre: string } | null }[]) {
+    const x = cuenta.get(r.servicio_id) ?? { reservas: 0, clientes: [] };
+    x.reservas++;
+    if (r.clientes?.nombre && x.clientes.length < 4) x.clientes.push(iniciales(r.clientes.nombre));
+    cuenta.set(r.servicio_id, x);
+  }
+  const populares = [...cuenta].sort((a, z) => z[1].reservas - a[1].reservas).slice(0, 3)
+    .map(([servicio_id, x]) => ({ servicio_id, reservas: x.reservas, iniciales: x.clientes }));
+  const opiniones = (enc.data ?? []) as unknown as { calificacion: number; comentario: string | null; creado: string; citas: { servicios: { nombre: string } | null; clientes: { nombre: string } | null } | null }[];
+  const hoy = diaEn(new Date(), c.env.ZONA_HORARIA);
+  const horario = (h.data ?? []) as { dia: number; abre: string; cierra: string }[];
+  c.header('Cache-Control', 'public, max-age=120');
+  return c.json({
+    barbero: barbero?.nombre ?? null,
+    direccion: dir,
+    horario: horario.map((x) => ({ dia: x.dia, abre: x.abre.slice(0, 5), cierra: x.cierra.slice(0, 5) })),
+    hoy: diaSemana(hoy),
+    populares,
+    calificacion: opiniones.length ? { promedio: Math.round((opiniones.reduce((n, o) => n + o.calificacion, 0) / opiniones.length) * 10) / 10, total: opiniones.length } : null,
+    resenas: opiniones.filter((o) => o.comentario?.trim() && o.calificacion >= 4).slice(0, 6).map((o) => ({
+      calificacion: o.calificacion, comentario: o.comentario!.trim().slice(0, 280), fecha: o.creado.slice(0, 10),
+      cliente: o.citas?.clientes?.nombre ? nombreCorto(o.citas.clientes.nombre) : 'Cliente', servicio: o.citas?.servicios?.nombre ?? null,
+    })),
+  });
+});
 
 // ---------------------------------------------------------------- Portafolio
 

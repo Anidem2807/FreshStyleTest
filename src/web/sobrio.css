@@ -75,8 +75,8 @@ body { letter-spacing: -0.006em; }
 .title-m, .title-s { letter-spacing: -0.01em; }
 
 /* Barras: mismo fondo que la página, separadas por una línea */
-.app-bar { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-.app-bar.elevada { background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 1px 0 var(--borde); }
+.app-bar { background: color-mix(in srgb, var(--surface) 95%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.app-bar.elevada { background: color-mix(in srgb, var(--surface) 95%, transparent); box-shadow: 0 1px 0 var(--borde); }
 .nav-bar { background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 -1px 0 var(--borde); }
 .nav-bar .ind::after { background: var(--surface-container-high); }
 .nav-bar a[aria-current='page'] .ind { color: var(--primary); }
