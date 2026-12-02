@@ -6,6 +6,24 @@ const API = 'https://api.mercadopago.com';
 
 export const mpConfigurado = (env: Env) => !!env.MP_ACCESS_TOKEN;
 
+export interface CuentaMp { id: number; nickname: string; site_id: string; prueba: boolean }
+let cuentaCache: { token: string; cuenta: CuentaMp; hasta: number } | null = null;
+
+/**
+ * Cuenta dueña del token (sin exponer el token). Sirve para saber si estamos en modo prueba:
+ * credenciales TEST- o cuenta "usuario de prueba" de Mercado Pago.
+ */
+export async function cuentaMp(env: Env): Promise<CuentaMp | null> {
+  if (!env.MP_ACCESS_TOKEN) return null;
+  if (cuentaCache && cuentaCache.token === env.MP_ACCESS_TOKEN && cuentaCache.hasta > Date.now()) return cuentaCache.cuenta;
+  const r = await fetch(`${API}/users/me`, { headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}` } }).catch(() => null);
+  if (!r?.ok) return null;
+  const j = (await r.json()) as { id: number; nickname: string; site_id: string; tags?: string[] };
+  const cuenta = { id: j.id, nickname: j.nickname, site_id: j.site_id, prueba: env.MP_ACCESS_TOKEN.startsWith('TEST-') || !!j.tags?.includes('test_user') };
+  cuentaCache = { token: env.MP_ACCESS_TOKEN, cuenta, hasta: Date.now() + 10 * 60e3 };
+  return cuenta;
+}
+
 export interface Preferencia {
   pagoId: string;
   titulo: string;
@@ -20,13 +38,16 @@ export interface Preferencia {
 export async function crearPreferencia(env: Env, p: Preferencia): Promise<{ id: string; url: string }> {
   if (!env.MP_ACCESS_TOKEN) throw new Error('Mercado Pago no está configurado');
   const sep = p.regreso.includes('?') ? '&' : '?';
+  // En modo prueba no se manda el correo del cliente: si es de una cuenta real de Mercado Pago, mezcla
+  // cuenta de prueba con real y Mercado Pago bloquea el pago ("parece que estás haciendo una prueba").
+  const prueba = env.MP_ACCESS_TOKEN.startsWith('TEST-') || (await cuentaMp(env))?.prueba === true;
   const r = await fetch(`${API}/checkout/preferences`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': p.pagoId },
     body: JSON.stringify({
       items: [{ id: p.pagoId, title: p.titulo, quantity: 1, unit_price: p.monto, currency_id: 'MXN' }],
       external_reference: p.pagoId,
-      payer: p.email ? { email: p.email, name: p.nombre } : undefined,
+      payer: p.email && !prueba ? { email: p.email, name: p.nombre } : p.nombre ? { name: p.nombre } : undefined,
       back_urls: { success: `${p.regreso}${sep}pago=ok`, pending: `${p.regreso}${sep}pago=pendiente`, failure: `${p.regreso}${sep}pago=error` },
       auto_return: 'approved',
       notification_url: `${env.APP_URL}/api/mercadopago/webhook`,

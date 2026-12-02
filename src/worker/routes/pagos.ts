@@ -4,7 +4,7 @@ import type { AppEnv, Env } from '../env';
 import { requiere } from '../lib/auth';
 import { anotar } from '../lib/bitacora';
 import { correoConfirmacion } from '../lib/correos';
-import { crearPreferencia, firmaValida, leerPago, montoAnticipo, mpConfigurado } from '../lib/mercadopago';
+import { crearPreferencia, cuentaMp, firmaValida, leerPago, montoAnticipo, mpConfigurado } from '../lib/mercadopago';
 import { supabaseAdmin } from '../lib/supabase';
 
 // Anticipo con Mercado Pago al reservar. Opcional: Snoop lo prende y elige porcentaje o monto fijo.
@@ -112,7 +112,13 @@ pagos.get('/anticipo', async (c) => {
   return c.json({ activo: a.activo && mpConfigurado(c.env), tipo: a.tipo, valor: a.valor, minutos: a.minutos, para: a.para, nuevos: a.nuevos, faltas: a.faltas });
 });
 
-pagos.get('/agenda/anticipo', panel, async (c) => c.json({ ...(await leerAnticipo(supabaseAdmin(c.env))), mercadoPago: mpConfigurado(c.env) }));
+pagos.get('/agenda/anticipo', panel, async (c) => {
+  const cuenta = await cuentaMp(c.env).catch(() => null);
+  return c.json({
+    ...(await leerAnticipo(supabaseAdmin(c.env))), mercadoPago: mpConfigurado(c.env),
+    cuentaMp: cuenta ? { nickname: cuenta.nickname, prueba: cuenta.prueba, pais: cuenta.site_id } : null,
+  });
+});
 
 pagos.put('/agenda/anticipo', panel, async (c) => {
   const b = await c.req.json<Partial<AjusteAnticipo>>().catch(() => ({}) as Partial<AjusteAnticipo>);

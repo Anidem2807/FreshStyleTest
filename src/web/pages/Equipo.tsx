@@ -5,6 +5,8 @@ import { Icono } from '../components/Icono';
 import { Compartir } from '../components/Compartir';
 import { Tablero } from './Tablero';
 import { TemaToggle } from '../components/Tema';
+import { Confirmar } from '../components/Hoja';
+import { toast } from '../components/toast';
 import { PERMISOS } from '../../shared/tipos';
 
 const MODULOS = [
@@ -64,8 +66,47 @@ export function Equipo() {
           <span><b>QR para el tianguis</b><small>Catálogo de perfumes o reservas, para escanear, copiar o imprimir</small></span>
           <Icono n="siguiente" />
         </button>
+        {p.rol === 'admin' && <DatosDemo />}
       </div>
       <Compartir abierta={qr} onCerrar={() => setQr(false)} elegir inicial={permitidos.includes('pos') ? 'catalogo' : 'reservar'} />
     </main>
+  );
+}
+
+/** Datos de prueba para enseñar la app (marcados como demo). Se cargan y se borran con un toque. */
+function DatosDemo() {
+  const [n, setN] = useState<{ ventas: number; citas: number; clientes: number; gastos: number } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [preguntar, setPreguntar] = useState(false);
+  const leer = () => api<NonNullable<typeof n>>('/api/demo').then(setN).catch(() => {});
+  useEffect(() => { leer(); }, []);
+  if (!n) return null;
+  const hay = n.ventas + n.citas + n.clientes + n.gastos > 0;
+  async function hacer(metodo: 'POST' | 'DELETE') {
+    setOcupado(true);
+    try {
+      await api('/api/demo', { method: metodo });
+      toast(metodo === 'POST' ? 'Datos de prueba cargados' : 'Datos de prueba borrados');
+      await leer();
+      setTimeout(() => location.reload(), 600);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+  return (
+    <section class="datos-demo">
+      <span>
+        <b>Datos de prueba</b>
+        <small>{hay ? `${n.ventas} ventas, ${n.citas} citas, ${n.clientes} clientes y ${n.gastos} gastos de prueba. Bórralos antes de usar la app en serio.` : 'Llena esta semana con ventas, citas (un día lleno), cobros y gastos para enseñar la app.'}</small>
+      </span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn tonal tocable" disabled={ocupado} onClick={() => hacer('POST')}>{ocupado ? 'Un momento…' : hay ? 'Volver a cargar' : 'Cargar'}</button>
+        {hay && <button type="button" class="btn tocable" style="color:var(--error)" disabled={ocupado} onClick={() => setPreguntar(true)}>Borrar todo</button>}
+      </div>
+      <Confirmar abierta={preguntar} titulo="¿Borrar los datos de prueba?" texto="Se borran solo las ventas, citas, clientes, cobros y gastos marcados como prueba. Lo real no se toca." si="Borrar" peligro
+        onRespuesta={(ok) => { setPreguntar(false); if (ok) hacer('DELETE'); }} />
+    </section>
   );
 }

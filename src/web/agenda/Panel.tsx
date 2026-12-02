@@ -733,7 +733,7 @@ function AjustesLealtad() {
 
 /** Anticipo con Mercado Pago al reservar: apagado, porcentaje del servicio o monto fijo. */
 function AjustesAnticipo() {
-  const [a, setA] = useState<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number; para: 'todos' | 'reglas'; nuevos: boolean; faltas: number; mercadoPago: boolean } | null>(null);
+  const [a, setA] = useState<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number; para: 'todos' | 'reglas'; nuevos: boolean; faltas: number; mercadoPago: boolean; cuentaMp?: { nickname: string; prueba: boolean; pais: string } | null } | null>(null);
   const [tipo, setTipo] = useState<'porcentaje' | 'monto'>('porcentaje');
   const [para, setPara] = useState<'todos' | 'reglas'>('reglas');
   useEffect(() => { api<NonNullable<typeof a>>('/api/agenda/anticipo').then((x) => { setA(x); setTipo(x.tipo); setPara(x.para ?? 'reglas'); }).catch(() => {}); }, []);
@@ -756,6 +756,10 @@ function AjustesAnticipo() {
       <b style="display:flex;gap:8px;align-items:center"><Icono n="candado" /> Anticipo con Mercado Pago</b>
       <small class="muted">Al reservar en línea, el cliente paga una parte para apartar. Si no paga a tiempo, el horario se libera solo.</small>
       {!a.mercadoPago && <p class="aviso info" style="margin:0">Falta conectar Mercado Pago (las llaves se ponen como secretos del sistema).</p>}
+      {a.mercadoPago && a.cuentaMp && (
+        <small class="muted">Mercado Pago conectado · {a.cuentaMp.nickname}{a.cuentaMp.prueba ? ' · modo PRUEBA (paga con tarjeta de prueba en ventana de incógnito)' : ' · cobros reales'}</small>
+      )}
+      {a.mercadoPago && !a.cuentaMp && <p class="aviso error" style="margin:0">Mercado Pago no acepta las llaves guardadas. Revisa el Access Token.</p>}
       <div class="segmentado compacto" role="group" aria-label="Tipo de anticipo">
         <button type="button" class="tocable" aria-pressed={tipo === 'porcentaje'} onClick={() => setTipo('porcentaje')}><Icono n="check" class="check" />Porcentaje</button>
         <button type="button" class="tocable" aria-pressed={tipo === 'monto'} onClick={() => setTipo('monto')}><Icono n="check" class="check" />Monto fijo</button>

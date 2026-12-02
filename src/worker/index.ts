@@ -6,6 +6,7 @@ import { ventas } from './routes/ventas';
 import { catalogoAdmin } from './routes/catalogo';
 import { agenda, tareasAgenda } from './routes/agenda';
 import { clientes } from './routes/clientes';
+import { demo } from './routes/demo';
 import { barberia } from './routes/barberia';
 import { inventario } from './routes/inventario';
 import { finanzas } from './routes/finanzas';
@@ -23,6 +24,7 @@ app.route('/', barberia);
 app.route('/', inventario);
 app.route('/', finanzas);
 app.route('/', pagos);
+app.route('/', demo);
 
 app.notFound((c) => c.json({ error: 'No encontrado' }, 404));
 app.onError((err, c) => {
