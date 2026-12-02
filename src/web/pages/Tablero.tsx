@@ -11,7 +11,7 @@ interface Venta { folio: string; fecha: string; vendedor_nombre: string; total: 
 interface Cita { id: string; inicio: string; estado: string; precio: number; servicios: { nombre: string } | null; clientes: { nombre: string } | null }
 interface Fin { resumen: { balance: number; ingresos: number; gastos: number }; tendencia: { mes: string; perfumeria: number; barberia: number; gastos: number }[] }
 
-const ESTADO: Record<string, string> = { pendiente: 'Por confirmar', confirmada: 'Confirmada', completada: 'Atendida', cancelada: 'Cancelada', no_asistio: 'No vino' };
+const ESTADO: Record<string, string> = { pendiente: 'Agendada', confirmada: 'Confirmada', completada: 'Atendida', cancelada: 'Cancelada', no_asistio: 'No vino' };
 
 export function Tablero({ permitidos, bajos }: { permitidos: string[]; bajos: number }) {
   const pos = permitidos.includes('pos');

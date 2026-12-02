@@ -28,7 +28,7 @@ interface EnEspera { id: string; estado: 'activa' | 'avisada'; servicios: { nomb
 interface DatosPanel { citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[]; turnos?: Record<number, string[]> }
 interface ServicioPanel extends Servicio { activo: boolean }
 
-const ESTADO: Record<string, string> = { pendiente: 'Por confirmar', confirmada: 'Confirmada', cancelada: 'Cancelada', completada: 'Atendida', no_asistio: 'No vino' };
+const ESTADO: Record<string, string> = { pendiente: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', completada: 'Atendida', no_asistio: 'No vino' };
 const SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const hhmm = (t: string) => t.slice(0, 5);
 

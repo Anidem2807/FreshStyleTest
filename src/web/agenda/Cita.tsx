@@ -19,7 +19,7 @@ interface CitaPublica {
 const RESENA_MAPS = 'https://maps.app.goo.gl/KdVeVfN5AcJ297EF8';
 
 const ESTADO: Record<string, string> = {
-  pendiente: 'Por confirmar', confirmada: 'Confirmada', cancelada: 'Cancelada', completada: 'Atendida', no_asistio: 'No asistió',
+  pendiente: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', completada: 'Atendida', no_asistio: 'No asistió',
 };
 
 export function Cita() {
@@ -91,7 +91,7 @@ export function Cita() {
 
   return (
     <main class="pantalla sin-nav">
-      <Barra titulo={nueva ? '¡Cita reservada!' : 'Tu cita'} atras="/" />
+      <Barra titulo={nueva ? '¡Cita agendada!' : 'Tu cita'} atras="/" />
       <div class="contenido entra" style="display:grid;gap:16px">
         {error && <p class="aviso error">{error}</p>}
         {!cita && !error && <Cargando />}
@@ -125,7 +125,10 @@ export function Cita() {
             {nueva && !porPagar && (
               <div class="exito">
                 <span class="sello"><Icono n="check" /></span>
-                <p style="margin:0">Listo, {cita.nombre}. Te mandamos la confirmación a tu correo.</p>
+                <p style="margin:0">
+                  Listo, {cita.nombre}, tu cita quedó agendada.
+                  {cita.estado === 'confirmada' || Date.parse(cita.inicio) - Date.now() < 3 * 3600e3 ? ' Te mandamos los detalles a tu correo.' : ' Te mandamos los detalles a tu correo y, unas horas antes, un recordatorio para que nos confirmes que vienes.'}
+                </p>
               </div>
             )}
             <section class="boleto" aria-label="Detalle de la cita">

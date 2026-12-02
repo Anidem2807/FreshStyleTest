@@ -183,7 +183,7 @@ export async function aplicarPago(env: Env, sb: SupabaseClient, mpId: string) {
         const s = cita.servicios as unknown as { nombre: string };
         const cl = cita.clientes as unknown as { nombre: string; email: string | null };
         const { data: suc } = await sb.from('sucursales').select('direccion').limit(1).maybeSingle();
-        const ok = await correoConfirmacion(env, { token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cl.nombre, email: cl.email, servicio: s.nombre, precio: Number(cita.precio), direccion: suc?.direccion ?? 'Renew Style' }).catch(() => false);
+        const ok = await correoConfirmacion(env, { confirmada: true, token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cl.nombre, email: cl.email, servicio: s.nombre, precio: Number(cita.precio), direccion: suc?.direccion ?? 'Renew Style' }).catch(() => false);
         if (ok) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', cita.id);
       }
     }

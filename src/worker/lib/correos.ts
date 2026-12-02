@@ -4,6 +4,7 @@ import type { Env } from '../env';
 
 export interface DatosCita {
   token: string;
+  confirmada?: boolean; // ya confirmada (pagó anticipo): no hace falta pedir que confirme
   inicio: string;
   fin: string;
   cliente: string;
@@ -76,7 +77,7 @@ async function enviar(env: Env, para: string, asunto: string, cuerpo: { html: st
 export function correoConfirmacion(env: Env, d: DatosCita) {
   if (!d.email) return Promise.resolve(false);
   const { fecha, hora } = fechaLarga(d.inicio, env.ZONA_HORARIA);
-  return enviar(env, d.email, `Tu cita: ${fecha}, ${hora}`, plantilla(env, d, `¡Listo, ${d.cliente.split(' ')[0]}!`, 'Tu cita en Renew Style quedó reservada.', false));
+  return enviar(env, d.email, `Tu cita: ${fecha}, ${hora}`, plantilla(env, d, `¡Listo, ${d.cliente.split(' ')[0]}!`, d.confirmada ? 'Tu cita en Renew Style quedó confirmada. Recibimos tu anticipo.' : Date.parse(d.inicio) - Date.now() < 3 * 3600e3 ? 'Tu cita en Renew Style quedó agendada. ¡Te esperamos!' : 'Tu cita en Renew Style quedó agendada. Unas horas antes te mandamos un recordatorio para que nos confirmes que vienes.', false));
 }
 
 export function correoRecordatorio(env: Env, d: DatosCita) {
