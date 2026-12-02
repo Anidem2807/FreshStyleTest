@@ -37,7 +37,7 @@ SUPABASE_URL=https://TU-PROYECTO.supabase.co SUPABASE_SERVICE_ROLE_KEY=… \
 ```
 
 Entra en `https://snoopstyle.jep.digital/entrar`. En **Equipo** agrega a Snoop (rol Barbero, recibe el horario
-de Weibook: L–V 10:00–19:00, sábado 10:00–17:00, comida 14:00–15:00) y a los vendedores.
+de Weibook: L–V 10:00–19:00, sábado 10:00–17:00; la comida u otros pendientes los aparta él bloqueando horarios) y a los vendedores.
 
 ## 4. Resend (correos de citas, Fase 2)
 

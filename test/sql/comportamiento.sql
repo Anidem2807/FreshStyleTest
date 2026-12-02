@@ -15,7 +15,7 @@ select horario_inicial('11111111-1111-4111-8111-111111111111');
 select horario_inicial('11111111-1111-4111-8111-111111111111');
 do $$ begin
   assert (select count(*) from horario_semanal) = 6, 'seis días abiertos';
-  assert (select count(*) from descansos) = 1, 'una comida';
+  assert (select count(*) from descansos) = 0, 'sin comida fija';
 end $$;
 
 -- Inventario: compra 1000 ml, venta 2 x 16 ml, cancelación regresa.
