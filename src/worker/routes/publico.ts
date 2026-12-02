@@ -5,7 +5,19 @@ import { supabaseAdmin } from '../lib/supabase';
 // Lo que cualquiera puede ver sin cuenta: catálogo de perfumes y servicios de la barbería.
 export const publico = new Hono<AppEnv>();
 
-publico.get('/salud', (c) => c.json({ ok: true, servicio: 'snoopstyle' }));
+// Indica qué configuración tiene el Worker (sin mostrar valores) para diagnosticar despliegues.
+publico.get('/salud', (c) =>
+  c.json({
+    ok: true,
+    servicio: 'snoopstyle',
+    config: {
+      supabaseUrl: Boolean(c.env.SUPABASE_URL),
+      llavePublica: Boolean(c.env.SUPABASE_ANON_KEY),
+      llaveServicio: Boolean(c.env.SUPABASE_SERVICE_ROLE_KEY),
+      correo: Boolean(c.env.RESEND_API_KEY),
+    },
+  }),
+);
 
 // Datos públicos para que el navegador pueda iniciar sesión con Supabase.
 publico.get('/config', (c) => c.json({ supabaseUrl: c.env.SUPABASE_URL, supabaseAnonKey: c.env.SUPABASE_ANON_KEY }));
