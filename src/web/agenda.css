@@ -371,3 +371,16 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
 .semana-ayuda { margin: 0; font-size: 0.8125rem; }
 @media (hover: hover) { .semana-cita:hover { filter: brightness(1.15); z-index: 3; } .semana-col:not(.cerrado):hover { background-color: color-mix(in srgb, var(--primary) 6%, transparent); } }
 @media (prefers-reduced-motion: no-preference) { .semana-cita { animation: aparece 380ms var(--emph-dec) both; } }
+
+/* ---------- Anticipo con Mercado Pago ---------- */
+.aviso-anticipo { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: var(--shape-md); border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--borde)); background: var(--primary-container); color: var(--on-primary-container); font-size: 0.875rem; line-height: 1.45; }
+.aviso-anticipo svg.i { flex: none; color: var(--primary); }
+.pago-anticipo { display: grid; gap: 10px; padding: 18px; border-radius: var(--shape-xl); border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--borde));
+  background: radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%), var(--surface-container-low); }
+.pago-anticipo > b { display: flex; align-items: center; gap: 8px; font-size: 1.125rem; }
+.pago-anticipo > span { color: var(--on-surface-variant); }
+.pago-listo { display: flex; align-items: center; gap: 8px; }
+@media (prefers-reduced-motion: no-preference) { .girando-suave { display: inline-flex; animation: girar 2s linear infinite; } }
+.etiqueta-pago { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--shape-full); font-size: 0.75rem; font-weight: 600; background: var(--surface-container-high); color: var(--on-surface-variant); }
+.etiqueta-pago.aprobado { background: color-mix(in srgb, #4ade80 18%, transparent); color: #4ade80; }
+.etiqueta-pago.pendiente { background: color-mix(in srgb, var(--brasa) 18%, transparent); color: var(--brasa); }

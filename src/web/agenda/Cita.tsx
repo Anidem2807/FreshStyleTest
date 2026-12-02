@@ -14,6 +14,7 @@ import { MAPA, diaLargoDe, enlaceCalendario, horaCita } from './util';
 interface CitaPublica {
   inicio: string; fin: string; estado: string; precio: number; servicio: string; servicio_id: string; nombre: string; direccion: string;
   encuesta: { calificacion: number; comentario: string } | null; puedeCalificar: boolean; lealtad?: Lealtad | null;
+  anticipo?: { monto: number; estado: string; vence: string | null; metodo: string | null } | null;
 }
 const RESENA_MAPS = 'https://maps.app.goo.gl/KdVeVfN5AcJ297EF8';
 
@@ -31,9 +32,32 @@ export function Cita() {
   const nueva = query.nueva === '1';
   const [baja, setBaja] = useState(false);
 
+  const [pagando, setPagando] = useState(false);
+  const leer = () => api<CitaPublica>(`/api/citas/token/${token}`).then((c) => { setCita(c); return c; });
+  useEffect(() => { leer().catch((e) => setError(e.message)); }, [token]);
+
+  // Al volver de Mercado Pago, el aviso del pago puede tardar unos segundos: revisamos un rato.
   useEffect(() => {
-    api<CitaPublica>(`/api/citas/token/${token}`).then(setCita).catch((e) => setError(e.message));
-  }, [token]);
+    if (query.pago !== 'ok' && query.pago !== 'pendiente') return;
+    let n = 0;
+    const t = setInterval(async () => {
+      const c = await leer().catch(() => null);
+      if (++n >= 12 || (c && c.anticipo?.estado !== 'pendiente')) clearInterval(t);
+    }, 3000);
+    return () => clearInterval(t);
+  }, [token, query.pago]);
+
+  async function pagar() {
+    setPagando(true);
+    try {
+      const r = await api<{ url: string }>(`/api/citas/token/${token}/pagar`, { method: 'POST' });
+      location.assign(r.url);
+    } catch (e) {
+      toast((e as Error).message);
+      setPagando(false);
+      leer().catch(() => {});
+    }
+  }
 
   useEffect(() => {
     if (query.accion === 'cancelar' && cita && ['pendiente', 'confirmada'].includes(cita.estado)) setPreguntar(true);
@@ -62,6 +86,8 @@ export function Cita() {
   }
 
   const activa = cita && ['pendiente', 'confirmada'].includes(cita.estado) && Date.parse(cita.inicio) > Date.now();
+  const ant = cita?.anticipo;
+  const porPagar = !!activa && ant?.estado === 'pendiente';
 
   return (
     <main class="pantalla sin-nav">
@@ -71,7 +97,32 @@ export function Cita() {
         {!cita && !error && <Cargando />}
         {cita && (
           <>
-            {nueva && (
+            {porPagar && (
+              <section class="pago-anticipo" aria-live="polite">
+                {query.pago === 'ok' || query.pago === 'pendiente' ? (
+                  <>
+                    <b><span class="girando-suave"><Icono n="reloj" /></span> Estamos confirmando tu pago…</b>
+                    <span>En cuanto Mercado Pago nos avise, tu cita queda confirmada y te llega el correo.</span>
+                  </>
+                ) : (
+                  <>
+                    <b>Aparta tu lugar con un anticipo de {dinero(ant!.monto)}</b>
+                    <span>{ant!.vence ? `Págalo antes de las ${horaCita(ant!.vence)} o el horario se libera para alguien más. ` : ''}El resto lo pagas en la barbería.</span>
+                    {query.pago === 'error' && <span class="aviso error">El pago no pasó. Puedes intentar de nuevo con otra tarjeta.</span>}
+                  </>
+                )}
+                <button type="button" class="btn filled grande ancho tocable" disabled={pagando} onClick={pagar}>
+                  {pagando ? 'Abriendo Mercado Pago…' : `Pagar ${dinero(ant!.monto)} con Mercado Pago`}
+                </button>
+              </section>
+            )}
+            {ant?.estado === 'aprobado' && (
+              <p class="aviso info pago-listo"><Icono n="check" /> Anticipo de {dinero(ant.monto)} pagado. El resto ({dinero(Math.max(0, cita.precio - ant.monto))}) lo pagas en la barbería.</p>
+            )}
+            {ant?.estado === 'vencido' && cita.estado === 'cancelada' && (
+              <p class="aviso error">No recibimos el anticipo a tiempo y el horario se liberó. Puedes reservar otro.</p>
+            )}
+            {nueva && !porPagar && (
               <div class="exito">
                 <span class="sello"><Icono n="check" /></span>
                 <p style="margin:0">Listo, {cita.nombre}. Te mandamos la confirmación a tu correo.</p>
@@ -86,7 +137,7 @@ export function Cita() {
             </section>
             {activa && (
               <div class="acciones">
-                {cita.estado === 'pendiente' && !nueva && (
+                {cita.estado === 'pendiente' && !nueva && !porPagar && (
                   <button type="button" class="btn filled grande ancho tocable" disabled={ocupado} onClick={() => cambiar('confirmar')}>
                     <Icono n="check" /> Confirmar asistencia
                   </button>

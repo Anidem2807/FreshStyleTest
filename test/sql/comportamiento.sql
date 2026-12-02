@@ -161,5 +161,23 @@ set local role anon;
 do $$ begin assert (select count(*) from portafolio) = 1, 'portafolio público solo activo'; end $$;
 reset role;
 
+-- Anticipos: el que no se paga a tiempo libera el horario; el pagado no se toca.
+insert into citas (id, barbero_id, servicio_id, cliente_id, inicio, fin, precio, estado) values
+  ('88888888-8888-4888-8888-888888888881', '11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000101', '77777777-7777-4777-8777-777777777777', now() + interval '3 days', now() + interval '3 days 45 minutes', 150, 'pendiente'),
+  ('88888888-8888-4888-8888-888888888882', '11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000101', '77777777-7777-4777-8777-777777777777', now() + interval '4 days', now() + interval '4 days 45 minutes', 150, 'pendiente');
+insert into pagos (tipo, cita_id, monto, estado, vence) values
+  ('anticipo', '88888888-8888-4888-8888-888888888881', 75, 'pendiente', now() - interval '1 minute'),
+  ('anticipo', '88888888-8888-4888-8888-888888888882', 75, 'pendiente', now() + interval '10 minutes');
+do $$ begin
+  assert public.liberar_anticipos_vencidos() = 1, 'libera solo el vencido';
+  assert (select estado from citas where id = '88888888-8888-4888-8888-888888888881') = 'cancelada', 'cita vencida cancelada';
+  assert (select estado from citas where id = '88888888-8888-4888-8888-888888888882') = 'pendiente', 'cita a tiempo sigue';
+  assert (select estado from pagos where cita_id = '88888888-8888-4888-8888-888888888881') = 'vencido', 'pago vencido';
+  assert (select valor->>'activo' from ajustes where clave = 'anticipo') = 'false', 'anticipo apagado de inicio';
+end $$;
+set local role anon;
+do $$ begin assert (select count(*) from pagos) = 0, 'el público no ve pagos'; end $$;
+reset role;
+
 rollback;
 \echo 'OK: comportamiento del esquema'

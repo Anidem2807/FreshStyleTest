@@ -1,0 +1,173 @@
+import { Hono } from 'hono';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AppEnv, Env } from '../env';
+import { requiere } from '../lib/auth';
+import { anotar } from '../lib/bitacora';
+import { correoConfirmacion } from '../lib/correos';
+import { crearPreferencia, firmaValida, leerPago, montoAnticipo, mpConfigurado } from '../lib/mercadopago';
+import { supabaseAdmin } from '../lib/supabase';
+
+// Anticipo con Mercado Pago al reservar. Opcional: Snoop lo prende y elige porcentaje o monto fijo.
+// Flujo: reserva → cita "pendiente" que aparta el horario → Checkout Pro → webhook → cita confirmada.
+// Si no paga antes de que venza, se cancela sola y el horario vuelve a estar libre.
+export const pagos = new Hono<AppEnv>();
+const panel = requiere('barbero');
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface AjusteAnticipo { activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number }
+
+export async function leerAnticipo(sb: SupabaseClient): Promise<AjusteAnticipo> {
+  const { data } = await sb.from('ajustes').select('valor').eq('clave', 'anticipo').maybeSingle();
+  const v = (data?.valor ?? {}) as Partial<AjusteAnticipo>;
+  return {
+    activo: v.activo === true,
+    tipo: v.tipo === 'monto' ? 'monto' : 'porcentaje',
+    valor: Number(v.valor) > 0 ? Number(v.valor) : 50,
+    minutos: Math.min(120, Math.max(10, Number(v.minutos) || 20)),
+  };
+}
+
+/** Libera horarios de anticipos vencidos. Si la migración aún no existe, no hace nada. */
+export async function liberarVencidos(sb: SupabaseClient) {
+  await sb.rpc('liberar_anticipos_vencidos').then(() => undefined, () => undefined);
+}
+
+interface CitaNueva { id: string; token: string }
+interface DatosNueva { cliente: string; email: string | null; servicio: string; precio: number }
+
+/** Si el anticipo está activo, crea el cobro y devuelve a dónde mandar al cliente. Si algo falla, la reserva sigue normal. */
+export async function iniciarAnticipo(env: Env, sb: SupabaseClient, cita: CitaNueva, d: DatosNueva) {
+  if (!mpConfigurado(env)) return null;
+  const a = await leerAnticipo(sb);
+  if (!a.activo) return null;
+  const monto = montoAnticipo(d.precio, a);
+  const vence = new Date(Date.now() + a.minutos * 60e3).toISOString();
+  const { data: pago, error } = await sb.from('pagos').insert({ tipo: 'anticipo', cita_id: cita.id, monto, vence }).select('id').single();
+  if (error || !pago) return null;
+  try {
+    const p = await crearPreferencia(env, {
+      pagoId: pago.id, titulo: `Anticipo ${d.servicio} · RenewStyle`, monto, email: d.email, nombre: d.cliente, vence,
+      regreso: `${env.APP_URL}/cita/${cita.token}`,
+    });
+    await sb.from('pagos').update({ mp_preferencia: p.id, actualizado: new Date().toISOString() }).eq('id', pago.id);
+    return { url: p.url, monto, vence };
+  } catch (e) {
+    console.log('Mercado Pago', (e as Error).message);
+    await sb.from('pagos').update({ estado: 'cancelado', actualizado: new Date().toISOString() }).eq('id', pago.id);
+    return null;
+  }
+}
+
+export interface PagoCita { monto: number; estado: string; vence: string | null; metodo: string | null }
+
+/** Último anticipo de cada cita (para la página de la cita y el panel). */
+export async function pagosDeCitas(sb: SupabaseClient, ids: string[]): Promise<Map<string, PagoCita>> {
+  const m = new Map<string, PagoCita>();
+  if (!ids.length) return m;
+  const { data, error } = await sb.from('pagos').select('cita_id, monto, estado, vence, metodo, creado').eq('tipo', 'anticipo').in('cita_id', ids).order('creado');
+  if (error) return m; // tabla aún sin crear
+  for (const p of data ?? []) if (p.estado !== 'cancelado' || !m.has(p.cita_id)) m.set(p.cita_id, { monto: Number(p.monto), estado: p.estado, vence: p.vence, metodo: p.metodo });
+  return m;
+}
+
+// Lo que necesita la reserva para avisar del anticipo antes de confirmar.
+pagos.get('/anticipo', async (c) => {
+  const a = await leerAnticipo(supabaseAdmin(c.env));
+  c.header('Cache-Control', 'public, max-age=60');
+  return c.json({ activo: a.activo && mpConfigurado(c.env), tipo: a.tipo, valor: a.valor, minutos: a.minutos });
+});
+
+pagos.get('/agenda/anticipo', panel, async (c) => c.json({ ...(await leerAnticipo(supabaseAdmin(c.env))), mercadoPago: mpConfigurado(c.env) }));
+
+pagos.put('/agenda/anticipo', panel, async (c) => {
+  const b = await c.req.json<Partial<AjusteAnticipo>>().catch(() => ({}) as Partial<AjusteAnticipo>);
+  const tipo = b.tipo === 'monto' ? 'monto' : 'porcentaje';
+  const valor = Number(b.valor);
+  const minutos = Number(b.minutos ?? 20);
+  if (tipo === 'porcentaje' && (!Number.isInteger(valor) || valor < 10 || valor > 100)) return c.json({ error: 'El porcentaje va de 10 a 100' }, 400);
+  if (tipo === 'monto' && (!(valor >= 10) || valor > 5000)) return c.json({ error: 'El monto va de $10 a $5,000' }, 400);
+  if (!Number.isInteger(minutos) || minutos < 10 || minutos > 120) return c.json({ error: 'El tiempo para pagar va de 10 a 120 minutos' }, 400);
+  const valorFinal = { activo: b.activo === true, tipo, valor, minutos };
+  if (valorFinal.activo && !mpConfigurado(c.env)) return c.json({ error: 'Primero hay que conectar Mercado Pago' }, 409);
+  const sb = supabaseAdmin(c.env);
+  const { error } = await sb.from('ajustes').upsert({ clave: 'anticipo', valor: valorFinal, actualizado: new Date().toISOString() });
+  if (error) return c.json({ error: error.message }, 500);
+  await anotar(sb, c.get('perfil'), 'anticipo.ajustar', valorFinal);
+  return c.json({ ok: true });
+});
+
+// Volver a intentar el pago desde la página de la cita (si cerró Mercado Pago o le rechazaron la tarjeta).
+pagos.post('/citas/token/:token/pagar', async (c) => {
+  const token = c.req.param('token');
+  if (!UUID.test(token)) return c.json({ error: 'Enlace inválido' }, 400);
+  const sb = supabaseAdmin(c.env);
+  await liberarVencidos(sb);
+  const { data: cita } = await sb.from('citas').select('id, token, estado, precio, servicios(nombre), clientes(nombre, email)').eq('token', token).maybeSingle();
+  if (!cita) return c.json({ error: 'No encontramos esa cita' }, 404);
+  const { data: pago } = await sb.from('pagos').select('id, monto, vence, estado').eq('cita_id', cita.id).eq('tipo', 'anticipo').eq('estado', 'pendiente').maybeSingle();
+  if (!pago || cita.estado !== 'pendiente') return c.json({ error: 'Esta cita ya no tiene un anticipo por pagar' }, 409);
+  const s = cita.servicios as unknown as { nombre: string };
+  const cl = cita.clientes as unknown as { nombre: string; email: string | null };
+  try {
+    const p = await crearPreferencia(c.env, { pagoId: pago.id, titulo: `Anticipo ${s.nombre} · RenewStyle`, monto: Number(pago.monto), email: cl.email, nombre: cl.nombre, vence: pago.vence, regreso: `${c.env.APP_URL}/cita/${cita.token}` });
+    await sb.from('pagos').update({ mp_preferencia: p.id, actualizado: new Date().toISOString() }).eq('id', pago.id);
+    return c.json({ url: p.url });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 502);
+  }
+});
+
+const ESTADO_MP: Record<string, string> = {
+  approved: 'aprobado', authorized: 'pendiente', in_process: 'pendiente', in_mediation: 'pendiente', pending: 'pendiente',
+  rejected: 'pendiente', cancelled: 'pendiente', refunded: 'reembolsado', charged_back: 'reembolsado',
+};
+
+/** Aplica un pago de Mercado Pago a nuestro registro. Idempotente: el mismo aviso puede llegar varias veces. */
+export async function aplicarPago(env: Env, sb: SupabaseClient, mpId: string) {
+  const p = await leerPago(env, mpId);
+  if (!p.external_reference || !UUID.test(p.external_reference)) return 'sin-referencia';
+  const { data: pago } = await sb.from('pagos').select('id, cita_id, monto, estado').eq('id', p.external_reference).maybeSingle();
+  if (!pago) return 'desconocido';
+  let estado = ESTADO_MP[p.status] ?? pago.estado;
+  if (estado === 'aprobado' && Number(p.transaction_amount) + 0.001 < Number(pago.monto)) estado = pago.estado; // monto incompleto: no cuenta
+  if (pago.estado === 'vencido' && estado === 'pendiente') estado = 'vencido';
+  await sb.from('pagos').update({
+    estado, mp_pago: String(p.id), mp_estado: p.status, metodo: p.payment_type_id ?? p.payment_method_id ?? null,
+    ...(estado === 'aprobado' ? { pagado_en: p.date_approved ?? new Date().toISOString() } : {}), actualizado: new Date().toISOString(),
+  }).eq('id', pago.id);
+
+  if (estado === 'aprobado' && pago.estado !== 'aprobado' && pago.cita_id) {
+    // Confirma la cita. Si se había liberado por tiempo y el hueco sigue libre, la recupera.
+    const { data: cita } = await sb.from('citas')
+      .select('id, token, inicio, fin, estado, precio, correo_confirmacion_en, servicios(nombre), clientes(nombre, email)').eq('id', pago.cita_id).maybeSingle();
+    if (cita && ['pendiente', 'cancelada'].includes(cita.estado)) {
+      const { error } = await sb.from('citas').update({ estado: 'confirmada', cancelada_por: null }).eq('id', cita.id);
+      if (!error && !cita.correo_confirmacion_en) {
+        const s = cita.servicios as unknown as { nombre: string };
+        const cl = cita.clientes as unknown as { nombre: string; email: string | null };
+        const { data: suc } = await sb.from('sucursales').select('direccion').limit(1).maybeSingle();
+        const ok = await correoConfirmacion(env, { token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cl.nombre, email: cl.email, servicio: s.nombre, precio: Number(cita.precio), direccion: suc?.direccion ?? 'Renew Style' }).catch(() => false);
+        if (ok) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', cita.id);
+      }
+    }
+  }
+  return estado;
+}
+
+// Aviso de Mercado Pago. Solo se cree lo que dice la API de Mercado Pago, nunca el cuerpo del aviso.
+pagos.post('/mercadopago/webhook', async (c) => {
+  if (!mpConfigurado(c.env)) return c.json({ ok: true });
+  const cuerpo = await c.req.json<{ type?: string; action?: string; data?: { id?: string | number } }>().catch(() => ({}) as Record<string, never>);
+  const tipo = c.req.query('type') ?? c.req.query('topic') ?? cuerpo.type;
+  const dataId = String(c.req.query('data.id') ?? c.req.query('id') ?? cuerpo.data?.id ?? '');
+  if (tipo !== 'payment' || !/^\d+$/.test(dataId)) return c.json({ ok: true }); // otros avisos no nos interesan
+  if (c.env.MP_WEBHOOK_SECRET && !(await firmaValida(c.env.MP_WEBHOOK_SECRET, c.req.header('x-signature'), c.req.header('x-request-id'), dataId)))
+    return c.json({ error: 'Firma inválida' }, 401);
+  try {
+    const estado = await aplicarPago(c.env, supabaseAdmin(c.env), dataId);
+    return c.json({ ok: true, estado });
+  } catch (e) {
+    console.log('Webhook Mercado Pago', (e as Error).message);
+    return c.json({ error: 'Reintenta' }, 500); // Mercado Pago reintenta solo
+  }
+});

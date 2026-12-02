@@ -1,0 +1,69 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { app } from '../../src/worker/index';
+import { firmaValida, montoAnticipo } from '../../src/worker/lib/mercadopago';
+
+const env = {
+  SUPABASE_URL: 'https://demo.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service',
+  APP_URL: 'https://snoopstyle.jep.digital', ZONA_HORARIA: 'America/Mexico_City',
+  MP_ACCESS_TOKEN: 'APP_USR-prueba', MP_WEBHOOK_SECRET: 'secreto-de-prueba',
+} as any;
+
+async function firmar(secreto: string, manifiesto: string) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secreto), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(manifiesto)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Mercado Pago', () => {
+  it('monto del anticipo: porcentaje o fijo, nunca más que el precio ni menos de $10', () => {
+    expect(montoAnticipo(150, { tipo: 'porcentaje', valor: 50 })).toBe(75);
+    expect(montoAnticipo(150, { tipo: 'monto', valor: 100 })).toBe(100);
+    expect(montoAnticipo(150, { tipo: 'monto', valor: 400 })).toBe(150);
+    expect(montoAnticipo(15, { tipo: 'porcentaje', valor: 10 })).toBe(10);
+  });
+
+  it('firma del webhook: acepta la buena, rechaza alterada o vieja', async () => {
+    const ts = String(Date.now());
+    const v1 = await firmar('s3cr3t', `id:123456;request-id:req-1;ts:${ts};`);
+    expect(await firmaValida('s3cr3t', `ts=${ts},v1=${v1}`, 'req-1', '123456')).toBe(true);
+    expect(await firmaValida('s3cr3t', `ts=${ts},v1=${v1}`, 'req-2', '123456')).toBe(false);
+    expect(await firmaValida('otro', `ts=${ts},v1=${v1}`, 'req-1', '123456')).toBe(false);
+    expect(await firmaValida('s3cr3t', undefined, 'req-1', '123456')).toBe(false);
+    const viejo = String(Date.now() - 60 * 60e3);
+    expect(await firmaValida('s3cr3t', `ts=${viejo},v1=${await firmar('s3cr3t', `id:123456;request-id:req-1;ts:${viejo};`)}`, 'req-1', '123456')).toBe(false);
+  });
+
+  it('webhook sin firma válida responde 401 y no toca nada', async () => {
+    const llamadas: string[] = [];
+    vi.stubGlobal('fetch', async (i: RequestInfo | URL) => { llamadas.push(String(i instanceof Request ? i.url : i)); return Response.json({}); });
+    const res = await app.request('/api/mercadopago/webhook?type=payment&data.id=99', { method: 'POST', body: '{}', headers: { 'x-signature': 'ts=1,v1=abc' } }, env);
+    expect(res.status).toBe(401);
+    expect(llamadas).toEqual([]);
+  });
+
+  it('webhook con pago aprobado confirma la cita', async () => {
+    const pagoId = '9b1d2c3e-0000-4000-8000-000000000001';
+    const cambios: { tabla: string; body: any }[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = input instanceof Request ? input : null;
+      const url = new URL(req ? req.url : String(input));
+      const metodo = (init?.method ?? req?.method ?? 'GET').toUpperCase();
+      if (url.hostname === 'api.mercadopago.com')
+        return Response.json({ id: 99, status: 'approved', external_reference: pagoId, transaction_amount: 75, payment_type_id: 'credit_card', date_approved: '2026-12-02T18:00:00Z' });
+      const tabla = url.pathname.replace('/rest/v1/', '');
+      if (metodo === 'PATCH') { cambios.push({ tabla, body: JSON.parse(String(init?.body ?? (req ? await req.text() : '{}'))) }); return new Response(null, { status: 204 }); }
+      if (tabla === 'pagos') return Response.json({ id: pagoId, cita_id: 'c1', monto: '75.00', estado: 'pendiente' });
+      if (tabla === 'citas') return Response.json({ id: 'c1', token: 't', inicio: '2026-12-03T17:00:00Z', fin: '2026-12-03T17:45:00Z', estado: 'pendiente', precio: 150, correo_confirmacion_en: null, servicios: { nombre: 'Corte' }, clientes: { nombre: 'Luis', email: null } });
+      if (tabla === 'sucursales') return Response.json({ direccion: 'Marina Mazatlán 892' });
+      return Response.json([]);
+    });
+    const ts = String(Date.now());
+    const v1 = await firmar(env.MP_WEBHOOK_SECRET, `id:99;request-id:r1;ts:${ts};`);
+    const res = await app.request('/api/mercadopago/webhook?type=payment&data.id=99', { method: 'POST', body: JSON.stringify({ type: 'payment', data: { id: '99' } }), headers: { 'x-signature': `ts=${ts},v1=${v1}`, 'x-request-id': 'r1' } }, env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ estado: 'aprobado' });
+    expect(cambios.find((x) => x.tabla === 'pagos')?.body).toMatchObject({ estado: 'aprobado', mp_pago: '99', metodo: 'credit_card' });
+    expect(cambios.find((x) => x.tabla === 'citas')?.body).toMatchObject({ estado: 'confirmada' });
+  });
+});

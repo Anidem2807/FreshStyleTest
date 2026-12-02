@@ -17,7 +17,9 @@ import { ZONA, diaCorto, diaLargo, diaLargoDe, duracionTxt, hora24, horaCita, in
 interface CitaPanel {
   id: string; token: string; inicio: string; fin: string; estado: string; precio: number; notas: string; origen: string; cliente_id: string;
   servicios: { nombre: string; duracion_min: number }; clientes: { nombre: string; telefono: string; email: string | null };
+  anticipo?: { monto: number; estado: string; vence: string | null; metodo: string | null } | null;
 }
+const ANTICIPO: Record<string, string> = { aprobado: 'Anticipo pagado', pendiente: 'Esperando anticipo', vencido: 'Anticipo vencido', reembolsado: 'Anticipo reembolsado', rechazado: 'Anticipo rechazado' };
 interface Bloqueo { id: string; inicio: string; fin: string; motivo: string }
 interface HorarioFila { dia: number; abre: string; cierra: string }
 interface EnEspera { id: string; estado: 'activa' | 'avisada'; servicios: { nombre: string }; clientes: { nombre: string; telefono: string } }
@@ -153,6 +155,7 @@ export function AgendaPanel() {
                 <span class="txt">
                   <b>{x.c.clientes.nombre}</b>
                   <small>{x.c.servicios.nombre} · {dinero(Number(x.c.precio))}</small>
+                  {x.c.anticipo && x.c.anticipo.estado !== 'cancelado' && <span class={`etiqueta-pago ${x.c.anticipo.estado}`}>{ANTICIPO[x.c.anticipo.estado] ?? 'Anticipo'} · {dinero(x.c.anticipo.monto)}</span>}
                 </span>
                 <span class={`estado ${x.c.estado}`}>{ESTADO[x.c.estado]}</span>
               </button>
@@ -207,6 +210,12 @@ export function AgendaPanel() {
               <span class="title-m">{diaLargoDe(cita.inicio)}</span>
               <span>{horaCita(cita.inicio)} – {horaCita(cita.fin)} · {cita.servicios.nombre}</span>
               <span class="muted">{dinero(Number(cita.precio))} · {cita.origen === 'web' ? 'Reservó en línea' : 'Agendada por ti'}</span>
+              {cita.anticipo && cita.anticipo.estado !== 'cancelado' && (
+                <span class={`etiqueta-pago ${cita.anticipo.estado}`} style="justify-self:start">
+                  {ANTICIPO[cita.anticipo.estado] ?? 'Anticipo'} · {dinero(cita.anticipo.monto)}{cita.anticipo.estado === 'aprobado' ? ` · cobra ${dinero(Math.max(0, Number(cita.precio) - cita.anticipo.monto))} al terminar` : ''}
+                </span>
+              )}
+              {cita.anticipo?.estado === 'aprobado' && cita.estado === 'cancelada' && <span class="aviso error" style="margin:0">Pagó anticipo y la cita está cancelada: reembolsa desde tu cuenta de Mercado Pago.</span>}
               {cita.notas && <span>“{cita.notas}”</span>}
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -529,6 +538,7 @@ function Servicios() {
       </div>
       <button type="button" class="btn tonal ancho tocable" onClick={() => setEditar('nuevo')}><Icono n="mas" /> Agregar servicio</button>
       <AjustesLealtad />
+      <AjustesAnticipo />
     </>
   );
 }
@@ -660,6 +670,45 @@ function AjustesLealtad() {
         <span>Activa (se ve en la ficha y en la página de la cita)</span>
       </label>
       <button class="btn tonal tocable">Guardar tarjeta</button>
+    </form>
+  );
+}
+
+/** Anticipo con Mercado Pago al reservar: apagado, porcentaje del servicio o monto fijo. */
+function AjustesAnticipo() {
+  const [a, setA] = useState<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number; mercadoPago: boolean } | null>(null);
+  const [tipo, setTipo] = useState<'porcentaje' | 'monto'>('porcentaje');
+  useEffect(() => { api<NonNullable<typeof a>>('/api/agenda/anticipo').then((x) => { setA(x); setTipo(x.tipo); }).catch(() => {}); }, []);
+  if (!a) return null;
+  async function guardar(e: Event) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget as HTMLFormElement);
+    try {
+      await api('/api/agenda/anticipo', { method: 'PUT', json: { activo: f.get('activo') === 'on', tipo, valor: Number(f.get('valor')), minutos: Number(f.get('minutos')) } });
+      toast(f.get('activo') === 'on' ? 'Anticipo activado' : 'Anticipo guardado (apagado)');
+    } catch (err) {
+      toast((err as Error).message);
+    }
+  }
+  return (
+    <form class="form card" onSubmit={guardar} style="margin-top:8px">
+      <b style="display:flex;gap:8px;align-items:center"><Icono n="candado" /> Anticipo con Mercado Pago</b>
+      <small class="muted">Al reservar en línea, el cliente paga una parte para apartar. Si no paga a tiempo, el horario se libera solo.</small>
+      {!a.mercadoPago && <p class="aviso info" style="margin:0">Falta conectar Mercado Pago (las llaves se ponen como secretos del sistema).</p>}
+      <div class="segmentado compacto" role="group" aria-label="Tipo de anticipo">
+        <button type="button" class="tocable" aria-pressed={tipo === 'porcentaje'} onClick={() => setTipo('porcentaje')}><Icono n="check" class="check" />Porcentaje</button>
+        <button type="button" class="tocable" aria-pressed={tipo === 'monto'} onClick={() => setTipo('monto')}><Icono n="check" class="check" />Monto fijo</button>
+      </div>
+      <div class="fila-2">
+        <label class="campo"><span>{tipo === 'porcentaje' ? 'Porcentaje (%)' : 'Monto ($)'}</span>
+          <input key={tipo} name="valor" required inputMode="numeric" pattern="[0-9]+" defaultValue={String(tipo === a.tipo ? a.valor : tipo === 'porcentaje' ? 50 : 100)} autocomplete="off" /></label>
+        <label class="campo"><span>Minutos para pagar</span><input name="minutos" required inputMode="numeric" pattern="[0-9]+" defaultValue={String(a.minutos)} autocomplete="off" /></label>
+      </div>
+      <label class="relleno">
+        <span class="switch"><input type="checkbox" role="switch" name="activo" defaultChecked={a.activo} disabled={!a.mercadoPago} /><span class="pista" /></span>
+        <span>Pedir anticipo al reservar en línea</span>
+      </label>
+      <button class="btn tonal tocable">Guardar anticipo</button>
     </form>
   );
 }

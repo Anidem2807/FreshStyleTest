@@ -57,6 +57,7 @@ export function Reservar() {
   const [verFoto, setVerFoto] = useState<Foto | null>(null);
   const [anotado, setAnotado] = useState('');
   const [qr, setQr] = useState(false);
+  const [anticipo, setAnticipo] = useState<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number } | null>(null);
   const guardado = useMemo(leerCliente, []);
 
   // El paso sale de la URL, pero nunca se salta uno sin completar.
@@ -82,6 +83,7 @@ export function Reservar() {
       })
       .catch((e) => setError(e.message));
     api<Foto[]>('/api/portafolio').then(setFotos).catch(() => {});
+    api<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number }>('/api/anticipo').then(setAnticipo).catch(() => {});
     if (query.espera) api(`/api/lista-espera/${query.espera}/salir`, { method: 'POST' }).then(() => toast('Listo, saliste de la lista de espera')).catch(() => {});
   }, []);
 
@@ -102,6 +104,11 @@ export function Reservar() {
       })
       .catch((e) => toast(e.message));
   }, [servicio?.id]);
+
+ // Mismo cálculo que el servidor: porcentaje o monto fijo, nunca más que el precio ni menos de $10.
+  const montoAnticipo = anticipo?.activo && servicio
+    ? Math.min(Number(servicio.precio), Math.max(10, anticipo.tipo === 'porcentaje' ? Math.round((Number(servicio.precio) * anticipo.valor) / 100) : Math.round(anticipo.valor)))
+    : 0;
 
   const diaLleno = !!dias?.find((d) => d.dia === dia)?.lleno;
 
@@ -154,12 +161,14 @@ export function Reservar() {
     if (!r || !servicio || !inicio) return;
     setEnviando(true);
     try {
-      const res = await api<{ token: string }>('/api/citas', {
+      const res = await api<{ token: string; pago_url?: string }>('/api/citas', {
         method: 'POST',
         json: { servicio_id: servicio.id, inicio, ...r.datos, notas: String(r.f.get('notas') ?? ''), sitio: String(r.f.get('sitio') ?? '') },
       });
       recordar(r.datos);
       vibrar(30);
+      // Con anticipo: directo a Mercado Pago; al terminar regresa a la página de la cita.
+      if (res.pago_url) { history.replaceState(null, '', `/cita/${res.token}?nueva=1`); location.assign(res.pago_url); return; }
       route(`/cita/${res.token}?nueva=1`);
     } catch (err) {
       toast((err as Error).message);
@@ -307,10 +316,13 @@ export function Reservar() {
             <div class="boleto">
               <span class="title-m">{diaLargo(dia)}</span>
               <span>{horaCita(inicio)} · {servicio.nombre} · {duracionTxt(servicio.duracion_min)}</span>
-              <span class="muted">{dinero(Number(servicio.precio))} · se paga en la barbería</span>
+              <span class="muted">{dinero(Number(servicio.precio))} · {montoAnticipo ? `anticipo de ${dinero(montoAnticipo)} ahora, el resto en la barbería` : 'se paga en la barbería'}</span>
             </div>
             {camposCliente}
             <small class="ayuda" style="margin-top:-8px">Te mandamos la confirmación y un recordatorio unas horas antes.</small>
+            {montoAnticipo > 0 && (
+              <p class="aviso-anticipo"><Icono n="candado" /><span>Para apartar tu lugar pagas un anticipo de <b>{dinero(montoAnticipo)}</b> con Mercado Pago (tarjeta, OXXO o saldo). El resto lo pagas en la barbería. Tienes {anticipo!.minutos} minutos para pagarlo.</span></p>
+            )}
             <label class="campo">
               <span>Notas (opcional)</span>
               <input name="notas" maxLength={300} autocomplete="off" enterKeyHint="send" placeholder="Algo que Snoop deba saber" />
@@ -323,10 +335,10 @@ export function Reservar() {
         <div class="resumen-cita">
           <div class="txt">
             <b>{capital(diaCorto(dia))} {numDia(dia)} · {horaCita(inicio)}</b>
-            <small>{servicio.nombre} · {dinero(Number(servicio.precio))}</small>
+            <small>{servicio.nombre} · {dinero(Number(servicio.precio))}{montoAnticipo ? ` · anticipo ${dinero(montoAnticipo)}` : ''}</small>
           </div>
           <button type="submit" form="reserva" class="btn filled grande tocable" disabled={enviando}>
-            {enviando ? 'Reservando…' : 'Reservar'}
+            {enviando ? (montoAnticipo ? 'Abriendo pago…' : 'Reservando…') : montoAnticipo ? `Pagar ${dinero(montoAnticipo)}` : 'Reservar'}
           </button>
         </div>
       )}

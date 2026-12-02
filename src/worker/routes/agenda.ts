@@ -8,6 +8,7 @@ import { DIAS_AGENDA, HORA_VALIDA, correoValido, diaSemana, horariosLibres, suma
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { normalizarTelefono } from '../../shared/telefono';
 import { avisarEspera, lealtadDe } from './barberia';
+import { iniciarAnticipo, liberarVencidos, pagosDeCitas } from './pagos';
 
 // Agenda de la barbería: reservas públicas (sin cuenta) y panel del barbero.
 export const agenda = new Hono<AppEnv>();
@@ -73,6 +74,7 @@ function despues(c: { executionCtx: { waitUntil(p: Promise<unknown>): void } }, 
 // Días de los próximos 50 con cuántos horarios libres hay para el servicio.
 agenda.get('/agenda/dias', async (c) => {
   const sb = supabaseAdmin(c.env);
+  await liberarVencidos(sb);
   const s = await servicioActivo(sb, c.req.query('servicio'));
   if (!s) return c.json({ error: 'Elige un servicio' }, 400);
   const barbero = await barberoPrincipal(sb);
@@ -96,6 +98,7 @@ agenda.get('/agenda/dias', async (c) => {
 // Horarios libres de un día.
 agenda.get('/agenda/horarios', async (c) => {
   const sb = supabaseAdmin(c.env);
+  await liberarVencidos(sb);
   const dia = c.req.query('dia') ?? '';
   const s = await servicioActivo(sb, c.req.query('servicio'));
   if (!s || !DIA.test(dia)) return c.json({ error: 'Elige servicio y día' }, 400);
@@ -175,8 +178,12 @@ agenda.post('/citas', async (c) => {
   const b = await c.req.json<Reserva>().catch(() => ({}) as Reserva);
   if (b.sitio) return c.json({ ok: true }); // campo trampa para bots
   const sb = supabaseAdmin(c.env);
+  await liberarVencidos(sb);
   const r = await crearCita(c.env, sb, b, 'web');
   if ('error' in r) return c.json({ error: r.error }, r.status);
+  // Con anticipo activo, el correo de confirmación sale cuando Mercado Pago avisa que se pagó.
+  const anticipo = await iniciarAnticipo(c.env, sb, r.cita, r.datos).catch(() => null);
+  if (anticipo) return c.json({ token: r.cita.token, pago_url: anticipo.url, anticipo: anticipo.monto, vence: anticipo.vence }, 201);
   const enviado = await correoConfirmacion(c.env, r.datos).catch(() => false);
   if (enviado) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', r.cita.id);
   return c.json({ token: r.cita.token, correo: enviado }, 201);
@@ -199,14 +206,16 @@ agenda.get('/citas/token/:token', async (c) => {
   const sb = supabaseAdmin(c.env);
   const cita = await citaPorToken(sb, c.req.param('token'));
   if (!cita) return c.json({ error: 'No encontramos esa cita' }, 404);
-  const [{ data: encuesta }, lealtad] = await Promise.all([
+  const [{ data: encuesta }, lealtad, pagosCita] = await Promise.all([
     sb.from('encuestas').select('calificacion, comentario').eq('cita_id', cita.id).maybeSingle(),
     lealtadDe(sb, cita.cliente_id).catch(() => null),
+    pagosDeCitas(sb, [cita.id]),
   ]);
   return c.json({
     inicio: cita.inicio, fin: cita.fin, estado: cita.estado, precio: Number(cita.precio), servicio: cita.servicios.nombre, servicio_id: cita.servicio_id,
     nombre: cita.clientes.nombre.split(' ')[0], direccion: await direccion(sb), encuesta, puedeCalificar: puedeCalificar(cita),
     lealtad: lealtad?.activa ? lealtad : null,
+    anticipo: pagosCita.get(cita.id) ?? null,
   });
 });
 
@@ -243,8 +252,13 @@ agenda.post('/citas/token/:token/:accion{confirmar|cancelar}', async (c) => {
   if (!ACTIVAS.includes(cita.estado)) return c.json({ error: 'Esta cita ya no está activa', estado: cita.estado }, 409);
   if (Date.parse(cita.inicio) < Date.now()) return c.json({ error: 'Esta cita ya pasó' }, 409);
   const cambio = c.req.param('accion') === 'confirmar' ? { estado: 'confirmada' } : { estado: 'cancelada', cancelada_por: 'cliente' };
+  // Con anticipo pendiente, la cita se confirma al pagar (no con el botón).
+  const anticipo = (await pagosDeCitas(sb, [cita.id])).get(cita.id);
+  if (cambio.estado === 'confirmada' && anticipo?.estado === 'pendiente') return c.json({ error: 'Paga tu anticipo para confirmar la cita' }, 409);
   const { error } = await sb.from('citas').update(cambio).eq('id', cita.id);
   if (error) return c.json({ error: error.message }, 500);
+  if (cambio.estado === 'cancelada' && anticipo?.estado === 'pendiente')
+    await sb.from('pagos').update({ estado: 'cancelado', actualizado: new Date().toISOString() }).eq('cita_id', cita.id).eq('estado', 'pendiente');
   if (cambio.estado === 'cancelada') despues(c, avisarEspera(c.env, diaEn(new Date(cita.inicio), c.env.ZONA_HORARIA)));
   return c.json({ estado: cambio.estado });
 });
@@ -284,7 +298,9 @@ agenda.get('/agenda/panel', panel, async (c) => {
   if (error) return c.json({ error: error.message }, 500);
   const porDia: Record<string, number> = {};
   for (const r of conteo.data ?? []) { const d = diaEn(new Date(r.inicio), c.env.ZONA_HORARIA); porDia[d] = (porDia[d] ?? 0) + 1; }
-  return c.json({ citas: citas.data, bloqueos: bloqueos.data, horario: horario.data, porDia, espera: espera.data ?? [], turnos: await leerTurnos(sb) });
+  const anticipos = await pagosDeCitas(sb, (citas.data ?? []).map((x) => x.id));
+  const conAnticipo = (citas.data ?? []).map((x) => ({ ...x, anticipo: anticipos.get(x.id) ?? null }));
+  return c.json({ citas: conAnticipo, bloqueos: bloqueos.data, horario: horario.data, porDia, espera: espera.data ?? [], turnos: await leerTurnos(sb) });
 });
 
 // Cita agendada por el barbero (cliente que llama o llega). No exige correo y puede ser en cualquier hueco.
@@ -547,6 +563,7 @@ export async function enviarRegresos(env: Env) {
 export async function tareasAgenda(env: Env, ahora = new Date()) {
   const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: env.ZONA_HORARIA, hour: 'numeric', hourCycle: 'h23' }).format(ahora));
   const diurno = h >= 10 && h < 20;
+  await liberarVencidos(supabaseAdmin(env));
   const [recordatorios, encuestas, regresos] = await Promise.all([
     enviarRecordatorios(env, ahora),
     diurno ? enviarEncuestas(env, ahora) : 0,
