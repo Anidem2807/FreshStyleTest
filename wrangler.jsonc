@@ -17,10 +17,10 @@
     "ZONA_HORARIA": "America/Mexico_City",
     "CORREO_REMITENTE": "Renew Style <citas@mail.jep.digital>",
     "SUPABASE_URL": "https://buvxggnzukzmaibmseiy.supabase.co",
-    // Llave pública (la app ya la entrega en /api/config); no es secreta.
-    "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1dnhnZ256dWt6bWFpYm1zZWl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNzUyNjgsImV4cCI6MjExMTc1MTI2OH0.gp7G3iW9sRAznccQZhQCink8ACNkuZVb196v3EEyqs4"
+    // Llave publicable (sb_publishable_…; la app la entrega en /api/config). No es secreta.
+    "SUPABASE_ANON_KEY": "sb_publishable_CX8ZK487Pntl8iiHWQKI0g_iF8QjyuN"
   },
   "observability": { "enabled": true }
-  // Secretos (no van aquí): SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY
+  // Secretos (no van aquí): SUPABASE_SERVICE_ROLE_KEY (llave secreta sb_secret_…), RESEND_API_KEY
   //   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 }

@@ -9,7 +9,7 @@ Orden: **Supabase → Cloudflare → primer administrador → Resend** (Resend s
 2. Abre **SQL Editor → New query**, pega todo `supabase/instalar-todo.sql` y presiona **Run**. Crea las tablas, las reglas de seguridad, los 149 perfumes con su número y los 5 servicios de Renew Style.
    - Si cambias algo en `supabase/migrations` o en los datos, vuelve a generar el archivo con `./scripts/sql-completo.sh`.
 3. **Authentication → Sign In / Providers → Email**: desactiva **Allow new users to sign up**. Las cuentas del equipo solo las crea el administrador desde la app.
-4. **Project Settings → API**: copia **Project URL**, la llave **anon public** y la llave **service_role** (esta última es secreta: nunca va en el navegador ni en git).
+4. **Project Settings → API Keys**: copia la llave **secret** (`sb_secret_…`). Es secreta: va solo como secreto del Worker (`SUPABASE_SERVICE_ROLE_KEY`), nunca en el navegador ni en git. La publicable (`sb_publishable_…`) ya está en `wrangler.jsonc`.
 
 ## 2. Cloudflare (la app y la API en snoopstyle.jep.digital)
 
@@ -18,7 +18,7 @@ Requisito: el dominio `jep.digital` debe estar en tu cuenta de Cloudflare.
 ```bash
 npm ci
 npx wrangler login
-# wrangler.jsonc ya trae SUPABASE_URL y la llave pública (anon) del proyecto snoopstyle. Solo falta el secreto:
+# wrangler.jsonc ya trae SUPABASE_URL y la llave publicable (sb_publishable_) del proyecto snoopstyle. Solo falta el secreto:
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npm run deploy
 ```
