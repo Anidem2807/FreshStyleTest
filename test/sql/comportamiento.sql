@@ -26,6 +26,11 @@ do $$ begin assert (select ml from existencias where perfume_id = '1-million') =
 update ventas set estado = 'cancelada' where folio = 'FS-1';
 do $$ begin assert (select ml from existencias where perfume_id = '1-million') = 1000, 'cancelación regresa'; end $$;
 
+-- Un perfume sin compras no se vuelve "agotado" al venderlo.
+insert into ventas (id, folio, vendedor_nombre, fecha, total, metodo) values ('33333333-3333-4333-8333-333333333334', 'FS-2', 'Eduardo', now(), 160, 'Efectivo');
+insert into venta_items (venta_id, perfume_id, nombre, ml, cantidad, precio_unitario, importe) values ('33333333-3333-4333-8333-333333333334', '212-man', '212 Man 35 ml', 35, 1, 160, 160);
+do $$ begin assert not exists (select 1 from existencias where perfume_id = '212-man'), 'sin control de inventario'; end $$;
+
 -- Citas: no se enciman; una cancelada libera el horario.
 insert into clientes (id, nombre, telefono) values ('44444444-4444-4444-8444-444444444444', 'Juan', '3312345678');
 insert into citas (barbero_id, servicio_id, cliente_id, inicio, fin, precio)

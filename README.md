@@ -48,3 +48,12 @@ npm test           # pruebas
 npm run typecheck  # tipos de la app y del Worker
 npm run deploy     # compila y publica en Cloudflare
 ```
+
+## Importar el historial de Google Sheets
+
+1. En la hoja, descarga como CSV las pestañas **Ventas** y **Detalle**.
+2. Guárdalas en `importar/Ventas.csv` e `importar/Detalle.csv`. La carpeta `importar/` no se sube al repo, porque es público.
+3. Ejecuta `node scripts/importar-sheets.mjs`. Muestra el total por vendedor y los avisos, y escribe `importar/historial.sql`.
+4. Pega `importar/historial.sql` en el editor SQL de Supabase. Puedes repetirlo sin duplicar ventas.
+
+Vendedores unificados: SNOOP, Snoop y BARBER se importan como **Snoop**; Cheje y Cheke como **Cheke**; Choko queda igual. Si ya existe una cuenta con ese nombre, la venta se liga a ella.

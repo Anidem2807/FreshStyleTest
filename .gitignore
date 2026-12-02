@@ -4,3 +4,6 @@ dist
 .dev.vars
 .env
 *.log
+
+# Historial exportado de Google Sheets (datos de ventas: no se suben al repo publico)
+importar/
