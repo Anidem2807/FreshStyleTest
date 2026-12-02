@@ -14,7 +14,7 @@ interface Resumen {
   porMetodo: Record<string, number>; gastosPorNegocio: Record<string, number>;
 }
 interface Gasto { id: string; fecha: string; concepto: string; monto: number; metodo: string; negocio: string; categoria: string | null; registro: string | null }
-interface Datos { mes: string; resumen: Resumen; tendencia: { mes: string; perfumeria: number; barberia: number; gastos: number; balance: number }[]; gastos: Gasto[]; categorias: string[] }
+interface Datos { mes: string; desde: string; hasta: string; resumen: Resumen; tendencia: { mes: string; perfumeria: number; barberia: number; gastos: number; balance: number }[]; gastos: Gasto[]; categorias: string[] }
 
 const ZONA = 'America/Mexico_City';
 const NEGOCIO: Record<string, string> = { perfumeria: 'Perfumería', barberia: 'Barbería', general: 'General' };
@@ -24,18 +24,31 @@ const nombreMes = (m: string) => {
 };
 const mesAnterior = (m: string) => { const [a, n] = m.split('-').map(Number); return n === 1 ? `${a - 1}-12` : `${a}-${String(n - 1).padStart(2, '0')}`; };
 const ultimoDia = (m: string) => new Date(Date.parse(`${mesSiguiente(m)}-01T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+const sumarDias = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const fechaCorta = (d: string) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
 
 export function Finanzas() {
   const hoyMes = diaEn(new Date(), ZONA).slice(0, 7);
+  const hoy = diaEn(new Date(), ZONA);
   const [mes, setMes] = useState(hoyMes);
+  const [modo, setModo] = useState<'mes' | 'rango'>('mes');
+  const [desde, setDesde] = useState(sumarDias(hoy, -29));
+  const [hasta, setHasta] = useState(hoy);
   const [d, setD] = useState<Datos | null>(null);
   const [error, setError] = useState('');
   const [nuevo, setNuevo] = useState(false);
   const [borrar, setBorrar] = useState<Gasto | null>(null);
 
-  const cargar = () => { setD(null); api<Datos>(`/api/finanzas?mes=${mes}`).then((x) => { setD(x); setError(''); }).catch((e) => setError(e.message)); };
-  useEffect(cargar, [mes]);
+  const rangoValido = !!desde && !!hasta && desde <= hasta;
+  const consulta = modo === 'mes' ? `mes=${mes}` : `desde=${desde}&hasta=${hasta}`;
+  const cargar = () => {
+    if (modo === 'rango' && !rangoValido) return;
+    setD(null);
+    api<Datos>(`/api/finanzas?${consulta}`).then((x) => { setD(x); setError(''); }).catch((e) => setError(e.message));
+  };
+  useEffect(cargar, [consulta]);
+  const atajo = (dias: number) => { setDesde(sumarDias(hoy, -(dias - 1))); setHasta(hoy); };
+  const periodo = modo === 'mes' ? 'del mes' : 'del rango';
 
   async function quitar(g: Gasto) {
     try {
@@ -52,17 +65,37 @@ export function Finanzas() {
     <main class="pantalla">
       <Barra titulo="Finanzas" atras="/equipo" />
       <div class="contenido entra" style="display:grid;gap:16px">
+        <div class="segmentado compacto" role="group" aria-label="Periodo">
+          <button type="button" class="tocable" aria-pressed={modo === 'mes'} onClick={() => setModo('mes')}><Icono n="check" class="check" />Por mes</button>
+          <button type="button" class="tocable" aria-pressed={modo === 'rango'} onClick={() => setModo('rango')}><Icono n="check" class="check" />Rango de fechas</button>
+        </div>
+        {modo === 'rango' ? (
+          <div style="display:grid;gap:8px">
+            <div class="fila-2">
+              <label class="campo"><span>Desde</span><input type="date" value={desde} max={hasta || hoy} onChange={(e) => setDesde(e.currentTarget.value)} /></label>
+              <label class="campo"><span>Hasta</span><input type="date" value={hasta} min={desde} max={hoy} onChange={(e) => setHasta(e.currentTarget.value)} /></label>
+            </div>
+            <div class="chips">
+              {([[7, '7 días'], [30, '30 días'], [90, '90 días']] as const).map(([n, t]) => (
+                <button key={n} type="button" class="chip tocable" aria-pressed={desde === sumarDias(hoy, -(n - 1)) && hasta === hoy} onClick={() => atajo(n)}>{t}</button>
+              ))}
+              <button type="button" class="chip tocable" aria-pressed={desde === `${hoy.slice(0, 4)}-01-01` && hasta === hoy} onClick={() => { setDesde(`${hoy.slice(0, 4)}-01-01`); setHasta(hoy); }}>Este año</button>
+            </div>
+            {!rangoValido && <p class="aviso error">La fecha “desde” debe ser antes de “hasta”.</p>}
+          </div>
+        ) : (
         <div style="display:flex;align-items:center;justify-content:space-between">
           <button type="button" class="icon-btn tocable" aria-label="Mes anterior" onClick={() => setMes(mesAnterior(mes))}><Icono n="atras" /></button>
           <h1 class="title-m" style="margin:0" aria-live="polite">{nombreMes(mes)}</h1>
           <button type="button" class="icon-btn tocable" aria-label="Mes siguiente" disabled={mes >= hoyMes} onClick={() => setMes(mesSiguiente(mes))} style="transform:scaleX(-1)"><Icono n="atras" /></button>
         </div>
+        )}
         {error && <p class="aviso error">{error}</p>}
         {!d && !error && <Cargando />}
         {r && (
           <>
             <div class="kpis">
-              <div class="kpi ancho"><small>Balance del mes</small><b class={r.balance < 0 ? 'neg' : ''}>{dinero(r.balance)}</b><small>{dinero(r.ingresos)} de ingresos − {dinero(r.gastos)} de gastos</small></div>
+              <div class="kpi ancho"><small>{modo === 'mes' ? 'Balance del mes' : `Balance · ${fechaCorta(d!.desde)} al ${fechaCorta(d!.hasta)}`}</small><b class={r.balance < 0 ? 'neg' : ''}>{dinero(r.balance)}</b><small>{dinero(r.ingresos)} de ingresos − {dinero(r.gastos)} de gastos</small></div>
               <div class="kpi"><small>Perfumería · {r.ventas} ventas</small><b>{dinero(r.perfumeria)}</b></div>
               <div class="kpi"><small>Barbería · {r.cortes} cortes</small><b>{dinero(r.barberia)}</b></div>
               <div class="kpi"><small>Gastos</small><b>{dinero(r.gastos)}</b></div>
@@ -84,10 +117,10 @@ export function Finanzas() {
 
             <section style="display:grid;gap:8px">
               <div style="display:flex;justify-content:space-between;align-items:center">
-                <h2 class="title-s" style="margin:0">Gastos del mes</h2>
+                <h2 class="title-s" style="margin:0">Gastos {periodo}</h2>
                 <button type="button" class="btn tonal tocable" onClick={() => setNuevo(true)}><Icono n="mas" /> Gasto</button>
               </div>
-              {!d!.gastos.length && <p class="vacio">Sin gastos registrados este mes.</p>}
+              {!d!.gastos.length && <p class="vacio">Sin gastos registrados {modo === 'mes' ? 'este mes' : 'en estas fechas'}.</p>}
               <div class="lista">
                 {d!.gastos.map((g) => (
                   <div key={g.id} class="item">
@@ -99,13 +132,13 @@ export function Finanzas() {
               </div>
             </section>
 
-            <Exportar mes={mes} />
+            <Exportar inicio={d!.desde} fin={d!.hasta} />
           </>
         )}
       </div>
 
       <Hoja abierta={nuevo} onCerrar={() => setNuevo(false)} titulo="Nuevo gasto">
-        {nuevo && d && <NuevoGasto categorias={d.categorias} mes={mes} onListo={() => { setNuevo(false); toast('Gasto guardado'); cargar(); }} />}
+        {nuevo && d && <NuevoGasto categorias={d.categorias} mes={d.hasta.slice(0, 7)} onListo={() => { setNuevo(false); toast('Gasto guardado'); cargar(); }} />}
       </Hoja>
       <Confirmar abierta={!!borrar} titulo="¿Borrar este gasto?" peligro si="Borrar" no="Conservar"
         texto={borrar ? `${borrar.concepto}, ${dinero(borrar.monto)}.` : ''}
@@ -169,11 +202,11 @@ function NuevoGasto({ categorias, mes, onListo }: { categorias: string[]; mes: s
 const TIPOS: [string, string][] = [['resumen', 'Resumen por día'], ['ventas', 'Ventas'], ['productos', 'Productos vendidos'], ['cortes', 'Cortes'], ['gastos', 'Gastos']];
 
 /** Descarga CSV que abre directo en Google Sheets (Archivo → Importar) o Excel. */
-function Exportar({ mes }: { mes: string }) {
-  const [desde, setDesde] = useState(`${mes}-01`);
-  const [hasta, setHasta] = useState(ultimoDia(mes));
+function Exportar({ inicio, fin }: { inicio: string; fin: string }) {
+  const [desde, setDesde] = useState(inicio);
+  const [hasta, setHasta] = useState(fin);
   const [bajando, setBajando] = useState('');
-  useEffect(() => { setDesde(`${mes}-01`); setHasta(ultimoDia(mes)); }, [mes]);
+  useEffect(() => { setDesde(inicio); setHasta(fin); }, [inicio, fin]);
 
   async function bajar(tipo: string) {
     setBajando(tipo);

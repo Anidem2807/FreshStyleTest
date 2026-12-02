@@ -1,0 +1,158 @@
+/* SNOOPSTYLE · capa "sobria" (referencia de estilo: shadcn/ui).
+   Se carga al final: fondos casi negros (zinc), separación con bordes finos en lugar de rellenos,
+   radios moderados, tipografía apretada y color solo en los acentos. El azul de la marca se queda. */
+
+:root {
+  /* Neutros zinc (oscuro) */
+  --surface: #09090b;
+  --surface-container-lowest: #050506;
+  --surface-container-low: #0c0c0e;
+  --surface-container: #111113;
+  --surface-container-high: #18181b;
+  --surface-container-highest: #27272a;
+  --on-surface: #fafafa;
+  --on-surface-variant: #a1a1aa;
+  --outline: #52525b;
+  --outline-variant: #27272a;
+  --borde: #27272a;
+  --anillo: rgb(160 202 252 / 0.45);
+
+  /* Azul de la marca: relleno claro con texto oscuro, como el primario de shadcn. */
+  --primary: #a0cafc;
+  --on-primary: #08182b;
+  --primary-container: #12263d;
+  --on-primary-container: #cfe3fd;
+  --secondary-container: #18181b;
+  --on-secondary-container: #fafafa;
+  --tertiary-container: #2a1414;
+  --on-tertiary-container: #fecaca;
+  --error: #f87171;
+  --error-container: #2a1010;
+  --on-error-container: #fecaca;
+
+  --shape-xs: 6px;
+  --shape-sm: 6px;
+  --shape-md: 8px;
+  --shape-lg: 10px;
+  --shape-xl: 14px;
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --surface: #ffffff;
+    --surface-container-lowest: #ffffff;
+    --surface-container-low: #ffffff;
+    --surface-container: #fafafa;
+    --surface-container-high: #f4f4f5;
+    --surface-container-highest: #e4e4e7;
+    --on-surface: #09090b;
+    --on-surface-variant: #71717a;
+    --outline: #a1a1aa;
+    --outline-variant: #e4e4e7;
+    --borde: #e4e4e7;
+    --anillo: rgb(53 97 141 / 0.35);
+    --primary: #35618d;
+    --on-primary: #ffffff;
+    --primary-container: #e8f0fa;
+    --on-primary-container: #1c3d5e;
+    --secondary-container: #f4f4f5;
+    --on-secondary-container: #18181b;
+    --tertiary-container: #fef2f2;
+    --on-tertiary-container: #991b1b;
+    --error: #dc2626;
+    --error-container: #fef2f2;
+    --on-error-container: #991b1b;
+    --sombra: 0 1px 2px rgb(0 0 0 / 0.06);
+  }
+}
+
+body { letter-spacing: -0.006em; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Títulos más firmes y compactos */
+.app-bar h1, .hoja header h1, .title-l { font-weight: 600; letter-spacing: -0.02em; }
+.title-m, .title-s { letter-spacing: -0.01em; }
+
+/* Barras: mismo fondo que la página, separadas por una línea */
+.app-bar { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.app-bar.elevada { background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 1px 0 var(--borde); }
+.nav-bar { background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 -1px 0 var(--borde); }
+.nav-bar .ind::after { background: var(--surface-container-high); }
+.nav-bar a[aria-current='page'] .ind { color: var(--primary); }
+
+/* Superficies: borde fino en lugar de relleno */
+.card, .mosaico, .portada .grande, .kpi, .boleto, .servicio, .celda, .dia, .tarjeta-lealtad, .espera-card, .hora {
+  border: 1px solid var(--borde); box-shadow: var(--sombra);
+}
+.card, .mosaico, .portada .barberia, .portada .perfumeria, .kpi, .servicio { background: var(--surface-container-low); }
+.lista { gap: 0; border: 1px solid var(--borde); border-radius: var(--shape-lg); box-shadow: var(--sombra); }
+.lista > .item, .lista > * { background: var(--surface-container-low); }
+.lista > * + * { border-top: 1px solid var(--borde); }
+.lista:empty { display: none; }
+.kpi.ancho { background: var(--primary-container); border-color: color-mix(in srgb, var(--primary) 30%, var(--borde)); }
+.mosaico .ico, .portada .grande .ico { border-radius: var(--shape-md); background: var(--surface-container-high); color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--borde); }
+.mosaico.barberia .ico, .portada .barberia .ico { background: var(--primary-container); color: var(--primary); }
+.mosaico.perfumeria .ico, .portada .perfumeria .ico { background: var(--surface-container-high); color: var(--on-surface); }
+.etiqueta { border-radius: var(--shape-sm); background: var(--surface-container-high); box-shadow: inset 0 0 0 1px var(--borde); }
+.etiqueta.alerta { background: var(--error-container); color: var(--on-error-container); box-shadow: none; }
+
+/* Botones: radio moderado, alto cómodo para el dedo */
+.btn { border-radius: var(--shape-md); font-weight: 500; letter-spacing: 0; }
+.btn.tonal { background: var(--surface-container-high); color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--borde); }
+.btn.outlined { border-color: var(--borde); color: var(--on-surface); }
+.btn[disabled] { background: var(--surface-container-high); color: var(--on-surface-variant); opacity: 0.6; }
+.btn.filled[disabled] { background: var(--primary); color: var(--on-primary); opacity: 0.5; }
+.fab { border-radius: var(--shape-lg); background: var(--surface-container-high); color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--borde), 0 8px 24px rgb(0 0 0 / 0.35); }
+.fab.primario { background: var(--primary); color: var(--on-primary); box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
+.icon-btn { border-radius: var(--shape-md); }
+
+/* Chips y segmentados: neutros; el elegido lleva el azul */
+.chip { border-color: var(--borde); color: var(--on-surface); font-weight: 500; border-radius: var(--shape-md); }
+.chip[aria-pressed='true'] { background: var(--primary-container); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 40%, transparent); }
+.segmentado { border-color: var(--borde); border-radius: var(--shape-md); padding: 3px; gap: 3px; background: var(--surface-container-high); }
+.segmentado button { border-inline-start: 0; border-radius: calc(var(--shape-md) - 2px); color: var(--on-surface-variant); font-weight: 500; }
+.segmentado button[aria-pressed='true'] { background: var(--surface); color: var(--on-surface); box-shadow: var(--sombra), inset 0 0 0 1px var(--borde); }
+
+/* Búsqueda y campos: caja con borde y anillo al enfocar */
+.busqueda { border-radius: var(--shape-md); background: var(--surface-container-low); border: 1px solid var(--borde); height: 48px; }
+.busqueda:focus-within { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 3px var(--anillo); }
+.campo > span { color: var(--on-surface); font-weight: 500; }
+.campo input, .campo select, .campo textarea, .semana input[type='time'] {
+  min-height: 48px; border-radius: var(--shape-md); background: var(--surface-container-low); border: 1px solid var(--borde);
+  color: var(--on-surface); transition: border-color var(--dur-short) var(--emph), box-shadow var(--dur-short) var(--emph);
+}
+.campo input:focus, .campo select:focus, .campo textarea:focus, .semana input[type='time']:focus { border: 1px solid var(--primary); box-shadow: 0 0 0 3px var(--anillo); outline: 0; }
+.campo input:user-invalid { border: 1px solid var(--error); }
+.aviso { border: 1px solid var(--borde); }
+.aviso.info { background: var(--surface-container-high); color: var(--on-surface); }
+.aviso.error { border-color: color-mix(in srgb, var(--error) 35%, transparent); }
+
+/* Interruptor estilo shadcn */
+.switch { width: 44px; height: 24px; }
+.switch .pista { border: 0; background: var(--surface-container-highest); }
+.switch .pista::after { left: 2px; width: 20px; height: 20px; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.3); }
+.switch input:checked + .pista::after { width: 20px; height: 20px; left: 2px; translate: 20px -50%; background: var(--on-primary); }
+.stepper { border-radius: var(--shape-md); box-shadow: inset 0 0 0 1px var(--borde); background: var(--surface-container-low); }
+.stepper button { border-radius: var(--shape-sm); }
+
+/* Hojas y diálogos */
+dialog.hoja { background: var(--surface); border-top: 1px solid var(--borde); }
+.hoja .asa { background: var(--outline-variant); opacity: 1; }
+
+/* Agenda y reserva */
+.dia, .celda { background: var(--surface-container-low); }
+.celda.con-lugar { background: var(--surface-container-high); color: var(--on-surface); }
+.celda.lleno { box-shadow: none; border-style: dashed; }
+.dia:has(input:checked), .celda:has(input:checked) { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.servicio:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 3px var(--anillo); }
+.hora { border-radius: var(--shape-md); }
+.paso-de { color: var(--on-surface-variant); }
+.progreso-pasos { height: 2px; background: var(--borde); }
+.tarjeta-lealtad { background: var(--primary-container); color: var(--on-primary-container); }
+.espera-card { background: var(--surface-container-low); color: var(--on-surface); }
+.resumen-cita { border: 1px solid var(--borde); }
+.bloque { border: 1px solid var(--borde); border-inline-start-width: 3px; box-shadow: var(--sombra); }
+.bloque { border-inline-start-color: var(--primary); }
+.bloque.pendiente { border-inline-start-color: var(--tertiary); }
+.bloque.cancelada, .bloque.no_asistio, .bloque.apartado { border-inline-start-color: var(--outline); }

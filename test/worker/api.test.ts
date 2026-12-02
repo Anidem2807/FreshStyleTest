@@ -102,4 +102,20 @@ describe('Permisos extra y finanzas', () => {
     expect(t).toContain('2026-12-01,12:00,FS-1,Choko,Tianguis,160,0,0,160,Efectivo,pagada,pos,');
     delete tablas.ventas;
   });
+  it('finanzas por rango de fechas libre', async () => {
+    simular({ id: 'a1', perfil: { id: 'a1', nombre: 'Snoop', rol: 'admin', sucursal_id: null, punto_venta: 'Sucursal', activo: true } });
+    const venta = (folio: string, fecha: string, total: number) => ({ folio, fecha, vendedor_nombre: 'Choko', punto_venta: 'Tianguis', productos: total, rellenos: 0, descuento: 0, total, metodo: 'Efectivo', estado: 'pagada', origen: 'pos', notas: '' });
+    tablas.ventas = [venta('FS-1', '2026-11-10T18:00:00Z', 100), venta('FS-2', '2026-11-28T18:00:00Z', 200), venta('FS-3', '2026-12-01T18:00:00Z', 300)];
+    const e = { ...env, ZONA_HORARIA: 'America/Mexico_City' };
+    const res = await app.request('/api/finanzas?desde=2026-11-25&hasta=2026-12-01', auth, e);
+    expect(res.status).toBe(200);
+    const body: any = await res.json();
+    expect(body).toMatchObject({ desde: '2026-11-25', hasta: '2026-12-01', mes: '2026-12' });
+    expect(body.resumen.perfumeria).toBe(500);
+    expect(body.resumen.ventas).toBe(2);
+    expect(body.tendencia.at(-2)).toMatchObject({ mes: '2026-11', perfumeria: 300 });
+    expect((await app.request('/api/finanzas?desde=2026-12-05&hasta=2026-12-01', auth, e)).status).toBe(400);
+    expect((await app.request('/api/finanzas?desde=2026-12-05', auth, e)).status).toBe(400);
+    delete tablas.ventas;
+  });
 });

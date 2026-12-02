@@ -65,13 +65,20 @@ function resumir(d: Awaited<ReturnType<typeof datos>>) {
 
 // Resumen de un mes con sus gastos, y la tendencia de los 6 meses anteriores.
 finanzas.get('/finanzas', admin, async (c) => {
-  const mes = c.req.query('mes') || diaEn(new Date(), c.env.ZONA_HORARIA).slice(0, 7);
+  // Por mes (?mes=YYYY-MM) o por rango libre (?desde=YYYY-MM-DD&hasta=YYYY-MM-DD).
+  const desde = c.req.query('desde');
+  const hasta = c.req.query('hasta');
+  const porRango = !!(desde || hasta);
+  if (porRango && (!DIA.test(desde ?? '') || !DIA.test(hasta ?? '') || desde! > hasta!)) return c.json({ error: 'Rango de fechas inválido' }, 400);
+  if (porRango && (Date.parse(hasta!) - Date.parse(desde!)) / 864e5 > 731) return c.json({ error: 'El rango no puede pasar de 2 años' }, 400);
+  const mes = porRango ? hasta!.slice(0, 7) : c.req.query('mes') || diaEn(new Date(), c.env.ZONA_HORARIA).slice(0, 7);
   if (!MES.test(mes)) return c.json({ error: 'Mes inválido' }, 400);
   const sb = supabaseAdmin(c.env);
   const meses = [mes];
   for (let i = 0; i < 5; i++) meses.unshift(mesAnterior(meses[0]));
   try {
-    const todos = await datos(sb, c.env, `${meses[0]}-01`, ultimoDia(mes));
+    const inicio = porRango && desde! < `${meses[0]}-01` ? desde! : `${meses[0]}-01`;
+    const todos = await datos(sb, c.env, inicio, porRango ? (hasta! > ultimoDia(mes) ? hasta! : ultimoDia(mes)) : ultimoDia(mes));
     const delMes = (iso: string) => diaEn(new Date(iso), c.env.ZONA_HORARIA).slice(0, 7);
     const tendencia = meses.map((m) => {
       const r = resumir({
@@ -82,14 +89,16 @@ finanzas.get('/finanzas', admin, async (c) => {
       });
       return { mes: m, perfumeria: r.perfumeria, barberia: r.barberia, gastos: r.gastos, balance: r.balance };
     });
+    const delDia = (iso: string) => diaEn(new Date(iso), c.env.ZONA_HORARIA);
+    const dentro = porRango ? (d: string) => d >= desde! && d <= hasta! : (d: string) => d.slice(0, 7) === mes;
     const actual = {
-      ventas: todos.ventas.filter((v) => delMes(v.fecha) === mes),
-      citas: todos.citas.filter((x) => delMes(x.inicio) === mes),
-      gastos: todos.gastos.filter((g) => g.fecha.slice(0, 7) === mes),
-      cobros: todos.cobros.filter((x) => delMes(x.fecha) === mes),
+      ventas: todos.ventas.filter((v) => dentro(delDia(v.fecha))),
+      citas: todos.citas.filter((x) => dentro(delDia(x.inicio))),
+      gastos: todos.gastos.filter((g) => dentro(g.fecha.slice(0, 10))),
+      cobros: todos.cobros.filter((x) => dentro(delDia(x.fecha))),
     };
     return c.json({
-      mes, resumen: resumir(actual), tendencia, categorias: CATEGORIAS_GASTO,
+      mes, desde: porRango ? desde : `${mes}-01`, hasta: porRango ? hasta : ultimoDia(mes), resumen: resumir(actual), tendencia, categorias: CATEGORIAS_GASTO,
       gastos: actual.gastos.reverse().map((g) => ({ id: g.id, fecha: g.fecha, concepto: g.concepto, monto: Number(g.monto), metodo: g.metodo, negocio: g.negocio, categoria: g.categorias?.nombre ?? null, registro: g.perfiles?.nombre ?? null })),
     });
   } catch (e) {
