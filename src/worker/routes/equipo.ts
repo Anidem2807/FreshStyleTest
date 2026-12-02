@@ -11,7 +11,8 @@ export const equipo = new Hono<AppEnv>();
 equipo.get('/yo', requiere(), (c) => c.json(c.get('perfil')));
 
 const ROLES: Rol[] = ['admin', 'barbero', 'vendedor'];
-const PERMISOS_EXTRA = ['inventario'];
+// 'barbero' marca a un administrador que también atiende citas (Snoop: dueño y barbero).
+const PERMISOS_EXTRA = ['inventario', 'barbero'];
 
 equipo.get('/usuarios', requiere('admin'), async (c) => {
   const sb = supabaseAdmin(c.env);
@@ -63,9 +64,20 @@ equipo.patch('/usuarios/:id', requiere('admin'), async (c) => {
   if (c.req.param('id') === c.get('perfil').id && (cambios.activo === false || (cambios.rol && cambios.rol !== 'admin')))
     return c.json({ error: 'No puedes quitarte tu propio acceso de administrador' }, 400);
   const sb = supabaseAdmin(c.env);
+  const { data: antes } = await sb.from('perfiles').select('rol, permisos').eq('id', c.req.param('id')).maybeSingle();
+  // Un barbero que pasa a administrador sigue atendiendo: conserva su horario, citas y ventas (es la misma cuenta).
+  if (antes?.rol === 'barbero' && cambios.rol === 'admin') {
+    const base = (cambios.permisos as string[] | undefined) ?? (antes.permisos ?? []);
+    cambios.permisos = [...new Set([...base, 'barbero'])];
+  }
   const { error } = await sb.from('perfiles').update(cambios).eq('id', c.req.param('id'));
   if (error) return c.json({ error: error.message }, 500);
   if (cambios.rol) await sb.auth.admin.updateUserById(c.req.param('id'), { app_metadata: { rol: cambios.rol } });
+  // Si ahora atiende citas y aún no tiene horario, recibe el horario inicial.
+  if ((cambios.permisos as string[] | undefined)?.includes('barbero') || cambios.rol === 'barbero') {
+    const { count } = await sb.from('horario_semanal').select('dia', { count: 'exact', head: true }).eq('barbero_id', c.req.param('id'));
+    if (!count) await sb.rpc('horario_inicial', { barbero: c.req.param('id') });
+  }
   await anotar(sb, c.get('perfil'), 'equipo.editar', { usuario_id: c.req.param('id'), ...cambios });
   return c.json({ ok: true });
 });

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { api, perfil } from '../api';
 import { Barra, Cargando } from '../components/Barra';
 import { Icono } from '../components/Icono';
+import { Confirmar } from '../components/Hoja';
 import { toast } from '../components/toast';
 import type { Rol } from '../../shared/tipos';
 
@@ -51,6 +52,19 @@ export function Usuarios() {
     }
   }
 
+  const [ascender, setAscender] = useState<Usuario | null>(null);
+
+  async function cambiar(u: Usuario, json: Record<string, unknown>, ok: string) {
+    try {
+      await api(`/api/usuarios/${u.id}`, { method: 'PATCH', json });
+      toast(ok);
+      cargar();
+    } catch (err) {
+      toast((err as Error).message);
+    }
+  }
+  const atiende = (u: Usuario) => u.permisos.includes('barbero');
+
   async function permisoInventario(u: Usuario) {
     const tiene = u.permisos.includes('inventario');
     try {
@@ -84,12 +98,21 @@ export function Usuarios() {
             <div class="item" key={u.id}>
               <div class="txt">
                 <b>{u.nombre}</b>
-                <small>{u.email} · {ROLES.find((r) => r[0] === u.rol)?.[1]}</small>
+                <small>{u.email} · {ROLES.find((r) => r[0] === u.rol)?.[1]}{u.rol === 'admin' && atiende(u) ? ' · Barbero' : ''}</small>
               </div>
               {u.rol !== 'admin' && (
                 <button class="chip tocable" aria-pressed={u.permisos.includes('inventario')} onClick={() => permisoInventario(u)}
                   title="Permiso extra: contar inventario" aria-label={`Inventario para ${u.nombre}`}>
                   {u.permisos.includes('inventario') && <Icono n="check" />}Inventario
+                </button>
+              )}
+              {u.rol === 'barbero' && (
+                <button class="chip tocable" onClick={() => setAscender(u)} title="Sigue atendiendo citas con su mismo horario">Hacer administrador</button>
+              )}
+              {u.rol === 'admin' && (
+                <button class="chip tocable" aria-pressed={atiende(u)} title="Tiene horario y recibe citas"
+                  onClick={() => cambiar(u, { permisos: atiende(u) ? u.permisos.filter((x) => x !== 'barbero') : [...u.permisos, 'barbero'] }, atiende(u) ? `${u.nombre} ya no recibe citas` : `${u.nombre} ahora también atiende citas`)}>
+                  {atiende(u) && <Icono n="check" />}Atiende citas
                 </button>
               )}
               {u.id !== perfil.value?.id && (
@@ -102,6 +125,9 @@ export function Usuarios() {
         </div>
       )}
 
+      <Confirmar abierta={!!ascender} titulo={`¿Hacer administrador a ${ascender?.nombre ?? ''}?`} si="Hacer administrador" no="Cancelar"
+        texto="Podrá ver finanzas, inventario y el equipo. Sigue siendo barbero: conserva su horario, sus citas y sus ventas."
+        onRespuesta={(ok) => { const u = ascender; setAscender(null); if (ok && u) cambiar(u, { rol: 'admin' }, `${u.nombre} ahora es administrador y barbero`); }} />
       <h2 class="title-m">Agregar persona</h2>
       <form class="form card" onSubmit={crear}>
         <label class="campo">

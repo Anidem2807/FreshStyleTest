@@ -3,6 +3,7 @@ import { api, sesion } from '../api';
 import { Barra, Cargando } from '../components/Barra';
 import { Confirmar, Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
+import { GraficaMeses } from '../components/Grafica';
 import { toast } from '../components/toast';
 import { dinero } from '../formato';
 import { diaEn } from '../../shared/fechas';
@@ -105,6 +106,7 @@ export function Finanzas() {
 
             <section style="display:grid;gap:8px">
               <h2 class="title-s" style="margin:0">Últimos 6 meses</h2>
+              <div class="card"><GraficaMeses datos={d!.tendencia.map((t) => ({ mes: t.mes, ingresos: t.perfumeria + t.barberia, gastos: t.gastos }))} /></div>
               <div class="lista tendencia">
                 {[...d!.tendencia].reverse().map((t) => (
                   <div key={t.mes} class="item">

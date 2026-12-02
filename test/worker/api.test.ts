@@ -119,3 +119,28 @@ describe('Permisos extra y finanzas', () => {
     delete tablas.ventas;
   });
 });
+
+describe('Administrador que también es barbero', () => {
+  it('al hacer administrador a un barbero conserva su lado de barbero', async () => {
+    const admin = { id: 'a1', nombre: 'Cheke', rol: 'admin', sucursal_id: null, punto_venta: 'Sucursal', activo: true, permisos: [] };
+    let enviado: any = null;
+    let horarioInicial = false;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = input instanceof Request ? input : null;
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      const metodo = (init?.method ?? req?.method ?? 'GET').toUpperCase();
+      if (url.pathname === '/auth/v1/user') return Response.json({ id: 'a1', aud: 'authenticated' });
+      if (url.pathname.startsWith('/auth/v1/admin/users/')) return Response.json({ id: 's1' });
+      if (url.pathname === '/rest/v1/perfiles' && metodo === 'PATCH') { enviado = JSON.parse(String(init?.body ?? (req ? await req.text() : ''))); return new Response(null, { status: 204 }); }
+      if (url.pathname === '/rest/v1/perfiles' && url.searchParams.get('id') === 'eq.5a1b2c3d-0000-4000-8000-000000000001') return Response.json({ rol: 'barbero', permisos: [] });
+      if (url.pathname === '/rest/v1/perfiles') return Response.json(admin);
+      if (url.pathname === '/rest/v1/horario_semanal') return new Response(null, { status: 200, headers: { 'Content-Range': '0-5/6' } });
+      if (url.pathname === '/rest/v1/rpc/horario_inicial') { horarioInicial = true; return Response.json(null); }
+      return Response.json([]);
+    });
+    const res = await app.request('/api/usuarios/5a1b2c3d-0000-4000-8000-000000000001', { method: 'PATCH', headers: { Authorization: 'Bearer x', 'Content-Type': 'application/json' }, body: JSON.stringify({ rol: 'admin' }) }, env);
+    expect(res.status).toBe(200);
+    expect(enviado).toMatchObject({ rol: 'admin', permisos: ['barbero'] });
+    expect(horarioInicial).toBe(false); // ya tenía horario: no se toca
+  });
+});

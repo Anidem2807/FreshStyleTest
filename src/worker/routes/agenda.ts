@@ -254,8 +254,8 @@ agenda.post('/citas/token/:token/:accion{confirmar|cancelar}', async (c) => {
 const panel = requiere('barbero');
 
 /** Barbero sobre el que trabaja el panel: él mismo, o el principal si quien entra es administrador. */
-async function barberoDelPanel(sb: SupabaseClient, perfil: { id: string; rol: string }): Promise<string | null> {
-  if (perfil.rol === 'barbero') return perfil.id;
+async function barberoDelPanel(sb: SupabaseClient, perfil: { id: string; rol: string; permisos?: string[] }): Promise<string | null> {
+  if (perfil.rol === 'barbero' || perfil.permisos?.includes('barbero')) return perfil.id;
   return (await barberoPrincipal(sb))?.id ?? null;
 }
 const SIN_BARBERO = { error: 'Aún no hay barbero. Crea la cuenta de Snoop con el rol Barbero en Equipo.' };

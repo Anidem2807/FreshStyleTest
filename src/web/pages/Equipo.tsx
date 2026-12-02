@@ -3,6 +3,7 @@ import { api, perfil, salir } from '../api';
 import { Barra } from '../components/Barra';
 import { Icono } from '../components/Icono';
 import { Compartir } from '../components/Compartir';
+import { Tablero } from './Tablero';
 import { PERMISOS } from '../../shared/tipos';
 
 const MODULOS = [
@@ -38,6 +39,8 @@ export function Equipo() {
       </Barra>
       <div class="contenido entra">
         <p class="muted" style="margin:0 0 16px">{ROL[p.rol]}</p>
+        <Tablero permitidos={permitidos} bajos={bajos} />
+        <h2 class="title-s titulo-modulos">Módulos</h2>
         <div class="mosaicos">
           {MODULOS.filter((m) => permitidos.includes(m.id)).map((m) => (
             <a key={m.href} class={`mosaico tocable ${m.clase} ${m.fase ? 'pronto' : ''}`} href={m.href}>
