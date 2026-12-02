@@ -56,3 +56,19 @@ describe('horarios libres', () => {
   });
 });
 
+
+describe('horas fijas de inicio', () => {
+  it('sin lista: una cada hora desde que abre, y el servicio debe caber antes de cerrar', async () => {
+    const { turnosDelDia } = await import('../src/shared/agenda');
+    const t = turnosDelDia(H);
+    expect(t[0]).toBe('10:00');
+    expect(t.at(-1)).toBe('18:00');
+    const l = horariosLibres({ dia: LUNES, horario: H, duracion: 90, ahora: antes, turnos: t });
+    expect(l.map(hora)).toEqual(['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00']);
+  });
+  it('con lista: solo esas horas, sin las ocupadas ni fuera del horario', () => {
+    const ocupada = { inicio: '2027-01-04T17:00:00Z', fin: '2027-01-04T18:30:00Z' }; // 11:00 a 12:30
+    const l = horariosLibres({ dia: LUNES, horario: H, duracion: 45, ahora: antes, turnos: ['12:00', '10:00', '11:00', '13:30', '20:00'], ocupados: [ocupada] });
+    expect(l.map(hora)).toEqual(['10:00', '13:30']);
+  });
+});

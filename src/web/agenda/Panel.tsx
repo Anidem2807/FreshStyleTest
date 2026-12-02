@@ -5,7 +5,7 @@ import { Confirmar, Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
 import { toast } from '../components/toast';
 import { dinero } from '../formato';
-import { DIAS_AGENDA, diaSemana, sumarDias } from '../../shared/agenda';
+import { DIAS_AGENDA, diaSemana, sumarDias, turnosDelDia } from '../../shared/agenda';
 import { diaEn } from '../../shared/fechas';
 import { formatoTelefono, telefonoWhatsApp } from '../../shared/telefono';
 import type { Servicio } from '../../shared/tipos';
@@ -21,7 +21,7 @@ interface CitaPanel {
 interface Bloqueo { id: string; inicio: string; fin: string; motivo: string }
 interface HorarioFila { dia: number; abre: string; cierra: string }
 interface EnEspera { id: string; estado: 'activa' | 'avisada'; servicios: { nombre: string }; clientes: { nombre: string; telefono: string } }
-interface DatosPanel { citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[] }
+interface DatosPanel { citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[]; turnos?: Record<number, string[]> }
 interface ServicioPanel extends Servicio { activo: boolean }
 
 const ESTADO: Record<string, string> = { pendiente: 'Por confirmar', confirmada: 'Confirmada', cancelada: 'Cancelada', completada: 'Atendida', no_asistio: 'No vino' };
@@ -217,7 +217,7 @@ export function AgendaPanel() {
       </Hoja>
 
       <Hoja abierta={horarioAbierto} onCerrar={() => setHorarioAbierto(false)} titulo="Horario semanal">
-        {horarioAbierto && datos && <Horario actual={datos.horario} onListo={() => { setHorarioAbierto(false); cargar(); }} />}
+        {horarioAbierto && datos && <Horario actual={datos.horario} turnos={datos.turnos ?? {}} onListo={() => { setHorarioAbierto(false); cargar(); }} />}
       </Hoja>
 
       <Hoja abierta={serviciosAbierto} onCerrar={() => setServiciosAbierto(false)} titulo="Servicios y precios">
@@ -362,20 +362,41 @@ function Apartar({ dia, abierto, onListo }: { dia: string; abierto?: HorarioFila
   );
 }
 
-function Horario({ actual, onListo }: { actual: HorarioFila[]; onListo: () => void }) {
+function Horario({ actual, turnos, onListo }: { actual: HorarioFila[]; turnos: Record<number, string[]>; onListo: () => void }) {
   const [dias, setDias] = useState(() =>
     SEMANA.map((_, d) => {
       const h = actual.find((x) => x.dia === d);
-      return { dia: d, abierto: !!h, abre: h ? hhmm(h.abre) : '10:00', cierra: h ? hhmm(h.cierra) : '19:00' };
+      const abre = h ? hhmm(h.abre) : '10:00';
+      const cierra = h ? hhmm(h.cierra) : '19:00';
+      return { dia: d, abierto: !!h, abre, cierra, turnos: turnosDelDia({ abre, cierra }, turnos[d]) };
     }),
   );
+  const [nueva, setNueva] = useState<Record<number, string>>({});
   const [guardando, setGuardando] = useState(false);
-  const cambiar = (d: number, c: Partial<(typeof dias)[number]>) => setDias((l) => l.map((x) => (x.dia === d ? { ...x, ...c } : x)));
+  type Dia = (typeof dias)[number];
+  const cambiar = (d: number, c: Partial<Dia>) => setDias((l) => l.map((x) => (x.dia === d ? { ...x, ...c } : x)));
+  const cada = (x: Dia, min: number) => cambiar(x.dia, { turnos: turnosDelDia({ abre: x.abre, cierra: x.cierra }, null, min) });
+  const dentro = (x: Dia) => x.turnos.filter((t) => t >= x.abre && t < x.cierra);
+
+  function agregar(x: Dia) {
+    const h = nueva[x.dia];
+    if (!h) return;
+    if (h < x.abre || h >= x.cierra) return toast(`Debe quedar entre ${x.abre} y ${x.cierra}`);
+    cambiar(x.dia, { turnos: [...new Set([...x.turnos, h])].sort() });
+    setNueva((n) => ({ ...n, [x.dia]: '' }));
+  }
+
+  function copiarATodos(x: Dia) {
+    setDias((l) => l.map((y) => (y.abierto && y.dia !== x.dia ? { ...y, turnos: x.turnos.filter((t) => t >= y.abre && t < y.cierra) } : y)));
+    toast('Horas copiadas a los demás días abiertos');
+  }
 
   async function guardar() {
+    const vacio = dias.find((d) => d.abierto && !dentro(d).length);
+    if (vacio) return toast(`${SEMANA[vacio.dia]} no tiene horas de inicio`);
     setGuardando(true);
     try {
-      await api('/api/agenda/horario', { method: 'PUT', json: { dias: dias.filter((d) => d.abierto).map(({ dia, abre, cierra }) => ({ dia, abre, cierra })) } });
+      await api('/api/agenda/horario', { method: 'PUT', json: { dias: dias.filter((d) => d.abierto).map((d) => ({ dia: d.dia, abre: d.abre, cierra: d.cierra, turnos: dentro(d) })) } });
       toast('Horario guardado');
       onListo();
     } catch (err) {
@@ -389,6 +410,7 @@ function Horario({ actual, onListo }: { actual: HorarioFila[]; onListo: () => vo
   const orden = [1, 2, 3, 4, 5, 6, 0];
   return (
     <div class="form">
+      <p class="muted" style="margin:0;font-size:.875rem">Tus clientes solo pueden reservar a estas horas. Toca una hora para quitarla.</p>
       <div class="semana">
         {orden.map((d) => {
           const x = dias[d];
@@ -400,11 +422,29 @@ function Horario({ actual, onListo }: { actual: HorarioFila[]; onListo: () => vo
                 <span class="pista" />
               </label>
               {x.abierto && (
-                <div class="horas-dia">
-                  <input type="time" step={900} value={x.abre} onInput={(e) => cambiar(d, { abre: e.currentTarget.value })} aria-label={`${SEMANA[d]} abre`} />
-                  <span class="muted">a</span>
-                  <input type="time" step={900} value={x.cierra} onInput={(e) => cambiar(d, { cierra: e.currentTarget.value })} aria-label={`${SEMANA[d]} cierra`} />
-                </div>
+                <>
+                  <div class="horas-dia">
+                    <input type="time" step={900} value={x.abre} onInput={(e) => cambiar(d, { abre: e.currentTarget.value })} aria-label={`${SEMANA[d]} abre`} />
+                    <span class="muted">a</span>
+                    <input type="time" step={900} value={x.cierra} onInput={(e) => cambiar(d, { cierra: e.currentTarget.value })} aria-label={`${SEMANA[d]} cierra`} />
+                  </div>
+                  <div class="turnos" role="group" aria-label={`Horas de inicio del ${SEMANA[d].toLowerCase()}`}>
+                    {dentro(x).map((t) => (
+                      <button key={t} type="button" class="chip tocable" onClick={() => cambiar(d, { turnos: x.turnos.filter((y) => y !== t) })} aria-label={`Quitar ${horaCita(instante('2027-01-04', t))}`}>
+                        {horaCita(instante('2027-01-04', t))}<Icono n="x" />
+                      </button>
+                    ))}
+                    <span class="agregar-turno">
+                      <input type="time" step={900} value={nueva[d] ?? ''} onInput={(e) => setNueva((n) => ({ ...n, [d]: e.currentTarget.value }))} aria-label={`Nueva hora del ${SEMANA[d].toLowerCase()}`} />
+                      <button type="button" class="icon-btn tocable" aria-label="Agregar hora" onClick={() => agregar(x)}><Icono n="mas" /></button>
+                    </span>
+                  </div>
+                  <div class="acciones-turno">
+                    <button type="button" class="btn tocable" onClick={() => cada(x, 60)}>Cada hora</button>
+                    <button type="button" class="btn tocable" onClick={() => cada(x, 45)}>Cada 45 min</button>
+                    <button type="button" class="btn tocable" onClick={() => copiarATodos(x)}>Copiar a todos</button>
+                  </div>
+                </>
               )}
             </div>
           );

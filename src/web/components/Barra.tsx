@@ -3,11 +3,15 @@ import type { ComponentChildren } from 'preact';
 import { Icono } from './Icono';
 
 /** Barra superior M3 (small). Se eleva de tono al desplazar. */
-export function Barra({ titulo, atras, children }: { titulo: string; atras?: string; children?: ComponentChildren }) {
+export function Barra({ titulo, atras, onAtras, children }: { titulo: string; atras?: string; onAtras?: () => void; children?: ComponentChildren }) {
   const elevada = useDesplazado();
   return (
     <header class={`app-bar ${elevada ? 'elevada' : ''}`}>
-      {atras ? (
+      {onAtras ? (
+        <button type="button" class="icon-btn tocable" onClick={onAtras} aria-label="Regresar">
+          <Icono n="atras" />
+        </button>
+      ) : atras ? (
         <a class="icon-btn tocable" href={atras} aria-label="Regresar">
           <Icono n="atras" />
         </a>

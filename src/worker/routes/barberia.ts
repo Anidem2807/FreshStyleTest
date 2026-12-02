@@ -175,7 +175,7 @@ export async function avisarEspera(env: Env, dia: string) {
   let avisados = 0;
   for (const f of filas) {
     if (!f.clientes.email) continue;
-    const libres = horariosLibres({ dia, zona: env.ZONA_HORARIA, horario: datos.horario.get(diaSemana(dia)), descansos: datos.descansos, ocupados: datos.ocupados, duracion: f.servicios.duracion_min });
+    const libres = horariosLibres({ dia, zona: env.ZONA_HORARIA, horario: datos.horario.get(diaSemana(dia)), descansos: datos.descansos, ocupados: datos.ocupados, duracion: f.servicios.duracion_min, turnos: datos.turnosDe(dia) });
     if (!libres.length) continue;
     const ok = await correoEspera(env, { nombre: f.clientes.nombre, email: f.clientes.email, dia, servicio: f.servicios.nombre, servicio_id: f.servicio_id, token: f.token, primera: libres[0] }).catch(() => false);
     if (ok) {

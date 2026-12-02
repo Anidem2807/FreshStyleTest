@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { api } from '../api';
 import { Barra } from '../components/Barra';
@@ -9,15 +9,34 @@ import { vibrar } from '../components/ripple';
 import { dinero } from '../formato';
 import type { Servicio } from '../../shared/tipos';
 import { normalizarTelefono } from '../../shared/telefono';
-import { capital, diaCorto, diaLargo, duracionTxt, horaCita, horaDe, llevarA, mesCorto, numDia } from './util';
+import { diaSemana } from '../../shared/agenda';
+import { capital, diaCorto, diaLargo, duracionTxt, horaCita, horaDe, numDia } from './util';
 
-// Reserva pública estilo Weibook: servicio → día → hora → datos. Sin cuenta.
+// Reserva pública por páginas: servicio → día → hora → tus datos. Sin cuenta.
+// Cada paso es una entrada del historial (el gesto de regresar del teléfono vuelve al paso anterior).
 interface Dia { dia: string; libres: number; lleno?: boolean }
 interface Foto { id: string; imagen: string; servicio_id: string | null; descripcion: string }
+type Paso = 1 | 2 | 3 | 4;
+const TITULOS = ['Elige el servicio', 'Elige el día', 'Elige la hora', 'Tus datos'];
+const SEMANA_CORTA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 const leerCliente = () => {
   try { return JSON.parse(localStorage.getItem('ss.cliente') || '{}') as { nombre?: string; telefono?: string; email?: string }; } catch { return {}; }
 };
+
+/** Cambia de paso con transición de vista (deslizando hacia adelante o hacia atrás). */
+function conTransicion(cambio: () => void, tipo: 'adelante' | 'atras') {
+  const listo = () => {
+    cambio();
+    scrollTo({ top: 0 });
+    return new Promise((r) => setTimeout(r, 0)); // Preact pinta en una microtarea
+  };
+  const doc = document as Document & { startViewTransition?: (a: unknown) => { finished: Promise<void> } };
+  if (!doc.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return void listo();
+  let t;
+  try { t = doc.startViewTransition({ update: listo, types: [tipo] }); } catch { t = doc.startViewTransition(listo); }
+  t.finished.finally(() => (document.querySelector('main h1') as HTMLElement | null)?.focus?.({ preventScroll: true }));
+}
 
 export function Reservar() {
   const { route, query } = useLocation();
@@ -34,26 +53,35 @@ export function Reservar() {
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [verFoto, setVerFoto] = useState<Foto | null>(null);
   const [anotado, setAnotado] = useState('');
-  const pasoDia = useRef<HTMLFieldSetElement>(null);
-  const pasoHora = useRef<HTMLFieldSetElement>(null);
-  const pasoDatos = useRef<HTMLFieldSetElement>(null);
   const guardado = useMemo(leerCliente, []);
+
+  // El paso sale de la URL, pero nunca se salta uno sin completar.
+  const pedido = Math.min(4, Math.max(1, Number(query.paso) || 1)) as Paso;
+  const paso: Paso = !servicio ? 1 : pedido >= 3 && !dia ? 2 : pedido >= 4 && !inicio ? 3 : pedido;
+
+  const ir = (n: Paso) => {
+    const q = new URLSearchParams({ ...(query.servicio ? { servicio: query.servicio } : {}), paso: String(n) });
+    conTransicion(() => route(`/reservar?${q}`), n > paso ? 'adelante' : 'atras');
+  };
+  const atras = () => (paso > 1 ? conTransicion(() => history.back(), 'atras') : route('/'));
 
   useEffect(() => {
     api<Servicio[]>('/api/servicios')
       .then((l) => {
         setServicios(l);
-        // "Reservar de nuevo" y el correo de "ya te toca" llegan con el servicio elegido.
+        // "Reservar de nuevo", "ya te toca" y la lista de espera llegan con el servicio elegido.
         const previo = l.find((s) => s.id === query.servicio);
-        if (previo) setServicio(previo);
+        if (previo) {
+          setServicio(previo);
+          if (!query.paso) route(`/reservar?servicio=${previo.id}&paso=2`, true);
+        }
       })
       .catch((e) => setError(e.message));
     api<Foto[]>('/api/portafolio').then(setFotos).catch(() => {});
-    // Enlace "Salir de la lista" del correo de lista de espera.
     if (query.espera) api(`/api/lista-espera/${query.espera}/salir`, { method: 'POST' }).then(() => toast('Listo, saliste de la lista de espera')).catch(() => {});
   }, []);
 
-  // Al elegir servicio: días con lugar para esa duración.
+  // Días con lugar para la duración del servicio.
   useEffect(() => {
     if (!servicio) return;
     setDias(null);
@@ -61,10 +89,12 @@ export function Reservar() {
       .then((r) => {
         setCerrada(!r.barbero);
         setDias(r.dias);
-        // Mantiene el día elegido si aún tiene lugar; si no, el primero disponible.
-        // El correo de lista de espera llega con el día; si no, se queda el elegido o el primero con lugar.
-        const pedido = r.dias.find((d) => d.dia === (dia || query.dia) && (d.libres > 0 || d.lleno));
-        setDia(pedido?.dia ?? r.dias.find((d) => d.libres > 0)?.dia ?? '');
+        // El correo de lista de espera trae el día: se elige y se pasa directo a la hora.
+        const delCorreo = r.dias.find((d) => d.dia === query.dia && d.libres > 0);
+        if (delCorreo && !dia) {
+          setDia(delCorreo.dia);
+          route(`/reservar?servicio=${servicio.id}&paso=3`, true);
+        } else if (dia && !r.dias.find((d) => d.dia === dia && (d.libres > 0 || d.lleno))) setDia('');
       })
       .catch((e) => toast(e.message));
   }, [servicio?.id]);
@@ -82,25 +112,68 @@ export function Reservar() {
       .catch((e) => toast(e.message));
   }, [servicio?.id, dia, recarga, dias]);
 
+  const franjas = useMemo(() => {
+    const g: [string, string[]][] = [['Mañana', []], ['Tarde', []], ['Noche', []]];
+    for (const h of horas ?? []) g[horaDe(h) < 12 ? 0 : horaDe(h) < 17 ? 1 : 2][1].push(h);
+    return g.filter(([, l]) => l.length);
+  }, [horas]);
+
+  // Calendario por mes, semanas de lunes a domingo.
+  const meses = useMemo(() => {
+    const m = new Map<string, (Dia | null)[]>();
+    for (const d of dias ?? []) {
+      const k = d.dia.slice(0, 7);
+      if (!m.has(k)) m.set(k, Array.from({ length: (diaSemana(d.dia) + 6) % 7 }, () => null));
+      m.get(k)!.push(d);
+    }
+    return [...m.entries()];
+  }, [dias]);
+
   // Fotos del servicio elegido primero.
   const trabajos = useMemo(
     () => (servicio ? [...fotos].sort((a, z) => Number(z.servicio_id === servicio.id) - Number(a.servicio_id === servicio.id)) : fotos),
     [fotos, servicio?.id],
   );
 
-  async function anotarme(e: Event) {
-    e.preventDefault();
-    const form = e.currentTarget as HTMLFormElement;
+  function datosDe(form: HTMLFormElement) {
     const f = new FormData(form);
     const tel = normalizarTelefono(String(f.get('tel') ?? ''));
-    const campoTel = form.elements.namedItem('tel') as HTMLInputElement;
-    campoTel.setCustomValidity(tel ? '' : 'Escribe 10 dígitos, por ejemplo 33 1234 5678');
-    if (!form.reportValidity() || !servicio) return;
-    const datos = { nombre: String(f.get('nombre')).trim(), telefono: tel!, email: String(f.get('email')).trim() };
+    (form.elements.namedItem('tel') as HTMLInputElement).setCustomValidity(tel ? '' : 'Escribe 10 dígitos, por ejemplo 33 1234 5678');
+    if (!form.reportValidity()) return null;
+    return { f, datos: { nombre: String(f.get('nombre')).trim(), telefono: tel!, email: String(f.get('email')).trim() } };
+  }
+  const recordar = (d: object) => { try { localStorage.setItem('ss.cliente', JSON.stringify(d)); } catch { /* sin almacenamiento */ } };
+
+  async function reservar(e: Event) {
+    e.preventDefault();
+    const r = datosDe(e.currentTarget as HTMLFormElement);
+    if (!r || !servicio || !inicio) return;
     setEnviando(true);
     try {
-      await api('/api/lista-espera', { method: 'POST', json: { servicio_id: servicio.id, dia, ...datos, sitio: String(f.get('sitio') ?? '') } });
-      try { localStorage.setItem('ss.cliente', JSON.stringify(datos)); } catch { /* sin almacenamiento */ }
+      const res = await api<{ token: string }>('/api/citas', {
+        method: 'POST',
+        json: { servicio_id: servicio.id, inicio, ...r.datos, notas: String(r.f.get('notas') ?? ''), sitio: String(r.f.get('sitio') ?? '') },
+      });
+      recordar(r.datos);
+      vibrar(30);
+      route(`/cita/${res.token}?nueva=1`);
+    } catch (err) {
+      toast((err as Error).message);
+      // Si alguien ganó el horario, regresa a elegir hora con la lista al día.
+      if ((err as { status?: number }).status === 409) { setRecarga((n) => n + 1); ir(3); }
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function anotarme(e: Event) {
+    e.preventDefault();
+    const r = datosDe(e.currentTarget as HTMLFormElement);
+    if (!r || !servicio) return;
+    setEnviando(true);
+    try {
+      await api('/api/lista-espera', { method: 'POST', json: { servicio_id: servicio.id, dia, ...r.datos, sitio: String(r.f.get('sitio') ?? '') } });
+      recordar(r.datos);
       setAnotado(dia);
       vibrar(30);
     } catch (err) {
@@ -110,187 +183,164 @@ export function Reservar() {
     }
   }
 
-  const franjas = useMemo(() => {
-    const g: [string, string[]][] = [['Mañana', []], ['Tarde', []], ['Noche', []]];
-    for (const h of horas ?? []) g[horaDe(h) < 12 ? 0 : horaDe(h) < 17 ? 1 : 2][1].push(h);
-    return g.filter(([, l]) => l.length);
-  }, [horas]);
-
-  async function reservar(e: Event) {
-    e.preventDefault();
-    const form = e.currentTarget as HTMLFormElement;
-    const f = new FormData(form);
-    const tel = normalizarTelefono(String(f.get('tel') ?? ''));
-    const campoTel = form.elements.namedItem('tel') as HTMLInputElement;
-    campoTel.setCustomValidity(tel ? '' : 'Escribe 10 dígitos, por ejemplo 33 1234 5678');
-    if (!form.reportValidity()) return;
-    if (!servicio || !inicio) return toast('Elige servicio, día y hora');
-    const datos = { nombre: String(f.get('nombre')).trim(), telefono: tel!, email: String(f.get('email')).trim() };
-    setEnviando(true);
-    try {
-      const r = await api<{ token: string }>('/api/citas', {
-        method: 'POST',
-        json: { servicio_id: servicio.id, inicio, ...datos, notas: String(f.get('notas') ?? ''), sitio: String(f.get('sitio') ?? '') },
-      });
-      try { localStorage.setItem('ss.cliente', JSON.stringify(datos)); } catch { /* sin almacenamiento */ }
-      vibrar(30);
-      route(`/cita/${r.token}?nueva=1`);
-    } catch (err) {
-      toast((err as Error).message);
-      // Si alguien ganó el horario, refresca las horas del día.
-      if ((err as { status?: number }).status === 409) setRecarga((n) => n + 1);
-    } finally {
-      setEnviando(false);
-    }
-  }
-
-  const listo = servicio && inicio;
+  const camposCliente = (
+    <>
+      <label class="campo">
+        <span>Nombre</span>
+        <input name="nombre" required minLength={2} maxLength={80} autocomplete="name" autocapitalize="words" enterKeyHint="next" defaultValue={guardado.nombre} />
+      </label>
+      <label class="campo">
+        <span>WhatsApp (10 dígitos)</span>
+        <input name="tel" type="tel" required inputMode="tel" autocomplete="tel-national" placeholder="33 1234 5678" enterKeyHint="next" defaultValue={guardado.telefono}
+          onInput={(e) => e.currentTarget.setCustomValidity('')} />
+      </label>
+      <label class="campo">
+        <span>Correo</span>
+        <input name="email" type="email" required autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck={false} enterKeyHint="next" defaultValue={guardado.email} />
+      </label>
+      <label class="trampa" aria-hidden="true">Sitio web <input name="sitio" tabIndex={-1} autocomplete="off" /></label>
+    </>
+  );
 
   return (
     <main class="pantalla sin-nav">
-      <Barra titulo="Reserva tu cita" atras="/" />
-      <form class="contenido entra form" onSubmit={reservar} style="gap:24px" id="reserva">
-        <p class="muted" style="margin:0">Renew Style · Marina Mazatlán 892, Zapopan. No necesitas cuenta.</p>
+      <Barra titulo="Reserva tu cita" onAtras={atras} />
+      <div class="progreso-pasos" role="progressbar" aria-label="Avance de la reserva" aria-valuemin={1} aria-valuemax={4} aria-valuenow={paso}>
+        <span style={`width:${paso * 25}%`} />
+      </div>
+      <div class="contenido paso-reserva">
+        <p class="paso-de">Paso {paso} de 4</p>
+        <h1 class="title-l" style="margin:0 0 16px" tabIndex={-1}>{TITULOS[paso - 1]}</h1>
         {error && <p class="aviso error">{error}</p>}
 
-        {trabajos.length > 0 && (
-          <section aria-label="Trabajos de Snoop" style="display:grid;gap:8px">
-            <h2 class="title-s" style="margin:0">Trabajos de Snoop</h2>
-            <div class="trabajos">
-              {trabajos.map((f) => (
-                <button key={f.id} type="button" class="tocable" onClick={() => setVerFoto(f)} aria-label={f.descripcion || 'Ver foto'}>
-                  <img src={f.imagen} alt="" loading="lazy" decoding="async" />
-                </button>
-              ))}
-            </div>
-          </section>
+        {paso > 1 && servicio && (
+          <div class="eleccion">
+            <button type="button" class="chip tocable" onClick={() => ir(1)} aria-label={`Servicio: ${servicio.nombre}. Cambiar`}><Icono n="tijeras" />{servicio.nombre}</button>
+            {paso > 2 && dia && <button type="button" class="chip tocable" onClick={() => ir(2)} aria-label={`Día: ${diaLargo(dia)}. Cambiar`}><Icono n="calendario" />{capital(diaCorto(dia))} {numDia(dia)}</button>}
+            {paso > 3 && inicio && <button type="button" class="chip tocable" onClick={() => ir(3)} aria-label={`Hora: ${horaCita(inicio)}. Cambiar`}><Icono n="reloj" />{horaCita(inicio)}</button>}
+          </div>
         )}
 
-        <fieldset class={`paso ${servicio ? 'hecho' : ''}`}>
-          <legend><span class="num">{servicio ? <Icono n="check" /> : 1}</span>Servicio</legend>
-          <div class="servicios">
-            {!servicios && !error && [1, 2, 3].map((n) => <div key={n} class="esqueleto" style="min-height:72px" />)}
-            {servicios?.map((s) => (
-              <label key={s.id} class="servicio opcion tocable">
-                <input type="radio" name="servicio" value={s.id} required checked={servicio?.id === s.id}
-                  onChange={() => { setServicio(s); llevarA(pasoDia.current); }} />
-                <span class="txt">
-                  <b>{s.nombre}{s.es_paquete && <span class="marca-paquete">Incluye perfume</span>}</b>
-                  <small>{duracionTxt(s.duracion_min)}{s.descripcion ? ` · ${s.descripcion}` : ''}</small>
-                </span>
-                <span class="precio">{dinero(Number(s.precio))}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        {servicio && (
-          <fieldset class={`paso entra ${dia ? 'hecho' : ''}`} ref={pasoDia}>
-            <legend><span class="num">2</span>Día</legend>
-            {cerrada && <p class="aviso info">La agenda en línea abre muy pronto. Mientras, escríbenos por WhatsApp.</p>}
-            {!dias && <div class="dias">{Array.from({ length: 6 }, (_, i) => <div key={i} class="dia esqueleto" />)}</div>}
-            {dias && !cerrada && (
-              <>
-                {dia && <span class="mes-dias">{capital(diaLargo(dia))}</span>}
-                <div class="dias" role="radiogroup" aria-label="Día">
-                  {dias.map((d, i) => (
-                    <label key={d.dia} class={`dia opcion tocable ${i === 0 ? 'hoy' : ''} ${d.lleno ? 'lleno' : ''}`} title={d.libres ? `${d.libres} horarios` : d.lleno ? 'Lleno: lista de espera' : 'Sin lugar'}>
-                      <input type="radio" name="dia" value={d.dia} disabled={!d.libres && !d.lleno} checked={dia === d.dia}
-                        onChange={() => { setDia(d.dia); llevarA(pasoHora.current); }}
-                        aria-label={`${diaLargo(d.dia)}${d.libres ? '' : d.lleno ? ', lleno, lista de espera' : ', sin lugar'}`} />
-                      <small>{i === 0 ? 'Hoy' : i === 1 ? 'Mañ' : diaCorto(d.dia)}</small>
-                      <b>{numDia(d.dia)}</b>
-                      <small>{d.lleno ? 'Lleno' : numDia(d.dia) === 1 || i === 0 ? mesCorto(d.dia) : ''}</small>
-                    </label>
+        {paso === 1 && (
+          <>
+            {trabajos.length > 0 && (
+              <section aria-label="Trabajos de Snoop" style="display:grid;gap:8px;margin-bottom:16px">
+                <h2 class="title-s" style="margin:0">Trabajos de Snoop</h2>
+                <div class="trabajos">
+                  {trabajos.map((f) => (
+                    <button key={f.id} type="button" class="tocable" onClick={() => setVerFoto(f)} aria-label={f.descripcion || 'Ver foto'}>
+                      <img src={f.imagen} alt="" loading="lazy" decoding="async" />
+                    </button>
                   ))}
                 </div>
-                {!dias.some((d) => d.libres || d.lleno) && <p class="vacio">No hay lugares en los próximos 50 días.</p>}
-              </>
+              </section>
             )}
-          </fieldset>
+            <div class="servicios" role="radiogroup" aria-label="Servicio">
+              {!servicios && !error && [1, 2, 3].map((n) => <div key={n} class="esqueleto" style="min-height:72px" />)}
+              {servicios?.map((s) => (
+                <label key={s.id} class="servicio opcion tocable">
+                  <input type="radio" name="servicio" value={s.id} checked={servicio?.id === s.id} onClick={() => { setServicio(s); ir(2); }} />
+                  <span class="txt">
+                    <b>{s.nombre}{s.es_paquete && <span class="marca-paquete">Incluye perfume</span>}</b>
+                    <small>{duracionTxt(s.duracion_min)}{s.descripcion ? ` · ${s.descripcion}` : ''}</small>
+                  </span>
+                  <span class="precio">{dinero(Number(s.precio))}</span>
+                  <Icono n="siguiente" class="flecha" />
+                </label>
+              ))}
+            </div>
+            <p class="muted" style="margin:16px 0 0;font-size:.875rem">Renew Style · Marina Mazatlán 892, Zapopan. No necesitas cuenta.</p>
+          </>
         )}
 
-        {servicio && dia && (
-          <fieldset class={`paso entra ${inicio ? 'hecho' : ''}`} ref={pasoHora}>
-            <legend><span class="num">3</span>Hora</legend>
-            {!horas && <div class="horas">{Array.from({ length: 8 }, (_, i) => <div key={i} class="esqueleto" style="min-height:48px" />)}</div>}
-            {horas && !horas.length && !diaLleno && <p class="vacio" style="padding:16px">Ya no hay horarios este día. Prueba otro.</p>}
+        {paso === 2 && (
+          <>
+            {cerrada && <p class="aviso info">La agenda en línea abre muy pronto. Mientras, escríbenos por WhatsApp.</p>}
+            {!dias && <div class="calendario">{Array.from({ length: 21 }, (_, i) => <div key={i} class="esqueleto" style="aspect-ratio:1" />)}</div>}
+            {dias && !cerrada && meses.map(([mes, celdas]) => (
+              <section key={mes} class="mes" aria-label={capital(new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: 'UTC' }).format(new Date(`${mes}-15T12:00:00Z`)))}>
+                <h2 class="title-s">{capital(new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: 'UTC' }).format(new Date(`${mes}-15T12:00:00Z`)))}</h2>
+                <div class="calendario" role="radiogroup">
+                  {SEMANA_CORTA.map((s, i) => <span key={i} class="cab" aria-hidden="true">{s}</span>)}
+                  {celdas.map((d, i) =>
+                    d ? (
+                      <label key={d.dia} class={`celda opcion tocable ${d.lleno ? 'lleno' : ''} ${d.libres ? 'con-lugar' : ''}`}>
+                        <input type="radio" name="dia" value={d.dia} disabled={!d.libres && !d.lleno} checked={dia === d.dia}
+                          onClick={() => { setDia(d.dia); ir(3); }}
+                          aria-label={`${diaLargo(d.dia)}${d.libres ? `, ${d.libres} horarios` : d.lleno ? ', lleno, lista de espera' : ', sin lugar'}`} />
+                        <b>{numDia(d.dia)}</b>
+                        <small>{d.lleno ? 'Lleno' : d.libres ? `${d.libres}` : ''}</small>
+                      </label>
+                    ) : <span key={`v${i}`} />,
+                  )}
+                </div>
+              </section>
+            ))}
+            {dias && !cerrada && <p class="muted leyenda-cal">El número es cuántos horarios quedan. “Lleno” te deja anotarte en la lista de espera.</p>}
+            {dias && !dias.some((d) => d.libres || d.lleno) && !cerrada && <p class="vacio">No hay lugares en los próximos 50 días.</p>}
+          </>
+        )}
+
+        {paso === 3 && (
+          <>
+            <p class="muted" style="margin:0 0 12px">{diaLargo(dia)}</p>
+            {!horas && <div class="horas">{Array.from({ length: 6 }, (_, i) => <div key={i} class="esqueleto" style="min-height:48px" />)}</div>}
+            {horas && !horas.length && !diaLleno && (
+              <div class="vacio" style="display:grid;gap:12px;justify-items:center">
+                Ya no hay horarios este día.
+                <button type="button" class="btn tonal tocable" onClick={() => ir(2)}>Elegir otro día</button>
+              </div>
+            )}
             {diaLleno && (anotado === dia ? (
               <div class="espera-card" role="status">
                 <b><Icono n="check" /> Estás en la lista del {diaLargo(dia).toLowerCase()}</b>
                 <span>Si alguien cancela, te mandamos un correo para que apartes el lugar. Mientras, puedes elegir otro día.</span>
+                <button type="button" class="btn tocable" onClick={() => ir(2)}>Elegir otro día</button>
               </div>
             ) : (
-              <div class="espera-card">
+              <form class="espera-card" onSubmit={anotarme}>
                 <b><Icono n="espera" /> Este día está lleno</b>
                 <span>Anótate en la lista de espera y te avisamos por correo si se libera un lugar.</span>
-                <label class="campo"><span>Nombre</span><input form="espera" name="nombre" required minLength={2} maxLength={80} autocomplete="name" autocapitalize="words" defaultValue={guardado.nombre} /></label>
-                <label class="campo"><span>WhatsApp (10 dígitos)</span><input form="espera" name="tel" type="tel" required inputMode="tel" autocomplete="tel-national" placeholder="33 1234 5678" defaultValue={guardado.telefono} onInput={(e) => e.currentTarget.setCustomValidity('')} /></label>
-                <label class="campo"><span>Correo</span><input form="espera" name="email" type="email" required autocomplete="email" autocapitalize="none" spellcheck={false} defaultValue={guardado.email} /></label>
-                <label class="trampa" aria-hidden="true">Sitio web <input form="espera" name="sitio" tabIndex={-1} autocomplete="off" /></label>
-                <button form="espera" class="btn filled tocable" disabled={enviando}>{enviando ? 'Anotando…' : 'Avisarme si se libera'}</button>
-              </div>
+                {camposCliente}
+                <button class="btn filled tocable" disabled={enviando}>{enviando ? 'Anotando…' : 'Avisarme si se libera'}</button>
+              </form>
             ))}
-            {franjas.map(([nombre, lista]) => (
-              <div class="franja" key={nombre}>
-                <h3>{nombre}</h3>
-                <div class="horas" role="radiogroup" aria-label={nombre}>
-                  {lista.map((h) => (
-                    <label key={h} class="hora opcion tocable">
-                      <input type="radio" name="hora" value={h} checked={inicio === h} onChange={() => { setInicio(h); llevarA(pasoDatos.current); }} />
-                      {horaCita(h)}
-                    </label>
-                  ))}
+            <div style="display:grid;gap:16px">
+              {franjas.map(([nombre, lista]) => (
+                <div class="franja" key={nombre}>
+                  <h3>{nombre}</h3>
+                  <div class="horas" role="radiogroup" aria-label={nombre}>
+                    {lista.map((h) => (
+                      <label key={h} class="hora opcion tocable">
+                        <input type="radio" name="hora" value={h} checked={inicio === h} onClick={() => { setInicio(h); ir(4); }} />
+                        {horaCita(h)}
+                      </label>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </fieldset>
+              ))}
+            </div>
+          </>
         )}
 
-        {inicio && (
-          <fieldset class="paso entra" ref={pasoDatos}>
-            <legend><span class="num">4</span>Tus datos</legend>
-            <label class="campo">
-              <span>Nombre</span>
-              <input name="nombre" required minLength={2} maxLength={80} autocomplete="name" autocapitalize="words" enterKeyHint="next" defaultValue={guardado.nombre} />
-            </label>
-            <label class="campo">
-              <span>WhatsApp (10 dígitos)</span>
-              <input name="tel" type="tel" required inputMode="tel" autocomplete="tel-national" placeholder="33 1234 5678" enterKeyHint="next" defaultValue={guardado.telefono}
-                onInput={(e) => e.currentTarget.setCustomValidity('')} />
-            </label>
-            <label class="campo">
-              <span>Correo</span>
-              <input name="email" type="email" required autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck={false} enterKeyHint="next" defaultValue={guardado.email} />
-              <small class="ayuda">Te mandamos la confirmación y un recordatorio unas horas antes.</small>
-            </label>
+        {paso === 4 && servicio && (
+          <form class="form" id="reserva" onSubmit={reservar}>
+            <div class="boleto">
+              <span class="title-m">{diaLargo(dia)}</span>
+              <span>{horaCita(inicio)} · {servicio.nombre} · {duracionTxt(servicio.duracion_min)}</span>
+              <span class="muted">{dinero(Number(servicio.precio))} · se paga en la barbería</span>
+            </div>
+            {camposCliente}
+            <small class="ayuda" style="margin-top:-8px">Te mandamos la confirmación y un recordatorio unas horas antes.</small>
             <label class="campo">
               <span>Notas (opcional)</span>
               <input name="notas" maxLength={300} autocomplete="off" enterKeyHint="send" placeholder="Algo que Snoop deba saber" />
             </label>
-            <label class="trampa" aria-hidden="true">Sitio web <input name="sitio" tabIndex={-1} autocomplete="off" /></label>
-          </fieldset>
+          </form>
         )}
-      </form>
-      <form id="espera" onSubmit={anotarme} hidden />
+      </div>
 
-      <Hoja abierta={!!verFoto} onCerrar={() => setVerFoto(null)} titulo={verFoto?.descripcion || 'Trabajo de Snoop'}>
-        {verFoto && (
-          <div class="visor">
-            <img src={verFoto.imagen} alt={verFoto.descripcion || 'Corte hecho por Snoop'} />
-            {(() => {
-              const s = servicios?.find((x) => x.id === verFoto.servicio_id);
-              return s && (
-                <button type="button" class="btn filled grande tocable" onClick={() => { setServicio(s); setVerFoto(null); setTimeout(() => llevarA(pasoDia.current), 350); }}>
-                  Reservar {s.nombre}
-                </button>
-              );
-            })()}
-          </div>
-        )}
-      </Hoja>
-
-      {listo && (
+      {paso === 4 && servicio && (
         <div class="resumen-cita">
           <div class="txt">
             <b>{capital(diaCorto(dia))} {numDia(dia)} · {horaCita(inicio)}</b>
@@ -301,6 +351,22 @@ export function Reservar() {
           </button>
         </div>
       )}
+
+      <Hoja abierta={!!verFoto} onCerrar={() => setVerFoto(null)} titulo={verFoto?.descripcion || 'Trabajo de Snoop'}>
+        {verFoto && (
+          <div class="visor">
+            <img src={verFoto.imagen} alt={verFoto.descripcion || 'Corte hecho por Snoop'} />
+            {(() => {
+              const s = servicios?.find((x) => x.id === verFoto.servicio_id);
+              return s && (
+                <button type="button" class="btn filled grande tocable" onClick={() => { setVerFoto(null); setServicio(s); setTimeout(() => ir(2), 300); }}>
+                  Reservar {s.nombre}
+                </button>
+              );
+            })()}
+          </div>
+        )}
+      </Hoja>
     </main>
   );
 }

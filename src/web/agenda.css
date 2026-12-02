@@ -114,7 +114,7 @@ fieldset.paso { border: 0; margin: 0; min-width: 0; }
 .semana { display: grid; gap: 4px; }
 .semana .fila { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; min-height: 56px; }
 .semana .fila .horas-dia { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
-.semana input[type='time'] { flex: 1; min-height: 48px; padding: 0 12px; border-radius: var(--shape-xs, 4px) var(--shape-xs, 4px) 0 0; border: 0; border-bottom: 1px solid var(--on-surface-variant); background: var(--surface-container-highest); color: var(--on-surface); font: inherit; color-scheme: dark; }
+.semana input[type='time'] { flex: 1; min-height: 48px; padding: 0 12px; border-radius: var(--shape-xs, 4px) var(--shape-xs, 4px) 0 0; border: 0; border-bottom: 1px solid var(--on-surface-variant); background: var(--surface-container-highest); color: var(--on-surface); font: inherit; }
 .campo input[type='time'], .campo input[type='date'] { color-scheme: dark; }
 .fila-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
@@ -154,3 +154,44 @@ label.btn.deshabilitado { opacity: 0.6; pointer-events: none; }
 /* ---------- Lista de espera ---------- */
 .dia.lleno b { text-decoration: line-through; text-decoration-thickness: 1px; }
 .espera-card { display: grid; gap: 12px; padding: 16px; border-radius: var(--shape-lg); background: var(--secondary-container); color: var(--on-secondary-container); }
+.semana .turnos { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.semana .turnos .chip { min-height: 36px; padding-inline: 12px 6px; gap: 2px; font-variant-numeric: tabular-nums; }
+.semana .turnos .chip svg.i { width: 16px; height: 16px; opacity: 0.7; }
+.semana .agregar-turno { display: inline-flex; align-items: center; gap: 2px; }
+.semana .agregar-turno input[type='time'] { flex: none; width: 116px; min-height: 40px; }
+.semana .acciones-turno { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--outline-variant); }
+.semana .acciones-turno .btn { min-height: 36px; padding-inline: 12px; font-size: 0.8125rem; color: var(--primary); }
+
+/* ---------- Reserva por pasos ---------- */
+.progreso-pasos { position: sticky; top: calc(64px + var(--safe-t)); z-index: 2; height: 4px; background: var(--surface-container-highest); view-transition-name: progreso-pasos; }
+.progreso-pasos span { display: block; height: 100%; background: var(--primary); border-radius: 0 2px 2px 0; transition: width var(--dur-medium) var(--emph); }
+.paso-reserva { view-transition-name: paso-reserva; padding-top: 16px; }
+.paso-de { margin: 0 0 2px; font: 600 0.8125rem/1.25rem Inter, sans-serif; color: var(--primary); letter-spacing: 0.02em; }
+.eleccion { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 16px; }
+.eleccion .chip { min-height: 36px; gap: 6px; }
+.eleccion .chip svg.i { width: 18px; height: 18px; }
+.servicio .flecha { color: var(--on-surface-variant); margin-inline-start: 4px; }
+.mes { display: grid; gap: 8px; margin-bottom: 20px; }
+.mes h2 { margin: 0; }
+.calendario { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.calendario .cab { text-align: center; font: 600 0.75rem/1 Inter, sans-serif; color: var(--on-surface-variant); padding: 4px 0; }
+.celda { aspect-ratio: 1; min-height: 44px; display: grid; place-content: center; justify-items: center; gap: 1px; border-radius: var(--shape-md); background: var(--surface-container-low); transition: background var(--dur-short) var(--emph), color var(--dur-short) var(--emph); }
+.celda b { font: 600 1rem/1.1 Inter, sans-serif; font-variant-numeric: tabular-nums; }
+.celda small { font: 500 0.625rem/1 Inter, sans-serif; color: var(--on-surface-variant); min-height: 0.625rem; }
+.celda.con-lugar { background: var(--secondary-container); color: var(--on-secondary-container); }
+.celda.con-lugar small { color: inherit; opacity: 0.8; }
+.celda.lleno { background: none; box-shadow: inset 0 0 0 1px var(--outline-variant); }
+.celda.lleno b { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--on-surface-variant); }
+.celda:has(input:checked) { background: var(--primary); color: var(--on-primary); }
+.celda:has(input:checked) small { color: inherit; }
+.leyenda-cal { margin: 0; font-size: 0.8125rem; }
+
+/* Transición entre pasos: desliza hacia adelante o hacia atrás (tipos de transición de vista). */
+html:active-view-transition-type(adelante)::view-transition-old(paso-reserva) { animation: var(--dur-short) var(--emph-acc) both paso-sale-izq; }
+html:active-view-transition-type(adelante)::view-transition-new(paso-reserva) { animation: var(--dur-medium) var(--emph-dec) both paso-entra-der; }
+html:active-view-transition-type(atras)::view-transition-old(paso-reserva) { animation: var(--dur-short) var(--emph-acc) both paso-sale-der; }
+html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { animation: var(--dur-medium) var(--emph-dec) both paso-entra-izq; }
+@keyframes paso-sale-izq { to { opacity: 0; translate: -32px 0; } }
+@keyframes paso-entra-der { from { opacity: 0; translate: 48px 0; } }
+@keyframes paso-sale-der { to { opacity: 0; translate: 32px 0; } }
+@keyframes paso-entra-izq { from { opacity: 0; translate: -48px 0; } }

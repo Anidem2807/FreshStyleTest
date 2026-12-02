@@ -36,6 +36,8 @@ export function horariosLibres(p: {
   ahora?: Date;
   anticipacion?: number;
   paso?: number;
+  /** Horas fijas de inicio ("10:00", "11:00"…). Si vienen, solo se ofrecen esas en lugar de cada `paso` minutos. */
+  turnos?: string[] | null;
 }): string[] {
   if (!p.horario) return [];
   const paso = p.paso ?? PASO_MIN;
@@ -48,9 +50,12 @@ export function horariosLibres(p: {
     ...(p.descansos ?? []).filter((d) => d.dia === null || d.dia === ds).map((d) => [base + aMinutos(d.inicio) * MIN, base + aMinutos(d.fin) * MIN] as [number, number]),
     ...(p.ocupados ?? []).map((o) => [Date.parse(o.inicio), Date.parse(o.fin)] as [number, number]),
   ];
+  const candidatos: number[] = [];
+  if (p.turnos?.length) for (const h of p.turnos) candidatos.push(base + aMinutos(h) * MIN);
+  else for (let t = abre; t + p.duracion * MIN <= cierra; t += paso * MIN) candidatos.push(t);
   const libres: string[] = [];
-  for (let t = abre; t + p.duracion * MIN <= cierra; t += paso * MIN) {
-    if (t < minimo) continue;
+  for (const t of [...new Set(candidatos)].sort((a, z) => a - z)) {
+    if (t < abre || t + p.duracion * MIN > cierra || t < minimo) continue;
     const fin = t + p.duracion * MIN;
     if (choques.some(([a, b]) => t < b && fin > a)) continue;
     libres.push(new Date(t).toISOString());
@@ -62,3 +67,14 @@ export function horariosLibres(p: {
 export const estaLibre = (inicio: string, libres: string[]) => libres.includes(new Date(inicio).toISOString());
 
 export const correoValido = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e.trim());
+
+/** Horas de inicio de un día: las que fijó el barbero o, si no hay, una cada `cada` minutos desde que abre. */
+export function turnosDelDia(horario: HorarioDia | null | undefined, fijos?: string[] | null, cada = 60): string[] {
+  if (fijos?.length) return [...fijos].sort();
+  if (!horario) return [];
+  const l: string[] = [];
+  for (let m = aMinutos(horario.abre); m < aMinutos(horario.cierra); m += cada) l.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  return l;
+}
+
+export const HORA_VALIDA = /^([01]\d|2[0-3]):[0-5]\d$/;

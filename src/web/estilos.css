@@ -111,7 +111,8 @@ a { color: var(--primary); }
 img { max-width: 100%; }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
+svg.i.trazo { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Tipografía M3 */
 .display-s { font: 400 2.25rem/2.75rem Inter, sans-serif; letter-spacing: -0.02em; }
