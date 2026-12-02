@@ -10,6 +10,7 @@ const MODULOS = [
   { id: 'pos', href: '/equipo/vender', icono: 'bolsa', titulo: 'Vender perfumes', sub: 'Punto de venta', clase: 'perfumeria', fase: '' },
   { id: 'pos', href: '/equipo/ventas', icono: 'recibo', titulo: 'Ventas', sub: 'Del día y cancelaciones', clase: 'perfumeria', fase: '' },
   { id: 'agenda', href: '/equipo/agenda', icono: 'calendario', titulo: 'Agenda', sub: 'Citas de hoy y próximas', clase: 'barberia', fase: '' },
+  { id: 'agenda', href: '/equipo/clientes', icono: 'clientes', titulo: 'Clientes', sub: 'Historial, notas, faltas y anticipo', clase: 'barberia', fase: '' },
   { id: 'admin', href: '/equipo/catalogo', icono: 'frasco', titulo: 'Catálogo', sub: 'Perfumes, precios y fotos', clase: 'perfumeria', fase: '' },
   { id: 'inventario', href: '/equipo/inventario', icono: 'caja', titulo: 'Inventario', sub: 'Conteos, entradas y existencia baja', clase: 'perfumeria', fase: '' },
   { id: 'admin', href: '/equipo/finanzas', icono: 'grafica', titulo: 'Finanzas', sub: 'Balance, gastos y exportar', clase: '', fase: '' },

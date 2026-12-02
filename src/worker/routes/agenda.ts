@@ -8,6 +8,7 @@ import { DIAS_AGENDA, HORA_VALIDA, correoValido, diaSemana, horariosLibres, suma
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { normalizarTelefono } from '../../shared/telefono';
 import { avisarEspera, lealtadDe } from './barberia';
+import { datosCliente } from './clientes';
 import { historialCliente, iniciarAnticipo, liberarVencidos, pagosDeCitas } from './pagos';
 
 // Agenda de la barbería: reservas públicas (sin cuenta) y panel del barbero.
@@ -395,8 +396,10 @@ agenda.get('/agenda/clientes/:id', panel, async (c) => {
 
 agenda.patch('/agenda/clientes/:id', panel, async (c) => {
   const id = c.req.param('id');
-  const b = await c.req.json<{ notas?: string; anticipo?: string | null }>().catch(() => ({}) as { notas?: string; anticipo?: string | null });
-  const cambio: Record<string, unknown> = {};
+  const b = await c.req.json<{ notas?: string; anticipo?: string | null; nombre?: string; telefono?: string; email?: string }>().catch(() => ({}) as Record<string, string>);
+  const datos = datosCliente(b, true);
+  if ('error' in datos) return c.json({ error: datos.error }, 400);
+  const cambio: Record<string, unknown> = { ...datos.cambio };
   if (typeof b.notas === 'string') cambio.notas = b.notas.trim().slice(0, 1000);
   if (b.anticipo !== undefined) {
     if (b.anticipo !== null && b.anticipo !== 'siempre' && b.anticipo !== 'nunca') return c.json({ error: 'Cambio inválido' }, 400);
@@ -404,7 +407,7 @@ agenda.patch('/agenda/clientes/:id', panel, async (c) => {
   }
   if (!UUID.test(id) || !Object.keys(cambio).length) return c.json({ error: 'Cambio inválido' }, 400);
   const { error } = await supabaseAdmin(c.env).from('clientes').update({ ...cambio, actualizado: new Date().toISOString() }).eq('id', id);
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return c.json({ error: error.code === '23505' ? 'Ya hay un cliente con ese teléfono' : error.message }, error.code === '23505' ? 409 : 500);
   return c.json({ ok: true });
 });
 

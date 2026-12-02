@@ -24,6 +24,7 @@ export function NavBar() {
     puede.includes('pos') && { href: '/equipo/vender', icono: 'bolsa', texto: 'Vender', tecla: 'v' },
     puede.includes('pos') && { href: '/equipo/ventas', icono: 'recibo', texto: 'Ventas', tecla: 's', badge: n },
     puede.includes('agenda') && { href: '/equipo/agenda', icono: 'calendario', texto: 'Agenda', tecla: 'a' },
+    puede.includes('agenda') && { href: '/equipo/clientes', icono: 'clientes', texto: 'Clientes', tecla: 'l', extra: true },
     puede.includes('admin') && { href: '/equipo/catalogo', icono: 'frasco', texto: 'Catálogo', tecla: 'c', extra: true },
     puede.includes('inventario') && { href: '/equipo/inventario', icono: 'caja', texto: 'Inventario', tecla: 'i', extra: true },
     puede.includes('admin') && { href: '/equipo/finanzas', icono: 'grafica', texto: 'Finanzas', tecla: 'f', extra: true },

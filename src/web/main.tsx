@@ -21,6 +21,7 @@ import { CatalogoAdmin } from './pages/CatalogoAdmin';
 import { Reservar } from './agenda/Reservar';
 import { Cita } from './agenda/Cita';
 import { AgendaPanel } from './agenda/Panel';
+import { Clientes } from './pages/Clientes';
 import { CatalogoPublico } from './pages/Catalogo';
 import { Pronto } from './pages/Pronto';
 import { Inventario } from './pages/Inventario';
@@ -97,6 +98,7 @@ const RVentas = equipo(['vendedor'], () => <Ventas />);
 const RUsuarios = equipo(['admin'], () => <Usuarios />);
 const RCatalogo = equipo(['admin'], () => <CatalogoAdmin />);
 const RAgenda = equipo(['barbero'], () => <AgendaPanel />);
+const RClientes = equipo(['barbero'], () => <Clientes />);
 const RInventario = () => <Protegida roles={['admin']} permiso="inventario"><Inventario /></Protegida>;
 const RFinanzas = equipo(['admin'], () => <Finanzas />);
 const RSupervision = equipo(['admin'], () => <Supervision />);
@@ -118,6 +120,7 @@ function App() {
         <Route path="/equipo/usuarios" component={RUsuarios} />
         <Route path="/equipo/catalogo" component={RCatalogo} />
         <Route path="/equipo/agenda" component={RAgenda} />
+        <Route path="/equipo/clientes" component={RClientes} />
         <Route path="/equipo/inventario" component={RInventario} />
         <Route path="/equipo/finanzas" component={RFinanzas} />
         <Route path="/equipo/supervision" component={RSupervision} />

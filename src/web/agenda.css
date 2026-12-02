@@ -390,3 +390,24 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
 .cobro-desglose { display: grid; gap: 2px; font-size: .9375rem; }
 .cobro-desglose span { display: flex; justify-content: space-between; gap: 12px; color: var(--on-surface-variant); }
 .cobro-desglose .por-cobrar { color: var(--on-surface); font-size: 1.0625rem; padding-top: 4px; border-top: 1px solid var(--outline-variant); margin-top: 2px; }
+
+/* Directorio de clientes */
+.clientes-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 4px; }
+.clientes-cab .orden select { min-height: 40px; padding: 0 12px; border-radius: var(--shape-md); border: 1px solid var(--borde); background: var(--surface-container-low); color: var(--on-surface); font: inherit; }
+.avatar-cliente { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--primary-container); color: var(--on-primary-container, var(--primary)); font: 600 0.9375rem/1 Inter, sans-serif; font-style: normal; }
+.item.cliente:nth-child(3n + 2) .avatar-cliente { background: color-mix(in srgb, var(--brasa) 22%, var(--surface-container-high)); color: var(--brasa); }
+.item.cliente:nth-child(3n) .avatar-cliente { background: var(--surface-container-highest); color: var(--on-surface); }
+.meta-cliente { display: grid; justify-items: end; gap: 2px; text-align: end; flex: none; }
+.meta-cliente b { font-size: 1.125rem; line-height: 1; }
+.meta-cliente small { color: var(--on-surface-variant); font-size: 0.75rem; }
+.meta-cliente em { font-style: normal; font-size: 0.6875rem; font-weight: 600; padding: 2px 8px; border-radius: var(--shape-full); }
+.meta-cliente .falta { background: color-mix(in srgb, var(--error) 16%, transparent); color: var(--error); }
+.meta-cliente .marca-ant { background: color-mix(in srgb, var(--brasa) 18%, transparent); color: var(--brasa); }
+.contacto-cliente { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.contacto-cliente .btn { padding-inline: 8px; }
+
+.historial-cliente summary { cursor: pointer; color: var(--primary); font-weight: 500; min-height: 40px; display: flex; align-items: center; }
+.historial-cliente ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.historial-cliente li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.875rem; }
+.historial-cliente li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.historial-cliente .estado { flex: none; font-size: 0.75rem; }

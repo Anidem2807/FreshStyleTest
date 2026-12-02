@@ -5,6 +5,7 @@ import { equipo } from './routes/equipo';
 import { ventas } from './routes/ventas';
 import { catalogoAdmin } from './routes/catalogo';
 import { agenda, tareasAgenda } from './routes/agenda';
+import { clientes } from './routes/clientes';
 import { barberia } from './routes/barberia';
 import { inventario } from './routes/inventario';
 import { finanzas } from './routes/finanzas';
@@ -16,6 +17,7 @@ app.route('/', publico);
 app.route('/', equipo);
 app.route('/', ventas);
 app.route('/', catalogoAdmin);
+app.route('/', clientes); // antes que agenda: /agenda/clientes/exportar
 app.route('/', agenda);
 app.route('/', barberia);
 app.route('/', inventario);

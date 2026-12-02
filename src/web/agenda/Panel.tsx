@@ -577,7 +577,7 @@ interface Ficha {
 }
 
 /** Historial y notas del cliente (estilo, alergias, cómo le gusta). */
-function FichaCliente({ id }: { id: string }) {
+export function FichaCliente({ id }: { id: string }) {
   const [f, setF] = useState<Ficha | null>(null);
   const [notas, setNotas] = useState('');
   useEffect(() => { api<Ficha>(`/api/agenda/clientes/${id}`).then((x) => { setF(x); setNotas(x.notas); }).catch(() => {}); }, [id]);
@@ -625,6 +625,19 @@ function FichaCliente({ id }: { id: string }) {
         </small>
       )}
       {f.lealtad?.activa && <TarjetaLealtad l={f.lealtad} onCanjear={canjear} />}
+      {f.historial.length > 1 && (
+        <details class="historial-cliente">
+          <summary>Historial ({f.historial.length}{f.historial.length === 10 ? '+' : ''})</summary>
+          <ul>
+            {f.historial.map((h) => (
+              <li key={h.inicio}>
+                <span>{diaLargoDe(h.inicio).replace(/^\w+, /, '')} · {h.servicio}</span>
+                <span class={`estado ${h.estado}`}>{ESTADO[h.estado] ?? h.estado}{h.calificacion ? ` ${'★'.repeat(h.calificacion)}` : ''}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div style="display:grid;gap:4px">
         <small class="muted">Anticipo al reservar en línea{f.faltasAnticipo ? ` · ${f.faltasAnticipo} ${f.faltasAnticipo === 1 ? 'falta o cancelación' : 'faltas o cancelaciones'}` : ''}</small>
         <div class="segmentado compacto" role="group" aria-label="Anticipo para este cliente">
