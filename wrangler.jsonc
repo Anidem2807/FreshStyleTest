@@ -20,6 +20,8 @@
     // Llave publicable (sb_publishable_…; la app la entrega en /api/config). No es secreta.
     "SUPABASE_ANON_KEY": "sb_publishable_CX8ZK487Pntl8iiHWQKI0g_iF8QjyuN"
   },
+  // Cada 15 min: recordatorios de citas, encuestas y avisos de "ya te toca tu corte".
+  "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true }
   // Secretos (no van aquí): SUPABASE_SERVICE_ROLE_KEY (llave secreta sb_secret_…), RESEND_API_KEY
   //   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
