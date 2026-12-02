@@ -1,3 +1,4 @@
+import { TemaToggle } from '../components/Tema';
 import { Icono } from '../components/Icono';
 import { Adorno, Banda } from '../components/Marca';
 
@@ -32,6 +33,7 @@ export function Inicio() {
         <p style="text-align:center;margin-top:16px">
           <a class="btn tocable" href="/entrar">Acceso del equipo</a>
         </p>
+        <div class="pie-tema"><TemaToggle conTexto /></div>
       </div>
     </main>
   );

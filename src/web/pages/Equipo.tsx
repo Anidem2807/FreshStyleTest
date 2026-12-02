@@ -4,6 +4,7 @@ import { Barra } from '../components/Barra';
 import { Icono } from '../components/Icono';
 import { Compartir } from '../components/Compartir';
 import { Tablero } from './Tablero';
+import { TemaToggle } from '../components/Tema';
 import { PERMISOS } from '../../shared/tipos';
 
 const MODULOS = [
@@ -34,6 +35,7 @@ export function Equipo() {
         <button class="icon-btn tocable" onClick={() => setQr(true)} aria-label="Compartir catálogo o reservas con QR">
           <Icono n="qr" />
         </button>
+        <TemaToggle />
         <button class="icon-btn tocable" onClick={salir} aria-label="Salir">
           <Icono n="salir" />
         </button>

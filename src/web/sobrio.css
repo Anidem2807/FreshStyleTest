@@ -39,7 +39,7 @@
 }
 
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-tema='oscuro']) {
     --surface: #ffffff;
     --surface-container-lowest: #ffffff;
     --surface-container-low: #ffffff;
@@ -66,6 +66,34 @@
     --sombra: 0 1px 2px rgb(0 0 0 / 0.06);
   }
 }
+/* Elegido a mano en el interruptor de tema */
+:root[data-tema='claro'] {
+    --surface: #ffffff;
+    --surface-container-lowest: #ffffff;
+    --surface-container-low: #ffffff;
+    --surface-container: #fafafa;
+    --surface-container-high: #f4f4f5;
+    --surface-container-highest: #e4e4e7;
+    --on-surface: #09090b;
+    --on-surface-variant: #71717a;
+    --outline: #a1a1aa;
+    --outline-variant: #e4e4e7;
+    --borde: #e4e4e7;
+    --anillo: rgb(53 97 141 / 0.35);
+    --primary: #35618d;
+    --on-primary: #ffffff;
+    --primary-container: #e8f0fa;
+    --on-primary-container: #1c3d5e;
+    --secondary-container: #f4f4f5;
+    --on-secondary-container: #18181b;
+    --tertiary-container: #fef2f2;
+    --on-tertiary-container: #991b1b;
+    --error: #dc2626;
+    --error-container: #fef2f2;
+    --on-error-container: #991b1b;
+    --sombra: 0 1px 2px rgb(0 0 0 / 0.06);
+  }
+
 
 body { letter-spacing: -0.006em; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

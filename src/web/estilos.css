@@ -60,7 +60,7 @@
 }
 
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-tema='oscuro']) {
     --primary: #35618d;
     --on-primary: #ffffff;
     --primary-container: #d1e4ff;
@@ -94,6 +94,41 @@
     --scrim: rgb(0 0 0 / 0.32);
   }
 }
+/* Elegido a mano en el interruptor de tema */
+:root[data-tema='claro'] {
+    --primary: #35618d;
+    --on-primary: #ffffff;
+    --primary-container: #d1e4ff;
+    --on-primary-container: #184974;
+    --secondary: #54606d;
+    --on-secondary: #ffffff;
+    --secondary-container: #d7e4f4;
+    --on-secondary-container: #3c4855;
+    --tertiary: #b4271f;
+    --on-tertiary: #ffffff;
+    --tertiary-container: #ffdad5;
+    --on-tertiary-container: #910809;
+    --error: #ba1a1a;
+    --on-error: #ffffff;
+    --error-container: #ffdad6;
+    --on-error-container: #93000a;
+    --surface: #f8f9ff;
+    --surface-container-lowest: #ffffff;
+    --surface-container-low: #f2f3fa;
+    --surface-container: #eceef4;
+    --surface-container-high: #e7e8ee;
+    --surface-container-highest: #e1e2e8;
+    --on-surface: #191c20;
+    --on-surface-variant: #414750;
+    --outline: #717782;
+    --outline-variant: #c1c7d2;
+    --inverse-surface: #2e3135;
+    --inverse-on-surface: #eff0f7;
+    --inverse-primary: #a0cafc;
+    --ok: #2e7d32;
+    --scrim: rgb(0 0 0 / 0.32);
+  }
+
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
@@ -460,3 +495,11 @@ body.sin-nav .snackbar { bottom: calc(24px + var(--safe-b)); }
 .chips.mas-fin, .dias.mas-fin { --fade-end: var(--fade-size); }
 .chips, .dias { transition: --fade-start 0.2s, --fade-end 0.2s; }
 .etiqueta.alerta { background: var(--error-container); color: var(--on-error-container); }
+
+/* Tema elegido a mano: automático (sin atributo), claro u oscuro */
+:root[data-tema='claro'] { color-scheme: light; }
+:root[data-tema='oscuro'] { color-scheme: dark; }
+.tema-toggle { color: var(--on-surface-variant); }
+.tema-toggle:hover { color: var(--on-surface); }
+.pie-tema { display: flex; justify-content: center; margin-top: 8px; }
+.pie-tema .tema-toggle { gap: 6px; min-height: 40px; padding: 0 12px; border-radius: var(--shape-full); font-size: 0.8125rem; display: inline-flex; align-items: center; background: none; border: 0; cursor: pointer; }
