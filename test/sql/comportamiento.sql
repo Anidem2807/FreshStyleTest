@@ -94,5 +94,11 @@ reset role;
 insert into gastos (concepto, monto, negocio) values ('Envases', 100, 'perfumeria');
 do $$ begin assert (select gastos from balance_mensual limit 1) = 100, 'balance suma gastos'; end $$;
 
+-- Historial de Sheets: se liga a la cuenta al crearla con el mismo nombre (sin importar mayúsculas).
+reset role;
+insert into ventas (folio, vendedor_nombre, fecha, total, metodo, origen) values ('FS-H1', 'Choko', now(), 230, 'Efectivo', 'sheets');
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values ('66666666-6666-4666-8666-666666666666', 'c@x.mx', '{"rol":"vendedor"}', '{"nombre":"CHOKO"}');
+do $$ begin assert (select vendedor_id from ventas where folio = 'FS-H1') = '66666666-6666-4666-8666-666666666666', 'historial ligado'; end $$;
+
 rollback;
 \echo 'OK: comportamiento del esquema'
