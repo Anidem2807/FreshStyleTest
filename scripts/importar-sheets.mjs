@@ -57,7 +57,7 @@ export const punto = (p = '') => PUNTOS[p.trim().toLowerCase()] ?? (p.trim() || 
 /** "Bharara King 35 ml (rellenado)" → { ml: 35, rellenado: true } */
 export function presentacion(producto, mlCol = '', rellCol = '') {
   const m = /(\d+)\s*ml\b/i.exec(producto);
-  const ml = Number(mlCol) || (m ? Number(m[1]) : null);
+  const ml = Math.round(Number(mlCol)) || (m ? Number(m[1]) : null);
   const rellenado = /^s[ií]/i.test(rellCol) || /\(rellenado\)/i.test(producto);
   return { ml, rellenado };
 }
@@ -89,7 +89,7 @@ export function convertir(ventasCsv, detalleCsv) {
       const id = d['ID producto'] ?? '';
       const libre = !id || /^\d+$/.test(id); // "1" = artículo libre
       const { ml, rellenado } = presentacion(d.Producto, d['Presentación (ml)'], d['Envase rellenado']);
-      const cantidad = Math.max(1, Number(d.Cantidad) || 1);
+      const cantidad = Math.max(1, Math.round(Number(d.Cantidad)) || 1);
       const precio = dinero(d['Precio unitario']);
       // En la hoja el precio ya trae aplicado el descuento de relleno: se guarda tal cual.
       return { perfume_id: libre ? null : id, nombre: d.Producto, ml: libre ? null : ml, rellenado: !libre && rellenado, cantidad, precio, importe: dinero(d.Importe) || precio * cantidad };
@@ -102,8 +102,10 @@ export function convertir(ventasCsv, detalleCsv) {
     const metodo = METODOS.find((m) => m.toLowerCase() === (v['Método de pago'] ?? '').toLowerCase()) ?? 'Efectivo';
     const recibido = /^\$?\d/.test(v.Recibido ?? '') ? dinero(v.Recibido) : null; // "S" significa "sí recibió", no es monto
     const cambio = v.Cambio ? dinero(v.Cambio) : null;
-    const hora = /^\d{1,2}:\d{2}$/.test(v.Hora ?? '') ? v.Hora.padStart(5, '0') : '12:00';
-    const fecha = `${v.Fecha || ds[0].Fecha}T${hora}:00-06:00`;
+    // Acepta "9:05", "12:14:00" y fechas "2026-10-26 00:00:00" (CSV de Sheets o de Excel).
+    const h = /^(\d{1,2}):(\d{2})/.exec(v.Hora ?? '');
+    const hora = h ? `${h[1].padStart(2, '0')}:${h[2]}` : '12:00';
+    const fecha = `${(v.Fecha || ds[0].Fecha).slice(0, 10)}T${hora}:00-06:00`;
     const quien = vendedor(v.Vendedor || ds[0].Vendedor);
     const estado = /cancel/i.test(v.Estado ?? '') ? 'cancelada' : 'pagada';
     importadas++;
