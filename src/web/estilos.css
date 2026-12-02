@@ -405,3 +405,20 @@ body.sin-nav .snackbar { bottom: calc(24px + var(--safe-b)); }
 }
 .nav-bar { view-transition-name: nav-bar; }
 .barra-carrito { view-transition-name: barra-carrito; }
+
+/* ---------- Pista de desplazamiento horizontal (guía scrollability-affordance-hints) ---------- */
+/* Las filas de chips y de días esconden la barra: el borde se desvanece donde hay más contenido. */
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.chips, .dias {
+  --fade-size: 48px;
+  scroll-padding-inline: var(--fade-size);
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+}
+/* Clases que pone components/desborde.ts según qué borde tiene más contenido */
+.chips.mas-inicio, .dias.mas-inicio { --fade-start: var(--fade-size); }
+.chips.mas-fin, .dias.mas-fin { --fade-end: var(--fade-size); }
+.chips, .dias { transition: --fade-start 0.2s, --fade-end 0.2s; }

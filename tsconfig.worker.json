@@ -12,6 +12,6 @@
   "include": [
     "src/worker",
     "src/shared",
-    "test/worker.test.ts"
+    "test/worker"
   ]
 }

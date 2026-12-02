@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import app from '../src/worker/index';
+import { app } from '../../src/worker/index';
 
 // Simula las respuestas de Supabase (PostgREST y Auth) para probar las rutas del Worker sin red.
 const env = {
@@ -63,7 +63,7 @@ describe('API del equipo', () => {
   });
 });
 
-import { slug } from '../src/worker/routes/catalogo';
+import { slug } from '../../src/worker/routes/catalogo';
 describe('catálogo', () => {
   it('id estable desde el nombre', () => {
     expect(slug('Sauvage Elixir (Dior)')).toBe('sauvage-elixir-dior');

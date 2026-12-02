@@ -4,15 +4,20 @@ import { useEffect } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import './estilos.css';
 import './pos.css';
+import './agenda.css';
 import { iniciarSesion, perfil, sesion } from './api';
 import { Cargando } from './components/Barra';
 import { NavBar } from './components/NavBar';
 import { activarRipple } from './components/ripple';
+import { activarPistasDeDesborde } from './components/desborde';
 import { Inicio } from './pages/Inicio';
 import { Entrar } from './pages/Entrar';
 import { Equipo } from './pages/Equipo';
 import { Usuarios } from './pages/Usuarios';
 import { CatalogoAdmin } from './pages/CatalogoAdmin';
+import { Reservar } from './agenda/Reservar';
+import { Cita } from './agenda/Cita';
+import { AgendaPanel } from './agenda/Panel';
 import { CatalogoPublico } from './pages/Catalogo';
 import { Pronto } from './pages/Pronto';
 import { Vender } from './pos/Vender';
@@ -21,6 +26,7 @@ import { iniciarSincronizacion } from './pos/cola';
 import type { Rol } from '../shared/tipos';
 
 activarRipple();
+activarPistasDeDesborde();
 iniciarSesion().then(() => iniciarSincronizacion());
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
@@ -83,10 +89,9 @@ const RVender = equipo(['vendedor'], () => <Vender />);
 const RVentas = equipo(['vendedor'], () => <Ventas />);
 const RUsuarios = equipo(['admin'], () => <Usuarios />);
 const RCatalogo = equipo(['admin'], () => <CatalogoAdmin />);
-const RAgenda = equipo(['barbero'], () => <Pronto titulo="Agenda" fase="Fase 2" conNav />);
+const RAgenda = equipo(['barbero'], () => <AgendaPanel />);
 const RInventario = equipo(['admin'], () => <Pronto titulo="Inventario" fase="Fase 3" atras="/equipo" />);
 const RFinanzas = equipo(['admin'], () => <Pronto titulo="Finanzas" fase="Fase 3" atras="/equipo" />);
-const RReservar = () => <Pronto titulo="Reserva tu cita" fase="Fase 2" />;
 const RNoEncontrada = () => <Pronto titulo="Página no encontrada" fase="—" />;
 
 function App() {
@@ -96,7 +101,8 @@ function App() {
       <Router>
         <Route path="/" component={Inicio} />
         <Route path="/catalogo" component={CatalogoPublico} />
-        <Route path="/reservar" component={RReservar} />
+        <Route path="/reservar" component={Reservar} />
+        <Route path="/cita/:token" component={Cita} />
         <Route path="/entrar" component={Entrar} />
         <Route path="/equipo" component={REquipo} />
         <Route path="/equipo/vender" component={RVender} />

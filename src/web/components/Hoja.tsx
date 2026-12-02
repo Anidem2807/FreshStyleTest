@@ -105,8 +105,8 @@ export function Hoja({ abierta, onCerrar, titulo, children, pie, clase = 'hoja' 
 }
 
 /** Confirmación M3 con la acción segura enfocada. Devuelve una promesa con la respuesta. */
-export function Confirmar({ abierta, titulo, texto, si, peligro, onRespuesta }: {
-  abierta: boolean; titulo: string; texto: string; si: string; peligro?: boolean; onRespuesta: (ok: boolean) => void;
+export function Confirmar({ abierta, titulo, texto, si, no = 'No', peligro, onRespuesta }: {
+  abierta: boolean; titulo: string; texto: string; si: string; no?: string; peligro?: boolean; onRespuesta: (ok: boolean) => void;
 }) {
   const resp = useRef(false);
   return (
@@ -114,7 +114,7 @@ export function Confirmar({ abierta, titulo, texto, si, peligro, onRespuesta }: 
       <p>{texto}</p>
       <div class="acciones">
         <button type="button" class="btn tocable" autofocus onClick={(e) => cerrarConAnimacion((e.currentTarget as HTMLElement).closest('dialog')!)}>
-          No
+          {no}
         </button>
         <button type="button" class={`btn tocable ${peligro ? 'error' : 'filled'}`} onClick={(e) => { resp.current = true; cerrarConAnimacion((e.currentTarget as HTMLElement).closest('dialog')!); }}>
           {si}

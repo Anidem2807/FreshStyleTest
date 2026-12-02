@@ -47,6 +47,24 @@ update citas set estado = 'cancelada';
 insert into citas (barbero_id, servicio_id, cliente_id, inicio, fin, precio)
 values ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000101', '44444444-4444-4444-8444-444444444444', '2026-12-10 17:30+00', '2026-12-10 18:15+00', 150);
 
+-- "Ya te toca tu corte": último corte hace 30 días, sin cita futura y con correo.
+update clientes set email = 'juan@x.mx' where id = '44444444-4444-4444-8444-444444444444';
+insert into citas (barbero_id, servicio_id, cliente_id, inicio, fin, precio, estado)
+values ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000101', '44444444-4444-4444-8444-444444444444', now() - interval '30 days 1 hour', now() - interval '30 days', 150, 'completada');
+do $$ begin
+  -- la cita del 10 dic sigue activa (futura): no se le avisa
+  assert (select count(*) from clientes_para_regreso(28)) = (case when exists (select 1 from citas where estado = 'pendiente' and inicio > now()) then 0 else 1 end), 'regreso respeta cita futura';
+end $$;
+update citas set estado = 'cancelada' where estado = 'pendiente';
+do $$ begin assert (select count(*) from clientes_para_regreso(28)) = 1, 'regreso: candidato'; end $$;
+update clientes set aviso_regreso_en = now() where id = '44444444-4444-4444-8444-444444444444';
+do $$ begin assert (select count(*) from clientes_para_regreso(28)) = 0, 'regreso: solo un aviso'; end $$;
+insert into encuestas (cita_id, calificacion) select id, 5 from citas where estado = 'completada';
+do $$ begin
+  begin insert into encuestas (cita_id, calificacion) select id, 9 from citas where estado = 'cancelada' limit 1; raise exception 'calificación fuera de rango';
+  exception when check_violation then null; end;
+end $$;
+
 -- registrar_ventas: guarda completo, ignora repetidos, rechaza totales falsos sin detener el lote.
 insert into auth.users (id, email, raw_app_meta_data) values ('55555555-5555-4555-8555-555555555555', 'eduardo@x.mx', '{"rol":"vendedor"}');
 do $$

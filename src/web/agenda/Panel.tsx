@@ -1,0 +1,540 @@
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { api } from '../api';
+import { Barra, Cargando } from '../components/Barra';
+import { Confirmar, Hoja } from '../components/Hoja';
+import { Icono } from '../components/Icono';
+import { toast } from '../components/toast';
+import { dinero } from '../formato';
+import { DIAS_AGENDA, diaSemana, sumarDias } from '../../shared/agenda';
+import { diaEn } from '../../shared/fechas';
+import { formatoTelefono, telefonoWhatsApp } from '../../shared/telefono';
+import type { Servicio } from '../../shared/tipos';
+import { ZONA, diaCorto, diaLargo, diaLargoDe, duracionTxt, hora24, horaCita, instante, numDia } from './util';
+
+// Agenda de Snoop: hoy + 50 días, citas, apartar horario (comida, vacaciones), horario semanal y servicios.
+interface CitaPanel {
+  id: string; token: string; inicio: string; fin: string; estado: string; precio: number; notas: string; origen: string; cliente_id: string;
+  servicios: { nombre: string; duracion_min: number }; clientes: { nombre: string; telefono: string; email: string | null };
+}
+interface Bloqueo { id: string; inicio: string; fin: string; motivo: string }
+interface HorarioFila { dia: number; abre: string; cierra: string }
+interface DatosPanel { citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; porDia: Record<string, number>; sinBarbero?: boolean }
+interface ServicioPanel extends Servicio { activo: boolean }
+
+const ESTADO: Record<string, string> = { pendiente: 'Por confirmar', confirmada: 'Confirmada', cancelada: 'Cancelada', completada: 'Atendida', no_asistio: 'No vino' };
+const SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const hhmm = (t: string) => t.slice(0, 5);
+
+export function AgendaPanel() {
+  const hoy = diaEn(new Date(), ZONA);
+  const [dia, setDia] = useState(hoy);
+  const [datos, setDatos] = useState<DatosPanel | null>(null);
+  const [error, setError] = useState('');
+  const [cita, setCita] = useState<CitaPanel | null>(null);
+  const [nuevo, setNuevo] = useState<'cita' | 'apartar' | null>(null);
+  const [horarioAbierto, setHorarioAbierto] = useState(false);
+  const [serviciosAbierto, setServiciosAbierto] = useState(false);
+  const [opiniones, setOpiniones] = useState(false);
+  const [quitar, setQuitar] = useState<Bloqueo | null>(null);
+  const [cancelar, setCancelar] = useState<CitaPanel | null>(null);
+
+  const cargar = () =>
+    api<DatosPanel>(`/api/agenda/panel?desde=${dia}`).then((d) => { setDatos(d); setError(''); }).catch((e) => setError(e.message));
+  useEffect(() => { cargar(); }, [dia]);
+
+  const dias = useMemo(() => Array.from({ length: DIAS_AGENDA }, (_, i) => sumarDias(hoy, i)), [hoy]);
+  const abierto = datos?.horario.find((h) => h.dia === diaSemana(dia));
+  const activas = (datos?.citas ?? []).filter((c) => ['pendiente', 'confirmada', 'completada'].includes(c.estado));
+  const ingreso = activas.reduce((s, c) => s + Number(c.precio), 0);
+
+  // Citas y horarios apartados en una sola línea de tiempo.
+  const linea = useMemo(() => {
+    const l: ({ tipo: 'cita'; c: CitaPanel } | { tipo: 'bloqueo'; b: Bloqueo })[] = [
+      ...(datos?.citas ?? []).map((c) => ({ tipo: 'cita' as const, c })),
+      ...(datos?.bloqueos ?? []).map((b) => ({ tipo: 'bloqueo' as const, b })),
+    ];
+    return l.sort((a, z) => (a.tipo === 'cita' ? a.c.inicio : a.b.inicio).localeCompare(z.tipo === 'cita' ? z.c.inicio : z.b.inicio));
+  }, [datos]);
+
+  async function estado(c: CitaPanel, e: string) {
+    try {
+      await api(`/api/agenda/citas/${c.id}`, { method: 'PATCH', json: { estado: e } });
+      toast(e === 'cancelada' ? 'Cita cancelada. Le avisamos por correo.' : `Marcada: ${ESTADO[e]}`);
+      setCita(null);
+      cargar();
+    } catch (err) {
+      toast((err as Error).message);
+    }
+  }
+
+  async function borrarBloqueo(b: Bloqueo) {
+    try {
+      await api(`/api/agenda/bloqueos/${b.id}`, { method: 'DELETE' });
+      toast('Horario liberado');
+      cargar();
+    } catch (err) {
+      toast((err as Error).message);
+    }
+  }
+
+  // Un bloqueo de varios días muestra solo la parte de este día.
+  const rangoEnDia = (b: Bloqueo) => {
+    const iniDia = instante(dia, '00:00');
+    const finDia = instante(sumarDias(dia, 1), '00:00');
+    const todo = b.inicio <= iniDia && b.fin >= finDia;
+    return todo ? 'Todo el día' : `${b.inicio < iniDia ? 'Desde antes' : horaCita(b.inicio)} – ${b.fin > finDia ? 'sigue' : horaCita(b.fin)}`;
+  };
+
+  return (
+    <main class="pantalla">
+      <Barra titulo="Agenda">
+        <button type="button" class="icon-btn tocable" aria-label="Opiniones de clientes" onClick={() => setOpiniones(true)}>
+          <Icono n="estrella" />
+        </button>
+        <button type="button" class="icon-btn tocable" aria-label="Servicios y precios" onClick={() => setServiciosAbierto(true)}>
+          <Icono n="tijeras" />
+        </button>
+        <button type="button" class="icon-btn tocable" aria-label="Horario semanal" onClick={() => setHorarioAbierto(true)}>
+          <Icono n="reloj" />
+        </button>
+      </Barra>
+      <div class="contenido">
+        <div class="dias" role="radiogroup" aria-label="Día">
+          {dias.map((d, i) => (
+            <label key={d} class={`dia opcion tocable ${i === 0 ? 'hoy' : ''}`}>
+              <input type="radio" name="dia-panel" value={d} checked={dia === d} onChange={() => setDia(d)} aria-label={diaLargo(d)} />
+              <small>{i === 0 ? 'Hoy' : diaCorto(d)}</small>
+              <b>{numDia(d)}</b>
+              <span class={`punto ${datos?.porDia[d] ? '' : 'sin'}`} title={datos?.porDia[d] ? `${datos.porDia[d]} citas` : ''} />
+            </label>
+          ))}
+        </div>
+
+        {datos?.sinBarbero && <p class="aviso info">Aún no hay barbero con agenda. Crea la cuenta de Snoop con el rol Barbero en Más → Equipo.</p>}
+        {error && <p class="aviso error">{error}</p>}
+
+        <div class="resumen-dia">
+          <h1 class="title-m" style="margin:0" tabIndex={-1}>{dia === hoy ? 'Hoy, ' : ''}{diaLargo(dia).replace(/^\w+, /, (m) => (dia === hoy ? '' : m))}</h1>
+          <span class="muted">{activas.length} {activas.length === 1 ? 'cita' : 'citas'}{ingreso ? ` · ${dinero(ingreso)}` : ''}</span>
+        </div>
+        {datos && (
+          <p class="muted" style="margin:0 0 12px;font-size:.875rem">
+            {abierto ? `Abierto ${hhmm(abierto.abre)} a ${hhmm(abierto.cierra)}` : 'Cerrado este día (cámbialo en el reloj de arriba)'}
+          </p>
+        )}
+
+        {!datos && !error && <Cargando />}
+        <div class="linea-dia">
+          {linea.map((x) =>
+            x.tipo === 'cita' ? (
+              <button key={x.c.id} type="button" class={`bloque tocable ${x.c.estado}`} onClick={() => setCita(x.c)}>
+                <span class="hr"><b>{hora24(x.c.inicio)}</b><small>{hora24(x.c.fin)}</small></span>
+                <span class="txt">
+                  <b>{x.c.clientes.nombre}</b>
+                  <small>{x.c.servicios.nombre} · {dinero(Number(x.c.precio))}</small>
+                </span>
+                <span class={`estado ${x.c.estado}`}>{ESTADO[x.c.estado]}</span>
+              </button>
+            ) : (
+              <div key={x.b.id} class="bloque apartado">
+                <span class="hr"><Icono n="candado" /></span>
+                <span class="txt">
+                  <b>{x.b.motivo || 'Apartado'}</b>
+                  <small>{rangoEnDia(x.b)}</small>
+                </span>
+                <button type="button" class="icon-btn tocable" aria-label="Liberar horario" onClick={() => setQuitar(x.b)}><Icono n="basura" /></button>
+              </div>
+            ),
+          )}
+          {datos && !linea.length && <p class="vacio">{abierto ? 'Sin citas este día.' : 'Día cerrado.'}</p>}
+        </div>
+      </div>
+
+      <div class="fab-fijo" style="display:flex;gap:12px">
+        <button type="button" class="fab tocable" onClick={() => setNuevo('apartar')}><Icono n="candado" /> Apartar</button>
+        <button type="button" class="fab primario tocable" onClick={() => setNuevo('cita')}><Icono n="mas" /> Cita</button>
+      </div>
+
+      <Hoja abierta={!!cita} onCerrar={() => setCita(null)} titulo={cita ? cita.clientes.nombre : ''}
+        pie={cita && ['pendiente', 'confirmada'].includes(cita.estado) && (
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <button type="button" class="btn tonal tocable" onClick={() => estado(cita, 'no_asistio')}>No vino</button>
+            <button type="button" class="btn filled tocable" onClick={() => estado(cita, 'completada')}><Icono n="check" /> Atendido</button>
+          </div>
+        )}>
+        {cita && (
+          <>
+            <div class="boleto">
+              <span class={`estado ${cita.estado}`}>{ESTADO[cita.estado]}</span>
+              <span class="title-m">{diaLargoDe(cita.inicio)}</span>
+              <span>{horaCita(cita.inicio)} – {horaCita(cita.fin)} · {cita.servicios.nombre}</span>
+              <span class="muted">{dinero(Number(cita.precio))} · {cita.origen === 'web' ? 'Reservó en línea' : 'Agendada por ti'}</span>
+              {cita.notas && <span>“{cita.notas}”</span>}
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <a class="btn tonal tocable" href={`tel:+52${cita.clientes.telefono}`}><Icono n="telefono" /> Llamar</a>
+              <a class="btn tonal tocable" target="_blank" rel="noopener"
+                href={`https://wa.me/${telefonoWhatsApp(cita.clientes.telefono)}?text=${encodeURIComponent(`Hola ${cita.clientes.nombre.split(' ')[0]}, te escribo de Renew Style por tu cita del ${diaLargoDe(cita.inicio)} a las ${horaCita(cita.inicio)}.`)}`}>
+                <Icono n="wa" /> WhatsApp
+              </a>
+            </div>
+            <p class="muted" style="margin:0">{formatoTelefono(cita.clientes.telefono)}{cita.clientes.email ? ` · ${cita.clientes.email}` : ''}</p>
+            <FichaCliente id={cita.cliente_id} />
+            {cita.estado === 'pendiente' && <button type="button" class="btn tocable" onClick={() => estado(cita, 'confirmada')}>Marcar confirmada</button>}
+            {['pendiente', 'confirmada'].includes(cita.estado) && (
+              <button type="button" class="btn tocable" style="color:var(--error)" onClick={() => setCancelar(cita)}>Cancelar cita</button>
+            )}
+          </>
+        )}
+      </Hoja>
+
+      <Hoja abierta={!!nuevo} onCerrar={() => setNuevo(null)} titulo={nuevo === 'apartar' ? 'Apartar horario' : 'Nueva cita'}>
+        {nuevo === 'cita' && <NuevaCita dia={dia} onListo={() => { setNuevo(null); cargar(); }} />}
+        {nuevo === 'apartar' && <Apartar dia={dia} abierto={abierto} onListo={() => { setNuevo(null); cargar(); }} />}
+      </Hoja>
+
+      <Hoja abierta={horarioAbierto} onCerrar={() => setHorarioAbierto(false)} titulo="Horario semanal">
+        {horarioAbierto && datos && <Horario actual={datos.horario} onListo={() => { setHorarioAbierto(false); cargar(); }} />}
+      </Hoja>
+
+      <Hoja abierta={serviciosAbierto} onCerrar={() => setServiciosAbierto(false)} titulo="Servicios y precios">
+        {serviciosAbierto && <Servicios />}
+      </Hoja>
+
+      <Hoja abierta={opiniones} onCerrar={() => setOpiniones(false)} titulo="Opiniones">
+        {opiniones && <Opiniones />}
+      </Hoja>
+
+      <Confirmar abierta={!!quitar} titulo="¿Liberar este horario?" texto="Vuelve a quedar disponible para reservar." si="Liberar"
+        onRespuesta={(ok) => { const b = quitar; setQuitar(null); if (ok && b) borrarBloqueo(b); }} />
+      <Confirmar abierta={!!cancelar} titulo="¿Cancelar la cita?" peligro si="Cancelar cita" no="Conservar"
+        texto={cancelar ? `${cancelar.clientes.nombre}, ${horaCita(cancelar.inicio)}. Si dejó correo, le avisamos.` : ''}
+        onRespuesta={(ok) => { const c = cancelar; setCancelar(null); if (ok && c) estado(c, 'cancelada'); }} />
+    </main>
+  );
+}
+
+function NuevaCita({ dia, onListo }: { dia: string; onListo: () => void }) {
+  const [servicios, setServicios] = useState<Servicio[] | null>(null);
+  const [servicio, setServicio] = useState('');
+  const [libres, setLibres] = useState<string[] | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  useEffect(() => { api<Servicio[]>('/api/servicios').then((s) => { setServicios(s); setServicio(s[0]?.id ?? ''); }); }, []);
+  useEffect(() => {
+    if (!servicio) return;
+    api<{ horarios: string[] }>(`/api/agenda/horarios?servicio=${servicio}&dia=${dia}`).then((r) => setLibres(r.horarios)).catch(() => setLibres([]));
+  }, [servicio, dia]);
+
+  async function guardar(e: Event) {
+    e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement;
+    if (!form.reportValidity()) return;
+    const f = new FormData(form);
+    setGuardando(true);
+    try {
+      await api('/api/agenda/citas', {
+        method: 'POST',
+        json: { servicio_id: servicio, inicio: instante(dia, String(f.get('hora'))), nombre: f.get('nombre'), telefono: f.get('tel'), email: f.get('email'), notas: f.get('notas') },
+      });
+      toast('Cita agendada');
+      onListo();
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <form class="form" onSubmit={guardar}>
+      <p class="muted" style="margin:0">{diaLargo(dia)}</p>
+      <fieldset class="campo" style="border:0;padding:0;margin:0">
+        <legend class="label-l muted" style="margin-bottom:8px">Servicio</legend>
+        <div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0">
+          {servicios?.map((s) => (
+            <button key={s.id} type="button" class="chip tocable" aria-pressed={servicio === s.id} onClick={() => setServicio(s.id)}>
+              {servicio === s.id && <Icono n="check" />}{s.nombre} · {duracionTxt(s.duracion_min)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <label class="campo">
+        <span>Hora</span>
+        <input name="hora" type="time" required step={300} defaultValue={libres?.[0] ? hora24(libres[0]) : ''} key={libres?.[0] ?? 'vacio'} />
+        <small class="ayuda">{libres === null ? 'Buscando huecos…' : libres.length ? `Libres: ${libres.slice(0, 6).map(hora24).join(', ')}${libres.length > 6 ? '…' : ''}` : 'No hay huecos libres de este largo; puedes poner otra hora si no choca.'}</small>
+      </label>
+      <label class="campo"><span>Nombre del cliente</span><input name="nombre" required minLength={2} autocomplete="off" autocapitalize="words" enterKeyHint="next" /></label>
+      <label class="campo"><span>Teléfono</span><input name="tel" type="tel" required inputMode="tel" autocomplete="off" placeholder="33 1234 5678" enterKeyHint="next" /></label>
+      <label class="campo"><span>Correo (opcional)</span><input name="email" type="email" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} enterKeyHint="next" /></label>
+      <label class="campo"><span>Notas</span><input name="notas" autocomplete="off" enterKeyHint="done" /></label>
+      <button class="btn filled grande ancho tocable" disabled={guardando || !servicio}>{guardando ? 'Guardando…' : 'Agendar'}</button>
+    </form>
+  );
+}
+
+const MOTIVOS = ['Comida', 'Personal', 'Descanso', 'Vacaciones'];
+
+function Apartar({ dia, abierto, onListo }: { dia: string; abierto?: HorarioFila; onListo: () => void }) {
+  const [modo, setModo] = useState<'horas' | 'dia' | 'varios'>('horas');
+  const [motivo, setMotivo] = useState('Comida');
+  const [guardando, setGuardando] = useState(false);
+
+  async function guardar(e: Event) {
+    e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement;
+    if (!form.reportValidity()) return;
+    const f = new FormData(form);
+    let inicio: string, fin: string;
+    if (modo === 'horas') { inicio = instante(dia, String(f.get('desde'))); fin = instante(dia, String(f.get('hasta'))); }
+    else if (modo === 'dia') { inicio = instante(dia, '00:00'); fin = instante(sumarDias(dia, 1), '00:00'); }
+    else { inicio = instante(String(f.get('del')), '00:00'); fin = instante(sumarDias(String(f.get('al')), 1), '00:00'); }
+    if (fin <= inicio) return toast('El final debe ser después del inicio');
+    setGuardando(true);
+    try {
+      const r = await api<{ citasDentro: number }>('/api/agenda/bloqueos', { method: 'POST', json: { inicio, fin, motivo } });
+      toast(r.citasDentro ? `Apartado. Ojo: ${r.citasDentro} ${r.citasDentro === 1 ? 'cita queda' : 'citas quedan'} dentro; cancélalas si no vas a atender.` : 'Horario apartado');
+      onListo();
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <form class="form" onSubmit={guardar}>
+      <div class="segmentado compacto" role="group" aria-label="Cuánto tiempo">
+        {([['horas', 'Unas horas'], ['dia', 'Todo el día'], ['varios', 'Varios días']] as const).map(([m, t]) => (
+          <button key={m} type="button" class="tocable" aria-pressed={modo === m} onClick={() => setModo(m)}><Icono n="check" class="check" />{t}</button>
+        ))}
+      </div>
+      {modo !== 'varios' && <p class="muted" style="margin:0">{diaLargo(dia)}</p>}
+      {modo === 'horas' && (
+        <div class="fila-2">
+          <label class="campo"><span>Desde</span><input name="desde" type="time" required step={300} defaultValue="14:00" min={abierto ? hhmm(abierto.abre) : undefined} /></label>
+          <label class="campo"><span>Hasta</span><input name="hasta" type="time" required step={300} defaultValue="15:00" /></label>
+        </div>
+      )}
+      {modo === 'varios' && (
+        <div class="fila-2">
+          <label class="campo"><span>Del</span><input name="del" type="date" required defaultValue={dia} /></label>
+          <label class="campo"><span>Al (incluido)</span><input name="al" type="date" required defaultValue={sumarDias(dia, 1)} /></label>
+        </div>
+      )}
+      <fieldset class="campo" style="border:0;padding:0;margin:0">
+        <legend class="label-l muted" style="margin-bottom:8px">Motivo</legend>
+        <div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0">
+          {MOTIVOS.map((m) => (
+            <button key={m} type="button" class="chip tocable" aria-pressed={motivo === m} onClick={() => setMotivo(m)}>{motivo === m && <Icono n="check" />}{m}</button>
+          ))}
+        </div>
+      </fieldset>
+      <p class="muted" style="margin:0;font-size:.875rem">Nadie podrá reservar en ese horario. Las citas que ya estén ahí no se cancelan solas.</p>
+      <button class="btn filled grande ancho tocable" disabled={guardando}>{guardando ? 'Guardando…' : 'Apartar'}</button>
+    </form>
+  );
+}
+
+function Horario({ actual, onListo }: { actual: HorarioFila[]; onListo: () => void }) {
+  const [dias, setDias] = useState(() =>
+    SEMANA.map((_, d) => {
+      const h = actual.find((x) => x.dia === d);
+      return { dia: d, abierto: !!h, abre: h ? hhmm(h.abre) : '10:00', cierra: h ? hhmm(h.cierra) : '19:00' };
+    }),
+  );
+  const [guardando, setGuardando] = useState(false);
+  const cambiar = (d: number, c: Partial<(typeof dias)[number]>) => setDias((l) => l.map((x) => (x.dia === d ? { ...x, ...c } : x)));
+
+  async function guardar() {
+    setGuardando(true);
+    try {
+      await api('/api/agenda/horario', { method: 'PUT', json: { dias: dias.filter((d) => d.abierto).map(({ dia, abre, cierra }) => ({ dia, abre, cierra })) } });
+      toast('Horario guardado');
+      onListo();
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  // Lunes primero, domingo al final.
+  const orden = [1, 2, 3, 4, 5, 6, 0];
+  return (
+    <div class="form">
+      <div class="semana">
+        {orden.map((d) => {
+          const x = dias[d];
+          return (
+            <div class="fila" key={d}>
+              <span class="title-m">{SEMANA[d]}</span>
+              <label class="switch">
+                <input type="checkbox" role="switch" checked={x.abierto} onChange={(e) => cambiar(d, { abierto: e.currentTarget.checked })} aria-label={`Abrir ${SEMANA[d]}`} />
+                <span class="pista" />
+              </label>
+              {x.abierto && (
+                <div class="horas-dia">
+                  <input type="time" step={900} value={x.abre} onInput={(e) => cambiar(d, { abre: e.currentTarget.value })} aria-label={`${SEMANA[d]} abre`} />
+                  <span class="muted">a</span>
+                  <input type="time" step={900} value={x.cierra} onInput={(e) => cambiar(d, { cierra: e.currentTarget.value })} aria-label={`${SEMANA[d]} cierra`} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p class="muted" style="margin:0;font-size:.875rem">Para la comida o un pendiente, usa “Apartar” en el día que lo necesites.</p>
+      <button type="button" class="btn filled grande ancho tocable" disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar horario'}</button>
+    </div>
+  );
+}
+
+function Servicios() {
+  const [lista, setLista] = useState<ServicioPanel[] | null>(null);
+  const [editar, setEditar] = useState<ServicioPanel | 'nuevo' | null>(null);
+  const cargar = () => api<ServicioPanel[]>('/api/agenda/servicios').then(setLista).catch((e) => toast(e.message));
+  useEffect(() => { cargar(); }, []);
+
+  async function guardar(e: Event) {
+    e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement;
+    if (!form.reportValidity()) return;
+    const f = new FormData(form);
+    const datos = { nombre: f.get('nombre'), precio: Number(f.get('precio')), duracion_min: Number(f.get('duracion')), descripcion: f.get('descripcion'), activo: f.get('activo') === 'on' };
+    try {
+      if (editar === 'nuevo') await api('/api/agenda/servicios', { method: 'POST', json: datos });
+      else await api(`/api/agenda/servicios/${editar!.id}`, { method: 'PATCH', json: datos });
+      toast('Servicio guardado');
+      setEditar(null);
+      cargar();
+    } catch (err) {
+      toast((err as Error).message);
+    }
+  }
+
+  if (editar) {
+    const s = editar === 'nuevo' ? null : editar;
+    return (
+      <form class="form" onSubmit={guardar}>
+        <label class="campo"><span>Nombre</span><input name="nombre" required minLength={2} defaultValue={s?.nombre} autocomplete="off" /></label>
+        <div class="fila-2">
+          <label class="campo"><span>Precio</span><input name="precio" required inputMode="decimal" defaultValue={s ? String(s.precio) : ''} autocomplete="off" /></label>
+          <label class="campo"><span>Duración (min)</span><input name="duracion" required inputMode="numeric" pattern="[0-9]+" defaultValue={s ? String(s.duracion_min) : '45'} autocomplete="off" /></label>
+        </div>
+        <label class="campo"><span>Descripción</span><input name="descripcion" defaultValue={s?.descripcion ?? ''} autocomplete="off" /></label>
+        <label class="relleno">
+          <span class="switch"><input type="checkbox" role="switch" name="activo" defaultChecked={s ? s.activo : true} /><span class="pista" /></span>
+          <span>Se puede reservar</span>
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button type="button" class="btn tonal tocable" onClick={() => setEditar(null)}>Volver</button>
+          <button class="btn filled tocable">Guardar</button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <>
+      {!lista && <Cargando />}
+      <div class="lista">
+        {lista?.map((s) => (
+          <button key={s.id} type="button" class={`item tocable ${s.activo ? '' : 'cancelada'}`} onClick={() => setEditar(s)}>
+            <span class="txt"><b>{s.nombre}</b><small>{duracionTxt(s.duracion_min)}{s.activo ? '' : ' · No se ofrece'}</small></span>
+            <b class="num">{dinero(Number(s.precio))}</b>
+          </button>
+        ))}
+      </div>
+      <button type="button" class="btn tonal ancho tocable" onClick={() => setEditar('nuevo')}><Icono n="mas" /> Agregar servicio</button>
+    </>
+  );
+}
+
+
+interface Ficha {
+  id: string; notas: string; visitas: number; faltas: number; gastado: number; sin_correos: boolean;
+  historial: { inicio: string; estado: string; servicio: string; calificacion: number | null }[];
+}
+
+/** Historial y notas del cliente (estilo, alergias, cómo le gusta). */
+function FichaCliente({ id }: { id: string }) {
+  const [f, setF] = useState<Ficha | null>(null);
+  const [notas, setNotas] = useState('');
+  useEffect(() => { api<Ficha>(`/api/agenda/clientes/${id}`).then((x) => { setF(x); setNotas(x.notas); }).catch(() => {}); }, [id]);
+  if (!f) return null;
+  async function guardar() {
+    if (notas === f!.notas) return;
+    try {
+      await api(`/api/agenda/clientes/${id}`, { method: 'PATCH', json: { notas } });
+      setF({ ...f!, notas });
+      toast('Notas guardadas');
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  }
+  const pasadas = f.historial.filter((h) => Date.parse(h.inicio) < Date.now());
+  return (
+    <section class="card" style="display:grid;gap:8px" aria-label="Historial del cliente">
+      <div style="display:flex;gap:16px;flex-wrap:wrap">
+        <span><b>{f.visitas}</b> <span class="muted">{f.visitas === 1 ? 'visita' : 'visitas'}</span></span>
+        {f.faltas > 0 && <span style="color:var(--error)"><b>{f.faltas}</b> {f.faltas === 1 ? 'falta' : 'faltas'}</span>}
+        <span><b>{dinero(f.gastado)}</b> <span class="muted">en total</span></span>
+      </div>
+      {pasadas[0] && (
+        <small class="muted">
+          Última: {diaLargoDe(pasadas[0].inicio)} · {pasadas[0].servicio}{pasadas[0].calificacion ? ` · ${'★'.repeat(pasadas[0].calificacion)}` : ''}
+        </small>
+      )}
+      <label class="campo">
+        <span>Notas del cliente</span>
+        <textarea value={notas} onInput={(e) => setNotas(e.currentTarget.value)} onBlur={guardar} placeholder="Corte, degradado, alergias, cómo le gusta…" maxLength={1000} style="min-height:72px" />
+      </label>
+    </section>
+  );
+}
+
+interface DatosOpiniones {
+  promedio: number | null; total: number; porEstrellas: number[];
+  recientes: { calificacion: number; comentario: string; creado: string; cliente: string; servicio: string; inicio: string }[];
+}
+
+function Opiniones() {
+  const [d, setD] = useState<DatosOpiniones | null>(null);
+  useEffect(() => { api<DatosOpiniones>('/api/agenda/opiniones').then(setD).catch((e) => toast(e.message)); }, []);
+  if (!d) return <Cargando />;
+  if (!d.total) return <p class="vacio">Aún no hay calificaciones. Llegan solas por correo unas horas después de cada cita.</p>;
+  const max = Math.max(...d.porEstrellas, 1);
+  return (
+    <>
+      <div style="display:flex;align-items:center;gap:20px">
+        <div style="text-align:center">
+          <b style="font-size:2.5rem;line-height:1">{d.promedio!.toFixed(1)}</b>
+          <div style="color:var(--primary)">{'★'.repeat(Math.round(d.promedio!))}</div>
+          <small class="muted">{d.total} {d.total === 1 ? 'opinión' : 'opiniones'}</small>
+        </div>
+        <div style="flex:1;display:grid;gap:4px">
+          {[5, 4, 3, 2, 1].map((n) => (
+            <div key={n} style="display:flex;align-items:center;gap:8px;font-size:.8125rem">
+              <span style="width:12px">{n}</span>
+              <span style="flex:1;height:8px;border-radius:4px;background:var(--surface-container-highest);overflow:hidden">
+                <span style={`display:block;height:100%;width:${(d.porEstrellas[n - 1] / max) * 100}%;background:var(--primary)`} />
+              </span>
+              <span class="muted" style="width:24px;text-align:end">{d.porEstrellas[n - 1]}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div class="lista">
+        {d.recientes.map((o, i) => (
+          <div class="item" key={i}>
+            <span class="txt">
+              <b><span style="color:var(--primary)">{'★'.repeat(o.calificacion)}</span> {o.cliente}</b>
+              <small>{o.servicio} · {diaLargoDe(o.inicio)}</small>
+              {o.comentario && <small style="color:var(--on-surface)">“{o.comentario}”</small>}
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
