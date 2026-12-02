@@ -169,7 +169,7 @@ function partir(ctx: CanvasRenderingContext2D, texto: string, ancho: number, max
 
 /**
  * Dibuja la etiqueta acostada (largo × 12 mm) en blanco y negro puro:
- *   SNOOPSTYLE ················ #12 · 35 ml
+ *   FRESHSTYLE ················ #12 · 35 ml
  *   ─────────────────────────────────────
  *   NOMBRE DEL PERFUME (lo más grande que quepa, hasta 3 renglones)
  */
@@ -199,7 +199,7 @@ export function dibujarEtiqueta(e: Etiqueta, largo = largoMm.value): HTMLCanvasE
   ctx.textAlign = 'left';
   if (util - anchoDetalle > 60) {
     ctx.font = fuente(700, cab - 3);
-    ctx.fillText(largo >= 30 ? 'SNOOPSTYLE' : 'SNOOP', mx, yCab);
+    ctx.fillText(largo >= 30 ? 'FRESHSTYLE' : 'FRESH', mx, yCab);
   }
   ctx.fillRect(mx, yCab + 5, util, 2);
 
