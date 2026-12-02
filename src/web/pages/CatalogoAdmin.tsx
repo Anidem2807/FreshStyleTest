@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { api, sesion } from '../api';
+import { api } from '../api';
+import { prepararFoto, subirImagen } from '../components/foto';
 import { Barra, Cargando } from '../components/Barra';
 import { Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
@@ -18,31 +19,8 @@ type Filtro = 'venta' | 'fuera' | 'todos';
 
 const precioDe = (p: Pick<PerfumeAdmin, 'precio_base' | 'precios'>, ml: number) => precioEn({ precioBase: p.precio_base, precios: p.precios }, ml, tabla.value);
 
-/** Reduce la foto en el teléfono (máx. 900 px) antes de subirla: WebP si el navegador puede, si no JPEG. */
-async function prepararFoto(archivo: File): Promise<Blob> {
-  const img = await createImageBitmap(archivo);
-  const escala = Math.min(1, 900 / Math.max(img.width, img.height));
-  const lienzo = document.createElement('canvas');
-  lienzo.width = Math.round(img.width * escala);
-  lienzo.height = Math.round(img.height * escala);
-  lienzo.getContext('2d')!.drawImage(img, 0, 0, lienzo.width, lienzo.height);
-  img.close();
-  const blob = (tipo: string, q: number) => new Promise<Blob | null>((r) => lienzo.toBlob(r, tipo, q));
-  const webp = await blob('image/webp', 0.82);
-  if (webp && webp.type === 'image/webp') return webp;
-  return (await blob('image/jpeg', 0.85))!;
-}
-
-async function subirFoto(id: string, foto: Blob) {
-  const r = await fetch(`/api/admin/perfumes/${encodeURIComponent(id)}/foto`, {
-    method: 'POST',
-    headers: { 'Content-Type': foto.type, Authorization: `Bearer ${sesion.value?.access_token ?? ''}` },
-    body: foto,
-  });
-  const d = (await r.json().catch(() => ({}))) as { imagen?: string; error?: string };
-  if (!r.ok) throw new Error(d.error || 'No se pudo subir la foto');
-  return d.imagen!;
-}
+const subirFoto = (id: string, foto: Blob) =>
+  subirImagen<{ imagen: string }>(`/api/admin/perfumes/${encodeURIComponent(id)}/foto`, foto).then((d) => d.imagen);
 
 export function CatalogoAdmin() {
   const [lista, setLista] = useState<PerfumeAdmin[] | null>(null);

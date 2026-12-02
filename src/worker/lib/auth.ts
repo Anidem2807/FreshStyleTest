@@ -14,12 +14,21 @@ export const requiere =
     if (error || !data.user) return c.json({ error: 'Tu sesión expiró, vuelve a entrar' }, 401);
     const { data: perfil } = await sb
       .from('perfiles')
-      .select('id, nombre, rol, sucursal_id, punto_venta, activo')
+      .select('*')
       .eq('id', data.user.id)
       .maybeSingle();
     if (!perfil || !perfil.activo) return c.json({ error: 'Tu cuenta no está activa. Pide acceso al administrador.' }, 403);
     if (roles.length && !roles.includes(perfil.rol) && perfil.rol !== 'admin') return c.json({ error: 'No tienes permiso para esto' }, 403);
-    const { activo: _a, ...p } = perfil;
-    c.set('perfil', p as Perfil);
+    const { id, nombre, rol, sucursal_id, punto_venta, permisos } = perfil;
+    c.set('perfil', { id, nombre, rol, sucursal_id, punto_venta, permisos: permisos ?? [] } as Perfil);
+    await next();
+  };
+
+/** Administrador, o alguien del equipo con ese permiso extra (p. ej. 'inventario'). Va después de requiere(). */
+export const conPermiso =
+  (permiso: string): MiddlewareHandler<AppEnv> =>
+  async (c, next) => {
+    const p = c.get('perfil');
+    if (p.rol !== 'admin' && !p.permisos?.includes(permiso)) return c.json({ error: 'No tienes permiso para esto' }, 403);
     await next();
   };

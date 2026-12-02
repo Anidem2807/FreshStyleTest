@@ -59,7 +59,7 @@ describe('API del equipo', () => {
     simular({ id: 'u1', perfil: { id: 'u1', nombre: 'Choko', rol: 'vendedor', sucursal_id: null, punto_venta: 'Tianguis', activo: true } });
     expect((await app.request('/api/usuarios', { headers: { Authorization: 'Bearer x' } }, env)).status).toBe(403);
     const yo: any = await (await app.request('/api/yo', { headers: { Authorization: 'Bearer x' } }, env)).json();
-    expect(yo).toEqual({ id: 'u1', nombre: 'Choko', rol: 'vendedor', sucursal_id: null, punto_venta: 'Tianguis' });
+    expect(yo).toEqual({ id: 'u1', nombre: 'Choko', rol: 'vendedor', sucursal_id: null, punto_venta: 'Tianguis', permisos: [] });
   });
 });
 

@@ -6,13 +6,14 @@ import { Confirmar } from '../components/Hoja';
 import { Icono } from '../components/Icono';
 import { toast } from '../components/toast';
 import { dinero } from '../formato';
+import { TarjetaLealtad, type Lealtad } from './Lealtad';
 import { MAPA, diaLargoDe, enlaceCalendario, horaCita } from './util';
 
 // Página del enlace del correo: ver, confirmar o cancelar la cita.
 // Los enlaces del correo no cambian nada solos (los antivirus de correo abren enlaces): siempre hay un botón.
 interface CitaPublica {
   inicio: string; fin: string; estado: string; precio: number; servicio: string; servicio_id: string; nombre: string; direccion: string;
-  encuesta: { calificacion: number; comentario: string } | null; puedeCalificar: boolean;
+  encuesta: { calificacion: number; comentario: string } | null; puedeCalificar: boolean; lealtad?: Lealtad | null;
 }
 const RESENA_MAPS = 'https://maps.app.goo.gl/KdVeVfN5AcJ297EF8';
 
@@ -101,6 +102,7 @@ export function Cita() {
                 </button>
               </div>
             )}
+            {cita.lealtad && <TarjetaLealtad l={cita.lealtad} />}
             {cita.puedeCalificar && <Encuesta token={token} inicial={cita.encuesta} sugerida={Number(query.encuesta) || 0} />}
             {!activa && (
               <a class={`btn ${cita.puedeCalificar ? 'tonal' : 'filled'} grande ancho tocable`} href={`/reservar?servicio=${cita.servicio_id}`}>

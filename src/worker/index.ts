@@ -5,6 +5,7 @@ import { equipo } from './routes/equipo';
 import { ventas } from './routes/ventas';
 import { catalogoAdmin } from './routes/catalogo';
 import { agenda, tareasAgenda } from './routes/agenda';
+import { barberia } from './routes/barberia';
 
 export const app = new Hono<AppEnv>().basePath('/api');
 
@@ -13,6 +14,7 @@ app.route('/', equipo);
 app.route('/', ventas);
 app.route('/', catalogoAdmin);
 app.route('/', agenda);
+app.route('/', barberia);
 
 app.notFound((c) => c.json({ error: 'No encontrado' }, 404));
 app.onError((err, c) => {

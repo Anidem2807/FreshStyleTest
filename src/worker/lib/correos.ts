@@ -131,3 +131,19 @@ export function correoCancelacion(env: Env, d: DatosCita) {
   cuerpo.text = `Tu cita del ${fecha} a las ${hora} fue cancelada por la barbería.\nReserva otra: ${env.APP_URL}/reservar\n`;
   return enviar(env, d.email, 'Tu cita fue cancelada', cuerpo);
 }
+
+/** Lista de espera: se liberó lugar el día que pidió. El primero que reserve se lo queda. */
+export function correoEspera(env: Env, p: { nombre: string; email: string; dia: string; servicio: string; servicio_id: string; token: string; primera: string }) {
+  const url = `${env.APP_URL}/reservar?servicio=${p.servicio_id}&dia=${p.dia}`;
+  const salir = `${env.APP_URL}/reservar?espera=${p.token}`;
+  const { fecha, hora } = fechaLarga(p.primera, env.ZONA_HORARIA);
+  const html = `<!doctype html><html lang="es"><body style="margin:0;background:#f8f9ff;color:#191c20;font:16px/1.5 Arial,sans-serif">
+<div style="max-width:520px;margin:0 auto;padding:28px 20px">
+  <p style="margin:0 0 4px;color:#35618d;font-weight:700;letter-spacing:.08em">RENEW STYLE</p>
+  <h1 style="margin:0 0 12px;font-size:24px">${esc(p.nombre.split(' ')[0])}, se liberó un lugar</h1>
+  <p style="margin:0 0 20px">Hay horario para tu ${esc(p.servicio.toLowerCase())} el ${esc(fecha)}, desde las ${esc(hora)}. Avisamos a todos los de la lista: el primero que reserve se lo queda.</p>
+  <a href="${url}" style="display:inline-block;padding:14px 22px;border-radius:999px;background:#35618d;color:#ffffff;font:600 16px/1 Arial,sans-serif;text-decoration:none">Reservar ahora</a>
+  <p style="margin:28px 0 0;color:#5b616b;font-size:12px">¿Ya no lo necesitas? <a href="${salir}" style="color:#5b616b">Salir de la lista</a>.</p>
+</div></body></html>`;
+  return enviar(env, p.email, `Se liberó un lugar el ${fecha}`, { html, text: `Se liberó un lugar el ${fecha} desde las ${hora}. Reserva: ${url}\nSalir de la lista: ${salir}\n` });
+}

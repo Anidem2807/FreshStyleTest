@@ -6,6 +6,8 @@ export interface Perfil {
   rol: Rol;
   sucursal_id: string | null;
   punto_venta: string;
+  /** Permisos extra además del rol, p. ej. 'inventario'. */
+  permisos?: string[];
 }
 
 export interface Perfume {

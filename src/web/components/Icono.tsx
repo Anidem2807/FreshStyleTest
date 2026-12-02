@@ -1,5 +1,11 @@
 // Íconos de trazo 24×24 (estilo Material Symbols Rounded). Heredan el color del texto.
 const P: Record<string, string> = {
+  camara: 'M4 8h3l2-3h6l2 3h3v11H4V8ZM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
+  regalo: 'M4 11h16v9H4v-9ZM3 7h18v4H3V7ZM12 7v13M12 7c-1.5-3-5-3.5-5-1.5S10 7 12 7Zm0 0c1.5-3 5-3.5 5-1.5S14 7 12 7Z',
+  espera: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 9v4l2.5 2.5M9 2h6',
+  descargar: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  ojo: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  alerta: 'M12 4 2 20h20L12 4ZM12 10v4M12 17h.01',
   tijeras: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.1 8.1 20 20M8.1 15.9 20 4',
   frasco: 'M9 3h6M10 3v3M14 3v3M8 6h8l1 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l1-3Z',
   relleno: 'M9 3h6M10 3v3M14 3v3M8 6h8l1 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l1-3ZM10 14.5a2 2 0 1 0 4 0c0-1.3-2-3.5-2-3.5s-2 2.2-2 3.5Z',

@@ -9,6 +9,8 @@ import { DIAS_AGENDA, diaSemana, sumarDias } from '../../shared/agenda';
 import { diaEn } from '../../shared/fechas';
 import { formatoTelefono, telefonoWhatsApp } from '../../shared/telefono';
 import type { Servicio } from '../../shared/tipos';
+import { Portafolio } from './Portafolio';
+import { TarjetaLealtad, type Lealtad } from './Lealtad';
 import { ZONA, diaCorto, diaLargo, diaLargoDe, duracionTxt, hora24, horaCita, instante, numDia } from './util';
 
 // Agenda de Snoop: hoy + 50 días, citas, apartar horario (comida, vacaciones), horario semanal y servicios.
@@ -18,7 +20,8 @@ interface CitaPanel {
 }
 interface Bloqueo { id: string; inicio: string; fin: string; motivo: string }
 interface HorarioFila { dia: number; abre: string; cierra: string }
-interface DatosPanel { citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; porDia: Record<string, number>; sinBarbero?: boolean }
+interface EnEspera { id: string; estado: 'activa' | 'avisada'; servicios: { nombre: string }; clientes: { nombre: string; telefono: string } }
+interface DatosPanel { citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[] }
 interface ServicioPanel extends Servicio { activo: boolean }
 
 const ESTADO: Record<string, string> = { pendiente: 'Por confirmar', confirmada: 'Confirmada', cancelada: 'Cancelada', completada: 'Atendida', no_asistio: 'No vino' };
@@ -35,6 +38,7 @@ export function AgendaPanel() {
   const [horarioAbierto, setHorarioAbierto] = useState(false);
   const [serviciosAbierto, setServiciosAbierto] = useState(false);
   const [opiniones, setOpiniones] = useState(false);
+  const [portafolio, setPortafolio] = useState(false);
   const [quitar, setQuitar] = useState<Bloqueo | null>(null);
   const [cancelar, setCancelar] = useState<CitaPanel | null>(null);
 
@@ -88,6 +92,9 @@ export function AgendaPanel() {
   return (
     <main class="pantalla">
       <Barra titulo="Agenda">
+        <button type="button" class="icon-btn tocable" aria-label="Portafolio de trabajos" onClick={() => setPortafolio(true)}>
+          <Icono n="camara" />
+        </button>
         <button type="button" class="icon-btn tocable" aria-label="Opiniones de clientes" onClick={() => setOpiniones(true)}>
           <Icono n="estrella" />
         </button>
@@ -148,6 +155,22 @@ export function AgendaPanel() {
           )}
           {datos && !linea.length && <p class="vacio">{abierto ? 'Sin citas este día.' : 'Día cerrado.'}</p>}
         </div>
+
+        {!!datos?.espera?.length && (
+          <section class="card" style="display:grid;gap:8px;margin-top:16px" aria-label="Lista de espera">
+            <b style="display:flex;gap:8px;align-items:center"><Icono n="espera" /> Lista de espera · {datos.espera.length}</b>
+            <small class="muted">Si cancelas o liberas un horario, les avisamos por correo solos.</small>
+            {datos.espera.map((e) => (
+              <div key={e.id} class="item" style="padding:8px 0">
+                <span class="txt"><b>{e.clientes.nombre}</b><small>{e.servicios.nombre}{e.estado === 'avisada' ? ' · Ya le avisamos' : ''}</small></span>
+                <a class="icon-btn tocable" target="_blank" rel="noopener" aria-label={`WhatsApp a ${e.clientes.nombre}`}
+                  href={`https://wa.me/${telefonoWhatsApp(e.clientes.telefono)}?text=${encodeURIComponent(`Hola ${e.clientes.nombre.split(' ')[0]}, te escribo de Renew Style: se liberó un lugar el ${diaLargo(dia).toLowerCase()}.`)}`}>
+                  <Icono n="wa" />
+                </a>
+              </div>
+            ))}
+          </section>
+        )}
       </div>
 
       <div class="fab-fijo" style="display:flex;gap:12px">
@@ -199,6 +222,10 @@ export function AgendaPanel() {
 
       <Hoja abierta={serviciosAbierto} onCerrar={() => setServiciosAbierto(false)} titulo="Servicios y precios">
         {serviciosAbierto && <Servicios />}
+      </Hoja>
+
+      <Hoja abierta={portafolio} onCerrar={() => setPortafolio(false)} titulo="Portafolio">
+        {portafolio && <Portafolio />}
       </Hoja>
 
       <Hoja abierta={opiniones} onCerrar={() => setOpiniones(false)} titulo="Opiniones">
@@ -446,12 +473,14 @@ function Servicios() {
         ))}
       </div>
       <button type="button" class="btn tonal ancho tocable" onClick={() => setEditar('nuevo')}><Icono n="mas" /> Agregar servicio</button>
+      <AjustesLealtad />
     </>
   );
 }
 
 
 interface Ficha {
+  lealtad: Lealtad | null;
   id: string; notas: string; visitas: number; faltas: number; gastado: number; sin_correos: boolean;
   historial: { inicio: string; estado: string; servicio: string; calificacion: number | null }[];
 }
@@ -472,6 +501,15 @@ function FichaCliente({ id }: { id: string }) {
       toast((e as Error).message);
     }
   }
+  async function canjear() {
+    try {
+      const l = await api<Lealtad>(`/api/agenda/clientes/${id}/canjear`, { method: 'POST' });
+      setF({ ...f!, lealtad: l });
+      toast(`Premio canjeado: ${f!.lealtad!.premio}`);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  }
   const pasadas = f.historial.filter((h) => Date.parse(h.inicio) < Date.now());
   return (
     <section class="card" style="display:grid;gap:8px" aria-label="Historial del cliente">
@@ -485,6 +523,7 @@ function FichaCliente({ id }: { id: string }) {
           Última: {diaLargoDe(pasadas[0].inicio)} · {pasadas[0].servicio}{pasadas[0].calificacion ? ` · ${'★'.repeat(pasadas[0].calificacion)}` : ''}
         </small>
       )}
+      {f.lealtad?.activa && <TarjetaLealtad l={f.lealtad} onCanjear={canjear} />}
       <label class="campo">
         <span>Notas del cliente</span>
         <textarea value={notas} onInput={(e) => setNotas(e.currentTarget.value)} onBlur={guardar} placeholder="Corte, degradado, alergias, cómo le gusta…" maxLength={1000} style="min-height:72px" />
@@ -536,5 +575,36 @@ function Opiniones() {
         ))}
       </div>
     </>
+  );
+}
+
+/** Ajustes de la tarjeta de lealtad (cuántos cortes y qué premio). */
+function AjustesLealtad() {
+  const [l, setL] = useState<Pick<Lealtad, 'activa' | 'meta' | 'premio'> | null>(null);
+  useEffect(() => { api<Pick<Lealtad, 'activa' | 'meta' | 'premio'>>('/api/agenda/lealtad').then(setL).catch(() => {}); }, []);
+  if (!l) return null;
+  async function guardar(e: Event) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget as HTMLFormElement);
+    try {
+      await api('/api/agenda/lealtad', { method: 'PUT', json: { activa: f.get('activa') === 'on', sellos: Number(f.get('sellos')), premio: f.get('premio') } });
+      toast('Tarjeta de lealtad guardada');
+    } catch (err) {
+      toast((err as Error).message);
+    }
+  }
+  return (
+    <form class="form card" onSubmit={guardar} style="margin-top:8px">
+      <b style="display:flex;gap:8px;align-items:center"><Icono n="regalo" /> Tarjeta de lealtad</b>
+      <div class="fila-2">
+        <label class="campo"><span>Cortes</span><input name="sellos" required inputMode="numeric" pattern="[0-9]+" defaultValue={String(l.meta)} autocomplete="off" /></label>
+        <label class="campo"><span>Premio</span><input name="premio" required minLength={3} maxLength={60} defaultValue={l.premio} autocomplete="off" /></label>
+      </div>
+      <label class="relleno">
+        <span class="switch"><input type="checkbox" role="switch" name="activa" defaultChecked={l.activa} /><span class="pista" /></span>
+        <span>Activa (se ve en la ficha y en la página de la cita)</span>
+      </label>
+      <button class="btn tonal tocable">Guardar tarjeta</button>
+    </form>
   );
 }
