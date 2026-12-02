@@ -1,0 +1,110 @@
+/* Punto de venta y catálogo: rejilla de perfumes, carrito y cobro. */
+
+.cabecera-pos {
+  position: sticky; top: 0; z-index: 20; display: grid; gap: 8px;
+  padding: calc(8px + var(--safe-t)) 16px 8px; margin: 0 -16px; background: var(--surface);
+  transition: background var(--dur-medium) var(--emph);
+}
+.cabecera-pos.elevada { background: var(--surface-container); }
+
+.rejilla { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); padding-top: 4px; }
+.perfume {
+  position: relative; display: flex; flex-direction: column; border-radius: var(--shape-lg); background: var(--surface-container-low);
+  color: inherit; text-align: start; content-visibility: auto; contain-intrinsic-size: auto 300px;
+  transition: scale var(--dur-short) var(--emph);
+}
+.perfume:active { scale: 0.97; }
+.perfume .foto { display: block; position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--shape-lg) var(--shape-lg) 0 0; background: var(--surface-container-high); }
+.perfume .foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.perfume .codigo {
+  position: absolute; top: 8px; left: 8px; min-width: 44px; height: 32px; padding: 0 10px; border-radius: var(--shape-sm);
+  display: grid; place-items: center; background: rgb(17 14 9 / 0.85); color: var(--primary);
+  font: 800 1rem/1 Inter, sans-serif; font-variant-numeric: tabular-nums; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.perfume .cuenta {
+  position: absolute; top: 8px; right: 8px; min-width: 32px; height: 32px; padding: 0 8px; border-radius: var(--shape-full);
+  display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font: 800 0.9375rem/1 Inter, sans-serif;
+  @media (prefers-reduced-motion: no-preference) { animation: salta var(--dur-medium) var(--emph-dec); }
+}
+@keyframes salta { from { scale: 0.4; } }
+.perfume .agotado { position: absolute; inset: auto 8px 8px; text-align: center; padding: 4px; border-radius: var(--shape-sm); background: var(--error-container); color: var(--on-error-container); font: 700 0.75rem/1.2 Inter, sans-serif; }
+.perfume.sin-stock .foto img { filter: grayscale(1) brightness(0.6); }
+.perfume .meta { display: grid; gap: 2px; padding: 10px 12px 12px; }
+.perfume .meta small { color: var(--on-surface-variant); font-size: 0.75rem; }
+.perfume .meta b { font-weight: 600; font-size: 0.9375rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.perfume .precio { color: var(--primary); font-weight: 700; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+.perfume .info {
+  position: absolute; right: 4px; bottom: 4px; width: 44px; height: 44px; border-radius: var(--shape-full); display: grid; place-items: center; color: var(--on-surface-variant);
+}
+.vacio { text-align: center; color: var(--on-surface-variant); padding: 48px 16px; }
+
+/* Barra del carrito, encima de la navegación */
+.barra-carrito {
+  position: fixed; left: 50%; bottom: calc(var(--nav-h) + 12px); z-index: 25; width: min(calc(100% - 32px), 600px);
+  translate: -50% 0; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 20px; border-radius: var(--shape-lg);
+  background: var(--primary); color: var(--on-primary); box-shadow: 0 6px 16px rgb(0 0 0 / 0.35);
+  @media (prefers-reduced-motion: no-preference) { animation: sube var(--dur-medium) var(--emph-dec); }
+}
+.barra-carrito.sin-nav { bottom: calc(16px + var(--safe-b)); }
+@keyframes sube { from { translate: -50% 120%; } }
+.barra-carrito .resumen { flex: 1; min-width: 0; }
+.barra-carrito .resumen b { display: block; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.barra-carrito .resumen small { opacity: 0.8; }
+.barra-carrito .btn { background: var(--on-primary); color: var(--primary); }
+.barra-carrito.late { @media (prefers-reduced-motion: no-preference) { animation: late var(--dur-medium) var(--emph); } }
+@keyframes late { 40% { scale: 1.04; } }
+
+/* Líneas del cobro */
+.linea { display: grid; gap: 12px; padding: 16px; border-radius: var(--shape-lg); background: var(--surface-container); }
+.linea .fila1 { display: flex; align-items: flex-start; gap: 12px; }
+.linea .fila1 .txt { flex: 1; min-width: 0; }
+.linea .fila1 b { display: block; font-weight: 600; }
+.linea .fila1 small { color: var(--on-surface-variant); }
+.linea .importe { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.linea .fila2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.relleno { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.relleno span { font-weight: 500; }
+.relleno small { display: block; color: var(--tertiary); font-weight: 600; }
+
+.totales { display: grid; gap: 6px; padding: 16px; border-radius: var(--shape-lg); background: var(--surface-container-high); font-variant-numeric: tabular-nums; }
+.totales div { display: flex; justify-content: space-between; color: var(--on-surface-variant); }
+.totales .total { color: var(--on-surface); font-size: 1.5rem; font-weight: 700; padding-top: 6px; border-top: 1px solid var(--outline-variant); margin-top: 4px; }
+.totales .cambio { color: var(--ok); font-weight: 700; font-size: 1.125rem; }
+
+.exito { text-align: center; display: grid; gap: 8px; justify-items: center; padding: 8px 0 16px; }
+.exito .sello {
+  width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-container); color: var(--on-primary-container);
+  @media (prefers-reduced-motion: no-preference) { animation: salta var(--dur-long) var(--emph-dec); }
+}
+.exito .sello .i { width: 40px; height: 40px; }
+
+/* Estado de sincronización */
+.sync { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--shape-sm); font: 600 0.8125rem/1 Inter, sans-serif; background: var(--surface-container-high); color: var(--on-surface-variant); }
+.sync.pend { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.sync.err { background: var(--error-container); color: var(--on-error-container); }
+.sync .i { width: 18px; height: 18px; }
+.sync.girando .i { @media (prefers-reduced-motion: no-preference) { animation: girar 1s linear infinite; } }
+
+/* Resumen del día */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.kpi { padding: 16px; border-radius: var(--shape-lg); background: var(--surface-container-low); }
+.kpi small { color: var(--on-surface-variant); font-weight: 600; font-size: 0.8125rem; }
+.kpi b { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; margin-top: 4px; }
+
+/* Detalle del perfume */
+.detalle-foto { aspect-ratio: 4 / 5; max-height: 42dvh; width: 100%; object-fit: cover; border-radius: var(--shape-lg); }
+.tamanos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.tamano {
+  display: grid; gap: 2px; padding: 12px 16px; min-height: 64px; border-radius: var(--shape-md); text-align: start;
+  background: var(--secondary-container); color: var(--on-secondary-container);
+}
+.tamano b { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.tamano small { opacity: 0.85; }
+
+/* Que la barra del carrito no tape la última fila */
+.pantalla:has(.barra-carrito) { padding-bottom: calc(var(--nav-h) + 96px + var(--safe-b)); }
+.pantalla.sin-nav:has(.barra-carrito) { padding-bottom: calc(96px + var(--safe-b)); }
+.perfume .meta { text-align: start; }
+/* El aviso flota encima de la barra del carrito, no la tapa */
+body:has(.barra-carrito) .snackbar { bottom: calc(var(--nav-h) + 96px + var(--safe-b)); }
+body:has(.barra-carrito.sin-nav) .snackbar { bottom: calc(96px + var(--safe-b)); }

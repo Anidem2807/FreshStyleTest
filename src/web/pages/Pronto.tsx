@@ -1,12 +1,14 @@
 import { Barra } from '../components/Barra';
 
-export function Pronto({ titulo, fase, atras = '/' }: { titulo: string; fase: string; atras?: string }) {
+export function Pronto({ titulo, fase, atras = '/', conNav = false }: { titulo: string; fase: string; atras?: string; conNav?: boolean }) {
   return (
-    <main class="pagina">
-      <Barra titulo={titulo} atras={atras} />
-      <div class="tarjeta vacio">
-        <p style="font-size:18px;color:var(--text);margin:0 0 6px">Muy pronto</p>
-        <p class="sub">Esta sección llega en la {fase}.</p>
+    <main class={`pantalla ${conNav ? '' : 'sin-nav'}`}>
+      <Barra titulo={titulo} atras={conNav ? undefined : atras} />
+      <div class="contenido entra">
+        <div class="card vacio">
+          <p class="title-m" style="margin:0 0 4px;color:var(--on-surface)">Muy pronto</p>
+          <p class="muted" style="margin:0">Esta sección llega en la {fase}.</p>
+        </div>
       </div>
     </main>
   );

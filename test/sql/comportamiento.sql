@@ -42,6 +42,37 @@ update citas set estado = 'cancelada';
 insert into citas (barbero_id, servicio_id, cliente_id, inicio, fin, precio)
 values ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000101', '44444444-4444-4444-8444-444444444444', '2026-12-10 17:30+00', '2026-12-10 18:15+00', 150);
 
+-- registrar_ventas: guarda completo, ignora repetidos, rechaza totales falsos sin detener el lote.
+insert into auth.users (id, email, raw_app_meta_data) values ('55555555-5555-4555-8555-555555555555', 'eduardo@x.mx', '{"rol":"vendedor"}');
+do $$
+declare r record; n int := 0;
+begin
+  for r in select * from registrar_ventas('[
+    {"folio":"FS261202-ABC-001","fecha":"2026-12-02T18:00:00Z","metodo":"Efectivo","descuento":10,"total":420,"recibido":500,"cambio":80,
+     "items":[{"perfume_id":"1-million","nombre":"1 Million 16 ml","ml":16,"rellenado":true,"cantidad":2,"precio_unitario":90,"descuento_relleno":15},
+              {"perfume_id":"bharara-king","nombre":"Bharara King 60 ml","ml":60,"cantidad":1,"precio_unitario":280}]},
+    {"folio":"FS261202-ABC-002","fecha":"2026-12-02T18:05:00Z","metodo":"Tarjeta","total":1,
+     "items":[{"perfume_id":"1-million","nombre":"x","ml":35,"cantidad":1,"precio_unitario":160}]},
+    {"folio":"FS261202-ABC-003","fecha":"2026-12-02T18:06:00Z","metodo":"Transferencia","total":200,
+     "items":[{"nombre":"Valentino Metal (libre)","cantidad":1,"precio_unitario":200}]}
+  ]'::jsonb, '55555555-5555-4555-8555-555555555555') loop
+    n := n + 1;
+    if r.folio = 'FS261202-ABC-002' then assert not r.ok and r.error like '%total%', 'rechaza total falso'; else assert r.ok, r.error; end if;
+  end loop;
+  assert n = 3;
+  assert (select count(*) from ventas where folio like 'FS261202-ABC-%') = 2, 'dos guardadas';
+  assert (select total from ventas where folio = 'FS261202-ABC-001') = 420;
+  assert (select rellenos from ventas where folio = 'FS261202-ABC-001') = 30;
+  assert (select vendedor_nombre from ventas where folio = 'FS261202-ABC-001') = 'eduardo';
+  assert (select sum(importe) from venta_items i join ventas v on v.id = i.venta_id where v.folio = 'FS261202-ABC-001') = 430;
+  -- Repetir el lote no duplica.
+  perform registrar_ventas('[{"folio":"FS261202-ABC-001","fecha":"2026-12-02T18:00:00Z","metodo":"Efectivo","descuento":10,"total":420,
+     "items":[{"perfume_id":"1-million","nombre":"1 Million 16 ml","ml":16,"rellenado":true,"cantidad":2,"precio_unitario":90,"descuento_relleno":15},
+              {"perfume_id":"bharara-king","nombre":"Bharara King 60 ml","ml":60,"cantidad":1,"precio_unitario":280}]}]'::jsonb,
+     '55555555-5555-4555-8555-555555555555');
+  assert (select count(*) from venta_items i join ventas v on v.id = i.venta_id where v.folio = 'FS261202-ABC-001') = 2, 'sin duplicar productos';
+end $$;
+
 -- RLS: el público lee el catálogo, no lee ventas, citas ni clientes.
 set local role anon;
 do $$ begin

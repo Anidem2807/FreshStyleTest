@@ -25,28 +25,29 @@ export function Entrar() {
       route('/equipo');
     } catch (err) {
       setError((err as Error).message || 'No se pudo entrar');
-    } finally {
       setEnviando(false);
     }
   }
 
   return (
-    <main class="pagina entrar-anim" style="max-width:440px">
+    <main class="pantalla sin-nav">
       <Barra titulo="Acceso del equipo" atras="/" />
-      <form class="form tarjeta" onSubmit={enviar}>
-        <label class="campo">
-          <span>Correo</span>
-          <input name="email" type="email" autocomplete="username" inputMode="email" required />
-        </label>
-        <label class="campo">
-          <span>Contraseña</span>
-          <input name="password" type="password" autocomplete="current-password" required minLength={8} />
-        </label>
-        {error && <p class="aviso error" role="alert">{error}</p>}
-        <button class="btn primario ancho" disabled={enviando}>
-          {enviando ? 'Entrando…' : 'Entrar'}
-        </button>
-      </form>
+      <div class="contenido entra" style="max-width:440px">
+        <form class="form" onSubmit={enviar} aria-describedby={error ? 'err' : undefined}>
+          <label class="campo">
+            <span>Correo</span>
+            <input name="email" type="email" autocomplete="username" inputMode="email" autocorrect="off" autocapitalize="none" spellcheck={false} enterKeyHint="next" required />
+          </label>
+          <label class="campo">
+            <span>Contraseña</span>
+            <input name="password" type="password" autocomplete="current-password" enterKeyHint="go" required minLength={8} />
+          </label>
+          {error && <p id="err" class="aviso error" role="alert">{error}</p>}
+          <button class="btn filled grande ancho tocable" disabled={enviando}>
+            {enviando ? 'Entrando…' : 'Entrar'}
+          </button>
+        </form>
+      </div>
     </main>
   );
 }

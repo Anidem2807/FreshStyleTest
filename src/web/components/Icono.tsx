@@ -1,9 +1,11 @@
-// Íconos de trazo, 24×24. Heredan el color del texto.
+// Íconos de trazo 24×24 (estilo Material Symbols Rounded). Heredan el color del texto.
 const P: Record<string, string> = {
   tijeras: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.1 8.1 20 20M8.1 15.9 20 4',
   frasco: 'M9 3h6M10 3v3M14 3v3M8 6h8l1 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l1-3Z',
+  relleno: 'M9 3h6M10 3v3M14 3v3M8 6h8l1 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l1-3ZM10 14.5a2 2 0 1 0 4 0c0-1.3-2-3.5-2-3.5s-2 2.2-2 3.5Z',
   calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   bolsa: 'M6 7h12l1 13H5L6 7ZM9 7a3 3 0 0 1 6 0',
+  recibo: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 8h6M9 12h6M9 16h3',
   grafica: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   usuarios: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6',
   caja: 'M3 7l9-4 9 4-9 4-9-4ZM3 7v10l9 4 9-4V7M12 11v10',
@@ -11,11 +13,24 @@ const P: Record<string, string> = {
   atras: 'M15 5l-7 7 7 7',
   salir: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   mas: 'M12 5v14M5 12h14',
+  menos: 'M5 12h14',
   x: 'M6 6l12 12M18 6 6 18',
+  check: 'm5 12.5 4.5 4.5L19 7.5',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v6M12 7.5v.5',
+  wa: 'M4 20l1.3-3.9A8 8 0 1 1 8 18.8L4 20ZM9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2L9 9.5Z',
+  sync: 'M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4',
+  nube: 'M7 18a5 5 0 0 1-.5-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1 0 9H7Z',
+  sinred: 'M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.2-1.6M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5M12 20h.01',
+  teclado: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
+  numeros: 'M5 9h14M5 15h14M10 3 8 21M16 3l-2 18',
+  basura: 'M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3',
+  editar: 'M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4',
+  inicio: 'M3 11l9-8 9 8M5 9.5V21h14V9.5',
   etiqueta: 'M3 12V4h8l10 10-8 8L3 12ZM7.5 8.5h.01',
+  compartir: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',
 };
 
-export function Icono({ n, class: cls = '' }: { n: keyof typeof P | string; class?: string }) {
+export function Icono({ n, class: cls = '' }: { n: string; class?: string }) {
   return (
     <svg class={`i ${cls}`} viewBox="0 0 24 24" aria-hidden="true">
       <path d={P[n] ?? ''} />

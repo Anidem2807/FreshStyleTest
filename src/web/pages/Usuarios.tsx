@@ -60,20 +60,21 @@ export function Usuarios() {
   }
 
   return (
-    <main class="pagina entrar-anim">
+    <main class="pantalla">
       <Barra titulo="Equipo" atras="/equipo" />
+      <div class="contenido entra">
       {!lista ? (
         <Cargando />
       ) : (
         <div class="lista" style="margin-bottom:24px">
           {lista.map((u) => (
-            <div class="fila" key={u.id}>
+            <div class="item" key={u.id}>
               <div class="txt">
                 <b>{u.nombre}</b>
                 <small>{u.email} · {ROLES.find((r) => r[0] === u.rol)?.[1]}</small>
               </div>
               {u.id !== perfil.value?.id && (
-                <button class={`chip ${u.activo ? '' : 'off'}`} onClick={() => alternar(u)}>
+                <button class="chip tocable" aria-pressed={u.activo} onClick={() => alternar(u)}>
                   {u.activo ? 'Activo' : 'Pausado'}
                 </button>
               )}
@@ -82,32 +83,33 @@ export function Usuarios() {
         </div>
       )}
 
-      <h2 style="font-size:17px">Agregar persona</h2>
-      <form class="form tarjeta" onSubmit={crear}>
+      <h2 class="title-m">Agregar persona</h2>
+      <form class="form card" onSubmit={crear}>
         <label class="campo">
           <span>Nombre</span>
-          <input name="nombre" autocomplete="off" required />
+          <input name="nombre" autocomplete="off" autocapitalize="words" required />
         </label>
         <label class="campo">
           <span>Correo</span>
-          <input name="email" type="email" inputMode="email" autocomplete="off" required />
+          <input name="email" type="email" inputMode="email" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} required />
         </label>
         <label class="campo">
           <span>Contraseña inicial (mínimo 8)</span>
           <input name="password" type="text" autocomplete="new-password" minLength={8} required />
         </label>
-        <div class="segmentos" role="radiogroup" aria-label="Rol">
+        <div class="segmentado" role="group" aria-label="Rol">
           {ROLES.map(([v, t]) => (
-            <button type="button" key={v} role="radio" aria-checked={rol === v} class={rol === v ? 'on' : ''} onClick={() => setRol(v)}>
+            <button type="button" key={v} class="tocable" aria-pressed={rol === v} onClick={() => setRol(v)}>
               {t}
             </button>
           ))}
         </div>
         {error && <p class="aviso error" role="alert">{error}</p>}
-        <button class="btn primario ancho" disabled={enviando}>
+        <button class="btn filled grande ancho tocable" disabled={enviando}>
           {enviando ? 'Creando…' : 'Crear cuenta'}
         </button>
       </form>
+      </div>
     </main>
   );
 }
