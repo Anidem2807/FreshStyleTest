@@ -1,0 +1,66 @@
+import { Hono } from 'hono';
+import type { AppEnv } from '../env';
+import { requiere } from '../lib/auth';
+import { supabaseAdmin } from '../lib/supabase';
+import type { Rol } from '../../shared/tipos';
+
+// Rutas del personal (requieren sesión).
+export const equipo = new Hono<AppEnv>();
+
+equipo.get('/yo', requiere(), (c) => c.json(c.get('perfil')));
+
+const ROLES: Rol[] = ['admin', 'barbero', 'vendedor'];
+
+equipo.get('/usuarios', requiere('admin'), async (c) => {
+  const sb = supabaseAdmin(c.env);
+  const { data, error } = await sb.from('perfiles').select('id, nombre, rol, punto_venta, activo, creado').order('creado');
+  if (error) return c.json({ error: error.message }, 500);
+  const { data: auth } = await sb.auth.admin.listUsers({ perPage: 200 });
+  const correos = new Map(auth?.users.map((u) => [u.id, u.email]) ?? []);
+  return c.json(data.map((p) => ({ ...p, email: correos.get(p.id) ?? null })));
+});
+
+// Alta de una persona del equipo con su rol. Si es barbero, recibe el horario inicial.
+equipo.post('/usuarios', requiere('admin'), async (c) => {
+  const b = await c.req.json<{ nombre?: string; email?: string; password?: string; rol?: Rol; punto_venta?: string }>();
+  const nombre = b.nombre?.trim();
+  const email = b.email?.trim().toLowerCase();
+  if (!nombre || !email || !/^\S+@\S+\.\S+$/.test(email)) return c.json({ error: 'Escribe nombre y un correo válido' }, 400);
+  if (!b.rol || !ROLES.includes(b.rol)) return c.json({ error: 'Elige un rol' }, 400);
+  if (!b.password || b.password.length < 8) return c.json({ error: 'La contraseña debe tener al menos 8 caracteres' }, 400);
+
+  const sb = supabaseAdmin(c.env);
+  const { data, error } = await sb.auth.admin.createUser({
+    email,
+    password: b.password,
+    email_confirm: true,
+    user_metadata: { nombre },
+    app_metadata: { rol: b.rol },
+  });
+  if (error) return c.json({ error: error.message.includes('already') ? 'Ese correo ya tiene cuenta' : error.message }, 400);
+
+  const id = data.user.id;
+  const { data: sucursal } = await sb.from('sucursales').select('id').order('creado').limit(1).maybeSingle();
+  await sb
+    .from('perfiles')
+    .update({ nombre, rol: b.rol, activo: true, punto_venta: b.punto_venta || 'Sucursal', sucursal_id: sucursal?.id ?? null })
+    .eq('id', id);
+  if (b.rol === 'barbero') await sb.rpc('horario_inicial', { barbero: id });
+  return c.json({ id }, 201);
+});
+
+equipo.patch('/usuarios/:id', requiere('admin'), async (c) => {
+  const b = await c.req.json<{ nombre?: string; rol?: Rol; activo?: boolean; punto_venta?: string }>();
+  const cambios: Record<string, unknown> = {};
+  if (b.nombre?.trim()) cambios.nombre = b.nombre.trim();
+  if (b.rol && ROLES.includes(b.rol)) cambios.rol = b.rol;
+  if (typeof b.activo === 'boolean') cambios.activo = b.activo;
+  if (b.punto_venta) cambios.punto_venta = b.punto_venta;
+  if (c.req.param('id') === c.get('perfil').id && (cambios.activo === false || (cambios.rol && cambios.rol !== 'admin')))
+    return c.json({ error: 'No puedes quitarte tu propio acceso de administrador' }, 400);
+  const sb = supabaseAdmin(c.env);
+  const { error } = await sb.from('perfiles').update(cambios).eq('id', c.req.param('id'));
+  if (error) return c.json({ error: error.message }, 500);
+  if (cambios.rol) await sb.auth.admin.updateUserById(c.req.param('id'), { app_metadata: { rol: cambios.rol } });
+  return c.json({ ok: true });
+});

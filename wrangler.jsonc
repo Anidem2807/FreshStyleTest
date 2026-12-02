@@ -1,0 +1,24 @@
+{
+  // Cloudflare Worker de SNOOPSTYLE: sirve la app (assets) y la API (/api/*).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "snoopstyle",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "routes": [{ "pattern": "snoopstyle.jep.digital", "custom_domain": true }],
+  "vars": {
+    "APP_URL": "https://snoopstyle.jep.digital",
+    "ZONA_HORARIA": "America/Mexico_City",
+    "CORREO_REMITENTE": "Renew Style <citas@snoopstyle.jep.digital>",
+    "SUPABASE_URL": ""
+  },
+  "observability": { "enabled": true }
+  // Secretos (no van aquí): SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY
+  //   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+}

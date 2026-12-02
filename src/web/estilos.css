@@ -1,0 +1,189 @@
+/* SNOOPSTYLE · sistema visual
+   Negro carbón y dorado (FreshStyle) con un acento por negocio: brasa para perfumería, cobre para barbería.
+   Pensado primero para el teléfono: objetivos táctiles de 48 px o más, texto de 16 px en campos (sin zoom en iOS). */
+
+:root {
+  --bg: #0d0b0a;
+  --bg-2: #14100e;
+  --card: #1b1513;
+  --card-2: #241c19;
+  --line: #352822;
+  --text: #f7f1ec;
+  --muted: #a99a90;
+  --gold: #d9b46a;
+  --gold-hi: #f1d796;
+  --ember: #e2582b;
+  --copper: #c9834f;
+  --ok: #5fbf8a;
+  --warn: #e8b04a;
+  --err: #ef5f5c;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --tap: 52px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; }
+body {
+  background:
+    radial-gradient(110% 55% at 100% 0%, rgba(226, 88, 43, 0.14), transparent 60%),
+    radial-gradient(90% 50% at 0% 100%, rgba(217, 180, 106, 0.08), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--text);
+  font: 16px/1.45 Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+a { color: var(--gold-hi); }
+svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ---------- Estructura ---------- */
+
+.pagina { max-width: 720px; margin: 0 auto; padding: calc(16px + var(--safe-t)) 16px calc(32px + var(--safe-b)); }
+.barra {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; margin-bottom: 12px;
+}
+.barra h1 { font-size: 20px; margin: 0; flex: 1; letter-spacing: -0.01em; }
+.marca { font-family: Cinzel, serif; letter-spacing: 0.08em; color: var(--gold-hi); }
+.sub { color: var(--muted); font-size: 14px; margin: 0; }
+
+/* ---------- Botones ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: var(--tap); padding: 0 20px; border-radius: 999px;
+  background: var(--card-2); border: 1px solid var(--line);
+  font-weight: 600; text-decoration: none; color: var(--text);
+  transition: transform 0.12s var(--ease), background 0.2s;
+}
+.btn:active { transform: scale(0.97); }
+.btn.primario { background: linear-gradient(135deg, var(--gold-hi), var(--gold)); color: #1a120c; border: 0; }
+.btn.peligro { color: var(--err); }
+.btn.ancho { width: 100%; }
+.btn[disabled] { opacity: 0.55; pointer-events: none; }
+.btn-icono {
+  width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--card); border: 1px solid var(--line); color: var(--text);
+}
+
+/* ---------- Tarjetas y mosaicos ---------- */
+
+.tarjeta { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+.mosaicos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.mosaico {
+  position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 132px; padding: 18px;
+  border-radius: var(--radius); background: var(--card); border: 1px solid var(--line);
+  text-decoration: none; color: var(--text); overflow: hidden;
+  transition: transform 0.15s var(--ease), border-color 0.2s;
+}
+.mosaico:active { transform: scale(0.98); }
+.mosaico .i { width: 30px; height: 30px; color: var(--gold); }
+.mosaico b { font-size: 17px; }
+.mosaico small { color: var(--muted); font-size: 13px; }
+.mosaico.perfumeria .i { color: var(--ember); }
+.mosaico.barberia .i { color: var(--copper); }
+.mosaico.pronto { opacity: 0.6; }
+.etiqueta {
+  position: absolute; top: 12px; right: 12px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; padding: 4px 8px; border-radius: 999px; background: var(--card-2); color: var(--muted);
+}
+
+.portada { display: grid; gap: 14px; margin-top: 8px; }
+.portada .grande {
+  display: flex; align-items: center; gap: 16px; min-height: 112px; padding: 20px;
+  border-radius: 22px; text-decoration: none; color: var(--text); border: 1px solid var(--line);
+  transition: transform 0.15s var(--ease);
+}
+.portada .grande:active { transform: scale(0.98); }
+.portada .grande .i { width: 36px; height: 36px; }
+.portada .grande b { display: block; font-size: 20px; }
+.portada .grande small { color: var(--muted); }
+.portada .barberia { background: linear-gradient(135deg, rgba(201, 131, 79, 0.22), var(--card)); }
+.portada .barberia .i { color: var(--copper); }
+.portada .perfumeria { background: linear-gradient(135deg, rgba(226, 88, 43, 0.22), var(--card)); }
+.portada .perfumeria .i { color: var(--ember); }
+
+/* ---------- Formularios ---------- */
+
+.form { display: grid; gap: 14px; }
+.campo { display: grid; gap: 6px; }
+.campo span { font-size: 14px; color: var(--muted); font-weight: 500; }
+.campo input, .campo select {
+  min-height: var(--tap); padding: 0 16px; border-radius: var(--radius-sm);
+  background: var(--bg-2); border: 1px solid var(--line); font-size: 16px; width: 100%;
+}
+.campo input:focus, .campo select:focus { outline: none; border-color: var(--gold); }
+.segmentos { display: flex; gap: 6px; padding: 4px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 999px; }
+.segmentos button { flex: 1; min-height: 44px; border-radius: 999px; font-weight: 600; color: var(--muted); }
+.segmentos button.on { background: var(--card-2); color: var(--text); }
+.aviso { padding: 12px 14px; border-radius: var(--radius-sm); font-size: 14px; }
+.aviso.error { background: rgba(239, 95, 92, 0.12); color: #ffb3b0; }
+.aviso.ok { background: rgba(95, 191, 138, 0.12); color: #a9e7c3; }
+
+/* ---------- Listas ---------- */
+
+.lista { display: grid; gap: 8px; }
+.fila {
+  display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-sm);
+}
+.fila .txt { flex: 1; min-width: 0; }
+.fila .txt b { display: block; }
+.fila .txt small { color: var(--muted); }
+.chip { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--card-2); color: var(--gold-hi); }
+.chip.off { color: var(--muted); }
+
+/* ---------- Catálogo ---------- */
+
+.buscador {
+  position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: calc(8px + var(--safe-t)) 16px 10px;
+  background: rgba(13, 11, 10, 0.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.buscador label {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 16px; border-radius: 999px;
+  background: var(--card); border: 1px solid var(--line);
+}
+.buscador input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 17px; }
+.rejilla { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
+.perfume {
+  display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); overflow: hidden;
+}
+.perfume .foto { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: var(--bg-2); }
+.perfume .foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.perfume .codigo {
+  position: absolute; top: 8px; left: 8px; min-width: 40px; padding: 4px 8px; border-radius: 10px; text-align: center;
+  background: rgba(13, 11, 10, 0.82); color: var(--gold-hi); font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums;
+}
+.perfume .meta { padding: 10px 12px 14px; display: grid; gap: 4px; }
+.perfume .meta small { color: var(--muted); font-size: 12px; }
+.perfume .meta b { font-size: 15px; line-height: 1.25; }
+.perfume .precio { color: var(--gold-hi); font-weight: 700; }
+.vacio { text-align: center; color: var(--muted); padding: 40px 16px; }
+
+/* ---------- Toast y carga ---------- */
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(24px + var(--safe-b)); transform: translate(-50%, 20px); opacity: 0;
+  padding: 14px 20px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--line);
+  font-weight: 600; transition: opacity 0.2s, transform 0.25s var(--ease); pointer-events: none; z-index: 50;
+}
+.toast.ver { opacity: 1; transform: translate(-50%, 0); }
+.cargando { display: grid; place-items: center; min-height: 40vh; color: var(--muted); }
+.girar { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--gold); animation: girar 0.8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.entrar-anim { animation: entrar 0.28s var(--ease) both; }
+@keyframes entrar { from { opacity: 0; transform: translateY(8px); } }

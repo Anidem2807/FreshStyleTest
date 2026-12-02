@@ -1,0 +1,58 @@
+# Despliegue de SNOOPSTYLE
+
+Todo usa planes gratuitos. Tiempo total la primera vez: unos 30 minutos.
+Orden: **Supabase → Cloudflare → primer administrador → Resend** (Resend se necesita hasta la Fase 2).
+
+## 1. Supabase (base de datos y cuentas del equipo)
+
+1. En [supabase.com](https://supabase.com) crea un proyecto llamado `snoopstyle`, región **East US (Ohio)** o la más cercana a México. Guarda la contraseña de la base.
+2. Abre **SQL Editor → New query**, pega todo `supabase/instalar-todo.sql` y presiona **Run**. Crea las tablas, las reglas de seguridad, los 149 perfumes con su número y los 5 servicios de Renew Style.
+   - Si cambias algo en `supabase/migrations` o en los datos, vuelve a generar el archivo con `./scripts/sql-completo.sh`.
+3. **Authentication → Sign In / Providers → Email**: desactiva **Allow new users to sign up**. Las cuentas del equipo solo las crea el administrador desde la app.
+4. **Project Settings → API**: copia **Project URL**, la llave **anon public** y la llave **service_role** (esta última es secreta: nunca va en el navegador ni en git).
+
+## 2. Cloudflare (la app y la API en snoopstyle.jep.digital)
+
+Requisito: el dominio `jep.digital` debe estar en tu cuenta de Cloudflare.
+
+```bash
+npm ci
+npx wrangler login
+# Pega en wrangler.jsonc → vars.SUPABASE_URL la Project URL de Supabase, y luego:
+npx wrangler secret put SUPABASE_ANON_KEY
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+npm run deploy
+```
+
+`wrangler deploy` crea el Worker `snoopstyle` y, por la sección `routes` de `wrangler.jsonc`, el dominio
+`snoopstyle.jep.digital` con su registro DNS y certificado. No hay que crear el DNS a mano.
+
+Comprobación: `https://snoopstyle.jep.digital/api/salud` responde `{"ok":true}` y `/catalogo` muestra los perfumes.
+
+## 3. Primer administrador
+
+```bash
+SUPABASE_URL=https://TU-PROYECTO.supabase.co SUPABASE_SERVICE_ROLE_KEY=… \
+  node scripts/crear-admin.mjs "Cheke" tu@correo.com 'una-contraseña-larga'
+```
+
+Entra en `https://snoopstyle.jep.digital/entrar`. En **Equipo** agrega a Snoop (rol Barbero, recibe el horario
+de Weibook: L–V 10:00–19:00, sábado 10:00–17:00, comida 14:00–15:00) y a los vendedores.
+
+## 4. Resend (correos de citas, Fase 2)
+
+1. En [resend.com](https://resend.com) → **Domains → Add domain** → `snoopstyle.jep.digital`.
+2. Resend te da 3 registros (MX, TXT de SPF y TXT de DKIM). Agrégalos en Cloudflare → `jep.digital` → **DNS**,
+   con el proxy apagado (nube gris). Espera a que Resend marque el dominio como **Verified**.
+3. **API Keys → Create** con permiso *Sending access* y guárdala: `npx wrangler secret put RESEND_API_KEY`.
+
+El remitente se configura en `wrangler.jsonc → vars.CORREO_REMITENTE` (hoy `Renew Style <citas@snoopstyle.jep.digital>`).
+
+## Desarrollo local
+
+```bash
+cp .dev.vars.example .dev.vars   # llena las llaves de un proyecto de Supabase de prueba
+npm run dev                      # app en http://localhost:5173 y API en :8787
+npm test                         # pruebas de precios, búsqueda y API
+./scripts/probar-sql.sh          # prueba el esquema en un Postgres 16 local (PGHOST, PGPORT, PGUSER)
+```
