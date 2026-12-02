@@ -62,3 +62,12 @@ describe('API del equipo', () => {
     expect(yo).toEqual({ id: 'u1', nombre: 'Choko', rol: 'vendedor', sucursal_id: null, punto_venta: 'Tianguis' });
   });
 });
+
+import { slug } from '../src/worker/routes/catalogo';
+describe('catálogo', () => {
+  it('id estable desde el nombre', () => {
+    expect(slug('Sauvage Elixir (Dior)')).toBe('sauvage-elixir-dior');
+    expect(slug('L’Immensité – Louis Vuitton')).toBe('l-immensite-louis-vuitton');
+    expect(slug('  ')).toBe('perfume');
+  });
+});

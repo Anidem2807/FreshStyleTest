@@ -517,6 +517,12 @@ update public.ventas v set vendedor_id = p.id
 from public.perfiles p
 where v.origen = 'sheets' and v.vendedor_id is null and lower(v.vendedor_nombre) = lower(p.nombre);
 
+-- ===== supabase/migrations/20261202000500_fotos_perfumes.sql
+-- Fotos de perfumes nuevos: bucket público de Supabase Storage (solo el Worker sube, con la llave secreta).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('perfumes', 'perfumes', true, 2097152, array['image/webp', 'image/jpeg', 'image/png'])
+on conflict (id) do nothing;
+
 -- ===== supabase/seed.sql
 -- Generado por scripts/generar-seed.mjs. No editar a mano.
 begin;

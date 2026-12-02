@@ -108,3 +108,17 @@
 /* El aviso flota encima de la barra del carrito, no la tapa */
 body:has(.barra-carrito) .snackbar { bottom: calc(var(--nav-h) + 96px + var(--safe-b)); }
 body:has(.barra-carrito.sin-nav) .snackbar { bottom: calc(96px + var(--safe-b)); }
+
+/* Catálogo (administrador) */
+.fila-perfume { padding: 0 16px 0 0; gap: 8px; }
+.fila-perfume .abrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 0 8px 12px; text-align: start; color: inherit; min-height: 72px; }
+.fila-perfume img { width: 48px; height: 60px; object-fit: cover; border-radius: var(--shape-sm); flex: none; background: var(--surface-container-high); }
+.fila-perfume.apagado img { filter: grayscale(1); opacity: 0.6; }
+.fila-perfume.apagado .txt b { color: var(--on-surface-variant); }
+.foto-editor { display: flex; align-items: center; gap: 16px; }
+.foto-editor img { width: 96px; height: 120px; object-fit: cover; border-radius: var(--shape-md); background: var(--surface-container-high); }
+.precios-editor { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.precios-editor input { text-align: center; padding-inline: 4px; font-variant-numeric: tabular-nums; }
+.fab-fijo { position: fixed; right: max(16px, calc(50% - 364px)); bottom: calc(var(--nav-h) + 16px); z-index: 25; }
+.pantalla:has(.fab-fijo) { padding-bottom: calc(var(--nav-h) + 96px); }
+.fila-num { display: grid; grid-template-columns: 96px 1fr; gap: 12px; }

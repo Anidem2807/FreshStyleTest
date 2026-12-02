@@ -12,6 +12,7 @@ import { Inicio } from './pages/Inicio';
 import { Entrar } from './pages/Entrar';
 import { Equipo } from './pages/Equipo';
 import { Usuarios } from './pages/Usuarios';
+import { CatalogoAdmin } from './pages/CatalogoAdmin';
 import { CatalogoPublico } from './pages/Catalogo';
 import { Pronto } from './pages/Pronto';
 import { Vender } from './pos/Vender';
@@ -81,6 +82,7 @@ const REquipo = equipo(undefined, () => <Equipo />);
 const RVender = equipo(['vendedor'], () => <Vender />);
 const RVentas = equipo(['vendedor'], () => <Ventas />);
 const RUsuarios = equipo(['admin'], () => <Usuarios />);
+const RCatalogo = equipo(['admin'], () => <CatalogoAdmin />);
 const RAgenda = equipo(['barbero'], () => <Pronto titulo="Agenda" fase="Fase 2" conNav />);
 const RInventario = equipo(['admin'], () => <Pronto titulo="Inventario" fase="Fase 3" atras="/equipo" />);
 const RFinanzas = equipo(['admin'], () => <Pronto titulo="Finanzas" fase="Fase 3" atras="/equipo" />);
@@ -100,6 +102,7 @@ function App() {
         <Route path="/equipo/vender" component={RVender} />
         <Route path="/equipo/ventas" component={RVentas} />
         <Route path="/equipo/usuarios" component={RUsuarios} />
+        <Route path="/equipo/catalogo" component={RCatalogo} />
         <Route path="/equipo/agenda" component={RAgenda} />
         <Route path="/equipo/inventario" component={RInventario} />
         <Route path="/equipo/finanzas" component={RFinanzas} />
