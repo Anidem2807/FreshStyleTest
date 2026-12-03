@@ -43,6 +43,8 @@ export interface Etiqueta {
   nombre: string;
   ml: number | null;
   codigo: number | null;
+  /** 'codigo' = etiqueta de catálogo para el frasco: el número en grande para encontrarlo rápido al vender. */
+  estilo?: 'venta' | 'codigo';
 }
 
 export interface Trabajo {
@@ -174,6 +176,7 @@ function partir(ctx: CanvasRenderingContext2D, texto: string, ancho: number, max
  *   NOMBRE DEL PERFUME (lo más grande que quepa, hasta 3 renglones)
  */
 export function dibujarEtiqueta(e: Etiqueta, largo = largoMm.value): HTMLCanvasElement {
+  if (e.estilo === 'codigo' && e.codigo) return dibujarCodigo(e, largo);
   const W = Math.round(largo * PUNTOS_POR_MM);
   const cv = document.createElement('canvas');
   cv.width = W;
@@ -225,6 +228,87 @@ export function dibujarEtiqueta(e: Etiqueta, largo = largoMm.value): HTMLCanvasE
   let t = nombre;
   while (t.length > 1 && ctx.measureText(`${t}…`).width > util) t = t.slice(0, -1);
   ctx.fillText(`${t}…`, mx, top + espacio / 2 + 6);
+  return cv;
+}
+
+const fuenteEtq = (peso: number, px: number) => `${peso} ${px}px Inter, "Helvetica Neue", Arial, sans-serif`;
+
+/** Escribe el texto lo más grande que quepa en la caja (hasta `maxLineas`), centrado en vertical. */
+function textoEnCaja(ctx: CanvasRenderingContext2D, texto: string, x: number, top: number, ancho: number, alto: number, maxPx: number, maxLineas = 3) {
+  for (let px = maxPx; px >= 11; px--) {
+    ctx.font = fuenteEtq(800, px);
+    const caben = Math.max(1, Math.min(maxLineas, Math.floor(alto / (px * 1.02))));
+    const lineas = partir(ctx, texto, ancho, caben);
+    if (!lineas) continue;
+    const h = lineas.length * px * 1.02;
+    let y = top + (alto - h) / 2 + px * 0.86;
+    for (const l of lineas) {
+      ctx.fillText(l, x, y);
+      y += px * 1.02;
+    }
+    return;
+  }
+  ctx.font = fuenteEtq(800, 11);
+  let t = texto;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > ancho) t = t.slice(0, -1);
+  ctx.fillText(`${t}…`, x, top + alto / 2 + 4);
+}
+
+/**
+ * Etiqueta de catálogo (para pegar en el frasco o la caja):
+ *   ┃ #12 ┃ FRESHSTYLE / NOMBRE DEL PERFUME     (40 y 30 mm)
+ *   número grande con el nombre abajo           (22 mm)
+ */
+function dibujarCodigo(e: Etiqueta, largo: number): HTMLCanvasElement {
+  const W = Math.round(largo * PUNTOS_POR_MM);
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = ALTO;
+  const ctx = cv.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, ALTO);
+  ctx.fillStyle = '#000';
+  const mx = 12;
+  const num = String(e.codigo);
+  const nombre = e.nombre.trim().toUpperCase();
+
+  if (largo < 30) {
+    // Angosta: número arriba, nombre en un renglón abajo.
+    ctx.textAlign = 'center';
+    let px = 62;
+    ctx.font = fuenteEtq(900, px);
+    while (px > 30 && ctx.measureText(`#${num}`).width > W - mx * 2) ctx.font = fuenteEtq(900, --px);
+    ctx.fillText(`#${num}`, W / 2, 6 + px * 0.86);
+    ctx.textAlign = 'left';
+    const top = 6 + px + 2;
+    ctx.save();
+    ctx.textAlign = 'center';
+    textoEnCaja(ctx, nombre, W / 2, top, W - mx * 2, ALTO - top - 4, 16, 1);
+    ctx.restore();
+    return cv;
+  }
+
+  // Bloque negro con el número en blanco a la izquierda.
+  let px = 64;
+  ctx.font = fuenteEtq(900, px);
+  const maxNum = W * 0.42;
+  while (px > 28 && ctx.measureText(num).width > maxNum) ctx.font = fuenteEtq(900, --px);
+  const anchoNum = ctx.measureText(num).width;
+  const bloque = Math.round(anchoNum + 24);
+  ctx.beginPath();
+  ctx.roundRect(4, 4, bloque, ALTO - 8, 8);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.fillText(num, 4 + bloque / 2, ALTO / 2 + px * 0.36);
+  ctx.fillStyle = '#000';
+  ctx.textAlign = 'left';
+
+  const x = 4 + bloque + 10;
+  const util = W - x - 8;
+  ctx.font = fuenteEtq(700, 13);
+  ctx.fillText('FRESHSTYLE', x, 20);
+  textoEnCaja(ctx, nombre, x, 26, util, ALTO - 30, 30, 3);
   return cv;
 }
 

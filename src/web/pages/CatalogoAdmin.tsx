@@ -9,6 +9,8 @@ import { dinero, numero } from '../formato';
 import { buscarPerfumes } from '../../shared/busqueda';
 import { precioEn } from '../../shared/precios';
 import { cargarCatalogo, presentaciones, tabla } from '../pos/cola';
+import { EtiquetaCatalogo } from '../pos/Etiquetas';
+import { imprimirEtiquetas, soportaEtiquetas } from '../pos/etiquetas';
 
 // Catálogo de perfumes para el administrador: agregar, editar todo, foto desde el celular y quitar de la venta.
 interface PerfumeAdmin {
@@ -112,7 +114,16 @@ export function CatalogoAdmin() {
             key={editando === 'nuevo' ? 'nuevo' : editando.id}
             p={editando === 'nuevo' ? null : editando}
             familias={familias}
-            onListo={(msg) => { toast(msg); setEditando(null); cargar(); void cargarCatalogo(); }}
+            onListo={(msg, nuevo) => {
+              // Al dar de alta se ofrece imprimir su etiqueta; el perfume ya quedó guardado pase lo que pase.
+              if (nuevo && soportaEtiquetas)
+                toast(`${msg}: #${nuevo.codigo}`, {
+                  texto: 'Imprimir etiqueta',
+                  fn: () => void imprimirEtiquetas([{ ...nuevo, ml: null, estilo: 'codigo' }], { folio: `cat-${nuevo.codigo}`, elegir: true }),
+                });
+              else toast(nuevo ? `${msg}: #${nuevo.codigo}` : msg);
+              setEditando(null); cargar(); void cargarCatalogo();
+            }}
           />
         )}
       </Hoja>
@@ -120,7 +131,7 @@ export function CatalogoAdmin() {
   );
 }
 
-function Editor({ p, familias, onListo }: { p: PerfumeAdmin | null; familias: string[]; onListo: (msg: string) => void }) {
+function Editor({ p, familias, onListo }: { p: PerfumeAdmin | null; familias: string[]; onListo: (msg: string, nuevo?: { codigo: number; nombre: string }) => void }) {
   const pres = presentaciones.value;
   const [genero, setGenero] = useState(p?.genero ?? 'Hombre');
   const [fams, setFams] = useState<string[]>(p?.familias ?? []);
@@ -174,10 +185,15 @@ function Editor({ p, familias, onListo }: { p: PerfumeAdmin | null; familias: st
     setGuardando(true);
     try {
       let id = p?.id;
+      let nuevo: { codigo: number; nombre: string } | undefined;
       if (p) await api(`/api/admin/perfumes/${encodeURIComponent(p.id)}`, { method: 'PATCH', json: datos });
-      else id = (await api<{ id: string; codigo: number }>('/api/admin/perfumes', { method: 'POST', json: datos })).id;
+      else {
+        const r = await api<{ id: string; codigo: number }>('/api/admin/perfumes', { method: 'POST', json: datos });
+        id = r.id;
+        if (r.codigo) nuevo = { codigo: r.codigo, nombre: datos.nombre };
+      }
       if (foto && id) await subirFoto(id, foto);
-      onListo(p ? 'Cambios guardados' : 'Perfume agregado');
+      onListo(p ? 'Cambios guardados' : 'Perfume agregado', nuevo);
     } catch (err) {
       toast((err as Error).message);
     } finally {
@@ -244,6 +260,7 @@ function Editor({ p, familias, onListo }: { p: PerfumeAdmin | null; familias: st
         <span class="switch"><input type="checkbox" role="switch" name="top" defaultChecked={p?.mas_vendido} /><span class="pista" /></span>
         <span>Más vendido<small style="color:var(--on-surface-variant);font-weight:400">Sale primero en el filtro “Más vendidos”</small></span>
       </label>
+      {p && <EtiquetaCatalogo codigo={p.codigo} nombre={p.nombre} />}
       <button class="btn filled grande ancho tocable" disabled={guardando}>{guardando ? 'Guardando…' : p ? 'Guardar cambios' : 'Agregar al catálogo'}</button>
     </form>
   );

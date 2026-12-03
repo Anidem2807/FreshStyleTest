@@ -1,5 +1,5 @@
 // Controles de etiquetas Niimbot. Donde el navegador no tiene Bluetooth (iPhone, Firefox) no se muestran.
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icono } from '../components/Icono';
 import type { ItemVenta } from './cola';
 import {
@@ -83,15 +83,52 @@ export function ReimprimirEtiquetas({ folio, items }: { folio: string; items: It
       </div>
       {t?.estado === 'ok' && <small class="etq-estado conectada">Listo</small>}
       {t?.estado === 'error' && <small class="etq-estado error">{t.mensaje}</small>}
-      <div class="etq-tamano" role="group" aria-label="Tamaño de etiqueta">
-        <small class="muted">Rollo 12 ×</small>
-        {LARGOS.map((l) => (
-          <button key={l} type="button" class="chip tocable" aria-pressed={largoMm.value === l} onClick={() => (largoMm.value = l)}>
-            {l} mm
-          </button>
-        ))}
-      </div>
+      <Tamanos />
       <Vista etiqueta={etiquetas[0]} />
+    </section>
+  );
+}
+
+function Tamanos() {
+  return (
+    <div class="etq-tamano" role="group" aria-label="Tamaño de etiqueta">
+      <small class="muted">Rollo 12 ×</small>
+      {LARGOS.map((l) => (
+        <button key={l} type="button" class="chip tocable" aria-pressed={largoMm.value === l} onClick={() => (largoMm.value = l)}>
+          {l} mm
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** En el catálogo: etiqueta con el número del perfume para pegarla en el frasco. No toca el guardado. */
+export function EtiquetaCatalogo({ codigo, nombre }: { codigo: number; nombre: string }) {
+  const [copias, setCopias] = useState(1);
+  if (!soportaEtiquetas) return <p class="muted etq-nota">La etiqueta con el número se imprime desde Chrome en Android o computadora.</p>;
+  const etiqueta: Etiqueta = { codigo, nombre, ml: null, estilo: 'codigo' };
+  const clave = `cat-${codigo}`;
+  const t = ultimoTrabajo.value?.folio === clave ? ultimoTrabajo.value : null;
+  return (
+    <section class="etq-reimprimir" aria-label="Etiqueta del perfume">
+      <span class="label-l muted">Etiqueta con el número</span>
+      <Vista etiqueta={etiqueta} />
+      <Tamanos />
+      <div class="etq-fila">
+        <div class="stepper compacto" role="group" aria-label="Copias">
+          <button type="button" class="tocable" aria-label="Una copia menos" disabled={copias <= 1} onClick={() => setCopias((c) => Math.max(1, c - 1))}><Icono n="menos" /></button>
+          <b aria-live="polite">{copias}</b>
+          <button type="button" class="tocable" aria-label="Una copia más" onClick={() => setCopias((c) => Math.min(50, c + 1))}><Icono n="mas" /></button>
+        </div>
+        <button type="button" class="btn tonal tocable" disabled={t?.estado === 'imprimiendo'}
+          onClick={() => imprimirEtiquetas(Array.from({ length: copias }, () => etiqueta), { folio: clave, elegir: true })}>
+          <Icono n="etiqueta" />
+          {t?.estado === 'imprimiendo' ? 'Imprimiendo…' : 'Imprimir'}
+        </button>
+        <BotonImpresora />
+      </div>
+      {t?.estado === 'ok' && <small class="etq-estado conectada">Listo</small>}
+      {t?.estado === 'error' && <small class="etq-estado error">{t.mensaje}</small>}
     </section>
   );
 }
@@ -109,7 +146,7 @@ export function Vista({ etiqueta }: { etiqueta: Etiqueta }) {
     } catch {
       /* sin canvas: no hay vista previa */
     }
-  }, [etiqueta.nombre, etiqueta.ml, etiqueta.codigo, largo]);
+  }, [etiqueta.nombre, etiqueta.ml, etiqueta.codigo, etiqueta.estilo, largo]);
   return <div class="etq-vista" ref={ref} />;
 }
 
