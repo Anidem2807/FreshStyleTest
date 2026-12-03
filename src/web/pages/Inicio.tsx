@@ -1,9 +1,12 @@
+import { useState } from 'preact/hooks';
 import { TemaToggle } from '../components/Tema';
+import { Compartir } from '../components/Compartir';
 import { Icono } from '../components/Icono';
 import { Adorno, Banda } from '../components/Marca';
 
 // Portada pública: los dos negocios, a un toque.
 export function Inicio() {
+  const [qr, setQr] = useState(false);
   return (
     <main class="pantalla sin-nav">
       <div class="contenido entra" style="padding-top:calc(24px + var(--safe-t))">
@@ -33,8 +36,14 @@ export function Inicio() {
         <p style="text-align:center;margin-top:16px">
           <a class="btn tocable" href="/entrar">Acceso del equipo</a>
         </p>
+        <button type="button" class="banda-compartir tocable" style="margin-top:16px" onClick={() => setQr(true)}>
+          <Icono n="qr" />
+          <span><b>Comparte con un QR</b><small>Para que tus amigos reserven o vean los perfumes</small></span>
+          <Icono n="siguiente" />
+        </button>
         <div class="pie-tema"><TemaToggle conTexto /></div>
       </div>
+      <Compartir abierta={qr} onCerrar={() => setQr(false)} elegir inicial="inicio" />
     </main>
   );
 }

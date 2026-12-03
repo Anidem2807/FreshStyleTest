@@ -7,9 +7,10 @@ import { toast } from './toast';
 
 // Compartir el catálogo o la reserva: QR para enseñarlo en el tianguis, enlace para copiar,
 // compartir nativo del teléfono y un PNG listo para imprimir.
-export const DESTINOS: Record<'catalogo' | 'reservar', { ruta: string; marca: Variante; titulo: string; texto: string }> = {
-  catalogo: { ruta: '/catalogo', marca: 'fresh', titulo: 'Catálogo de perfumes', texto: 'Escanea y arma tu pedido de perfumes FreshStyle' },
-  reservar: { ruta: '/reservar', marca: 'renew', titulo: 'Reserva tu cita', texto: 'Escanea y aparta tu corte en RenewStyle' },
+export const DESTINOS: Record<'inicio' | 'catalogo' | 'reservar', { ruta: string; marca: Variante; titulo: string; corto: string; texto: string }> = {
+  inicio: { ruta: '/', marca: 'snoop', titulo: 'SnoopStyle', corto: 'Todo', texto: 'Escanea: reserva tu corte o arma tu pedido de perfumes' },
+  catalogo: { ruta: '/catalogo', marca: 'fresh', titulo: 'Catálogo de perfumes', corto: 'Perfumes', texto: 'Escanea y arma tu pedido de perfumes FreshStyle' },
+  reservar: { ruta: '/reservar', marca: 'renew', titulo: 'Reserva tu cita', corto: 'Citas', texto: 'Escanea y aparta tu corte en RenewStyle' },
 };
 type Destino = keyof typeof DESTINOS;
 
@@ -53,14 +54,14 @@ async function descargarPng(destino: Destino) {
   fondo.addColorStop(0, '#0d0b0c'); fondo.addColorStop(1, '#160d0b');
   g.fillStyle = fondo; g.fillRect(0, 0, W, H);
   const brasa = g.createRadialGradient(W / 2, H + 100, 50, W / 2, H + 100, 900);
-  brasa.addColorStop(0, d.marca === 'renew' ? 'rgba(106,168,240,.35)' : 'rgba(242,137,74,.4)'); brasa.addColorStop(1, 'transparent');
+  brasa.addColorStop(0, d.marca === 'fresh' ? 'rgba(242,137,74,.4)' : 'rgba(106,168,240,.35)'); brasa.addColorStop(1, 'transparent');
   g.fillStyle = brasa; g.fillRect(0, 0, W, H);
   await document.fonts.load("120px 'New Rocker'").catch(() => {});
   g.textAlign = 'center';
   const plata = g.createLinearGradient(0, 110, 0, 220);
   plata.addColorStop(0, '#ffffff'); plata.addColorStop(0.45, '#d4d4d8'); plata.addColorStop(0.6, '#8b8b94'); plata.addColorStop(1, '#e4e4e7');
   g.fillStyle = plata; g.font = "130px 'New Rocker', serif"; g.fillText(MARCAS[d.marca].nombre, W / 2, 210);
-  g.fillStyle = d.marca === 'renew' ? '#a0cafc' : '#f2894a'; g.font = '600 34px Cinzel, serif';
+  g.fillStyle = d.marca === 'fresh' ? '#f2894a' : '#a0cafc'; g.font = '600 34px Cinzel, serif';
   g.fillText(MARCAS[d.marca].giro.toUpperCase().split('').join(String.fromCharCode(8202)), W / 2, 262);
   g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x0 - 40, y0 - 40, lado + 80, lado + 80, 36); g.fill();
   const t = lado / q.size;
@@ -101,7 +102,7 @@ export function Compartir({ abierta, onCerrar, inicial = 'catalogo', elegir = fa
         {elegir && (
           <div class="segmentado compacto" role="group" aria-label="Qué compartir">
             {(Object.keys(DESTINOS) as Destino[]).map((k) => (
-              <button key={k} type="button" class="tocable" aria-pressed={destino === k} onClick={() => setDestino(k)}><Icono n="check" class="check" />{DESTINOS[k].titulo}</button>
+              <button key={k} type="button" class="tocable" aria-pressed={destino === k} onClick={() => setDestino(k)}><Icono n="check" class="check" />{DESTINOS[k].corto}</button>
             ))}
           </div>
         )}

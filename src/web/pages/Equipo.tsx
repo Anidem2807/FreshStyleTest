@@ -63,7 +63,7 @@ export function Equipo() {
         </div>
         <button type="button" class="banda-compartir tocable" onClick={() => setQr(true)}>
           <Icono n="qr" />
-          <span><b>QR para el tianguis</b><small>Catálogo de perfumes o reservas, para escanear, copiar o imprimir</small></span>
+          <span><b>QR para el tianguis</b><small>Portada, catálogo de perfumes o reservas, para escanear, copiar o imprimir</small></span>
           <Icono n="siguiente" />
         </button>
         {p.rol === 'admin' && <DatosDemo />}
