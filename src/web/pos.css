@@ -166,3 +166,19 @@ button.fila-perfume { width: 100%; padding: 8px 16px 8px 12px; gap: 12px; text-a
 .etq-tamano .chip { min-height: 32px; height: 32px; }
 .etq-vista canvas { display: block; max-width: 100%; height: auto; border-radius: 4px; box-shadow: 0 0 0 1px var(--outline-variant); }
 .etq-nota { font-size: 0.8125rem; margin: 0; }
+
+/* Vender buscando / con teclado: lista compacta (4 o más a la vista) y sin barras fijas que el teclado empuja */
+.vender.compacta .cabecera-pos .chips { display: none; }
+.vender.compacta .rejilla { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.vender.compacta .perfume { flex-direction: row; align-items: center; min-height: 64px; padding-inline-end: 48px; contain-intrinsic-size: auto 64px; }
+.vender.compacta .perfume .foto { flex: none; width: 52px; aspect-ratio: 1; margin: 6px; border-radius: var(--shape-md); }
+.vender.compacta .perfume .codigo { top: auto; bottom: 2px; left: 2px; min-width: 0; height: 20px; padding: 0 5px; font-size: 0.75rem; border-radius: 6px; }
+.vender.compacta .perfume .cuenta { top: -4px; right: -4px; min-width: 24px; height: 24px; font-size: 0.75rem; }
+.vender.compacta .perfume .agotado { inset: auto 2px 2px; font-size: 0.5625rem; padding: 1px; }
+.vender.compacta .perfume .meta { flex: 1; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding: 6px 4px; }
+.vender.compacta .perfume .meta small { display: none; }
+.vender.compacta .perfume .meta b { -webkit-line-clamp: 2; }
+.vender.compacta .perfume .info { top: 50%; bottom: auto; translate: 0 -50%; }
+@media (max-width: 839px) {
+  body:has(.vender.compacta input:focus) .nav-bar, body:has(.vender.compacta input:focus) .barra-carrito { display: none; }
+}

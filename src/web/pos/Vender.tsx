@@ -22,6 +22,8 @@ const agotado = (p: Perfume) => p.existencia_ml !== null && p.existencia_ml <= 0
 
 export function Vender() {
   const [q, setQ] = useState('');
+  // Con el teclado abierto (o buscando) la rejilla pasa a lista compacta para ver varios perfumes a la vez.
+  const [escribiendo, setEscribiendo] = useState(false);
   const [filtro, setFiltro] = useState('Todos');
   const [numerico, setNumerico] = useState(true);
   const detalle = useSignal<Perfume | null>(null);
@@ -75,7 +77,7 @@ export function Vender() {
   const n = pendientes.value;
 
   return (
-    <main class="pantalla">
+    <main class={`pantalla vender ${escribiendo || q.trim() ? 'compacta' : ''}`}>
       <h1 class="sr" tabIndex={-1}>Vender perfumes</h1>
       <div class="contenido">
         <div class={`cabecera-pos ${elevada ? 'elevada' : ''}`}>
@@ -90,6 +92,8 @@ export function Vender() {
                 name="q"
                 value={q}
                 onInput={(e) => setQ(e.currentTarget.value)}
+                onFocus={() => setEscribiendo(true)}
+                onBlur={() => setEscribiendo(false)}
                 placeholder={numerico ? 'Número del perfume' : 'Nombre o aroma'}
                 inputMode={numerico ? 'numeric' : 'search'}
                 enterKeyHint="go"
