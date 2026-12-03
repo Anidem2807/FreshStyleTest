@@ -4,7 +4,7 @@ import { Icono } from '../components/Icono';
 import type { ItemVenta } from './cola';
 import {
   conectarImpresora, desconectarImpresora, dibujarEtiqueta, etiquetasDeVenta, imprimirAlVender, imprimirEtiquetas,
-  impresora, LARGOS, largoMm, soportaEtiquetas, ultimoTrabajo, type Etiqueta,
+  impresora, LARGOS, largoMm, resolucion, rolloDetectado, soportaEtiquetas, ultimoTrabajo, type Etiqueta,
 } from './etiquetas';
 
 /** Va en la hoja de Cobrar: casilla "Imprimir etiquetas" + botón para conectar la impresora. */
@@ -92,12 +92,17 @@ export function ReimprimirEtiquetas({ folio, items }: { folio: string; items: It
 function Tamanos() {
   return (
     <div class="etq-tamano" role="group" aria-label="Tamaño de etiqueta">
-      <small class="muted">Rollo 12 ×</small>
+      <small class="muted">Largo de la etiqueta</small>
       {LARGOS.map((l) => (
         <button key={l} type="button" class="chip tocable" aria-pressed={largoMm.value === l} onClick={() => (largoMm.value = l)}>
           {l} mm
         </button>
       ))}
+      {impresora.value.estado === 'conectada' && (
+        <small class="muted etq-nota" style="flex-basis:100%">
+          {impresora.value.nombre} · {resolucion.value.dpi} dpi{rolloDetectado.value ? ` · rollo detectado ${rolloDetectado.value}` : ''}
+        </small>
+      )}
     </div>
   );
 }

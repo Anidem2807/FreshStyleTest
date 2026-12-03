@@ -32,9 +32,12 @@ export const imprimirAlVender = signal<boolean>(soportaEtiquetas && leer('ss.etq
 effect(() => guardar('ss.etq.auto', imprimirAlVender.value));
 
 /** Largo del rollo en mm. Las etiquetas típicas de la D110 miden 12 mm de alto (cabezal de 96 puntos). */
-export const LARGOS = [40, 30, 22] as const;
+export const LARGOS = [22, 30, 40, 50, 75] as const;
 export const largoMm = signal<number>(leer('ss.etq.largo', 40));
 effect(() => guardar('ss.etq.largo', largoMm.value));
+
+/** Medida del rollo que reporta la impresora (si la reporta), p. ej. "12 × 40 mm". */
+export const rolloDetectado = signal('');
 
 export type EstadoImpresora = 'desconectada' | 'conectando' | 'conectada';
 export const impresora = signal<{ estado: EstadoImpresora; nombre?: string; error?: string }>({ estado: 'desconectada' });
@@ -89,9 +92,40 @@ async function abrir(lb: Lib, dispositivo?: BluetoothDevice): Promise<Cliente> {
   });
   const info = await conLimite(c.connect(dispositivo ? { authorizedDevice: dispositivo } : undefined), 30000, 'La impresora no respondió a tiempo');
   cliente = c;
+  detectarResolucion(c);
+  detectarRollo(c);
   impresora.value = { estado: 'conectada', nombre: info.deviceName ?? 'Niimbot' };
   guardar('ss.etq.nombre', info.deviceName ?? '');
   return c;
+}
+
+/** 203 o 300 dpi según lo que reporte la impresora. */
+function detectarResolucion(c: Cliente) {
+  try {
+    const info = c.getPrinterInfo();
+    const meta = c.getModelMetadata();
+    const dpi = info.resolutionClass === 3 || info.capabilities?.printheadDpi === 300 ? 300 : meta?.dpi ?? 203;
+    resolucion.value = { dpi, dpmm: dpi >= 290 ? 300 / 25.4 : 8 };
+  } catch {
+    resolucion.value = { dpmm: 8, dpi: 203 };
+  }
+}
+
+/** Si la impresora dice qué rollo trae, ajusta el largo de la etiqueta solo. */
+function detectarRollo(c: Cliente) {
+  try {
+    const p = c.getRfidInfo().paperInfo;
+    if (!p?.valid) return;
+    const a = Number(p.paperWidth) || 0;
+    const b = Number(p.paperHeight) || 0;
+    const largo = Math.round(Math.max(a, b));
+    const ancho = Math.round(Math.min(a, b));
+    if (largo < 15 || largo > 120) return;
+    largoMm.value = largo;
+    rolloDetectado.value = `${ancho || 12} × ${largo} mm`;
+  } catch {
+    /* la impresora no informa el rollo: se usa el que elija el usuario */
+  }
 }
 
 /** Abre el selector de Bluetooth del navegador. Debe llamarse desde un toque del usuario. Nunca lanza. */
@@ -149,8 +183,26 @@ export function etiquetasDeVenta(items: ItemVenta[]): Etiqueta[] {
 
 /* ---------- Diseño de la etiqueta ---------- */
 
-const PUNTOS_POR_MM = 8; // 203 dpi
-const ALTO = 96; // cabezal de la D110: 12 mm
+// El diseño se hace en una cuadrícula de 8 puntos por mm (203 dpi, 12 mm = 96 puntos) y se escala
+// a la resolución real de la impresora conectada (algunas D110 nuevas son de 300 dpi).
+const PUNTOS_POR_MM = 8;
+const ALTO = 96;
+/** Puntos por mm de la impresora conectada. */
+export const resolucion = signal<{ dpmm: number; dpi: number }>({ dpmm: 8, dpi: 203 });
+
+function lienzo(largo: number) {
+  const k = resolucion.value.dpmm / PUNTOS_POR_MM;
+  const W = Math.round(largo * PUNTOS_POR_MM);
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(largo * resolucion.value.dpmm);
+  cv.height = Math.round(ALTO * k);
+  const ctx = cv.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.scale(k, k);
+  ctx.fillStyle = '#000';
+  return { cv, ctx, W };
+}
 
 function partir(ctx: CanvasRenderingContext2D, texto: string, ancho: number, maxLineas: number): string[] | null {
   const palabras = texto.split(/\s+/).filter(Boolean);
@@ -177,14 +229,7 @@ function partir(ctx: CanvasRenderingContext2D, texto: string, ancho: number, max
  */
 export function dibujarEtiqueta(e: Etiqueta, largo = largoMm.value): HTMLCanvasElement {
   if (e.estilo === 'codigo' && e.codigo) return dibujarCodigo(e, largo);
-  const W = Math.round(largo * PUNTOS_POR_MM);
-  const cv = document.createElement('canvas');
-  cv.width = W;
-  cv.height = ALTO;
-  const ctx = cv.getContext('2d')!;
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, W, ALTO);
-  ctx.fillStyle = '#000';
+  const { cv, ctx, W } = lienzo(largo);
   ctx.textBaseline = 'alphabetic';
 
   const mx = 12; // margen lateral (~1.5 mm)
@@ -260,14 +305,7 @@ function textoEnCaja(ctx: CanvasRenderingContext2D, texto: string, x: number, to
  *   número grande con el nombre abajo           (22 mm)
  */
 function dibujarCodigo(e: Etiqueta, largo: number): HTMLCanvasElement {
-  const W = Math.round(largo * PUNTOS_POR_MM);
-  const cv = document.createElement('canvas');
-  cv.width = W;
-  cv.height = ALTO;
-  const ctx = cv.getContext('2d')!;
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, W, ALTO);
-  ctx.fillStyle = '#000';
+  const { cv, ctx, W } = lienzo(largo);
   const mx = 12;
   const num = String(e.codigo);
   const nombre = e.nombre.trim().toUpperCase();
