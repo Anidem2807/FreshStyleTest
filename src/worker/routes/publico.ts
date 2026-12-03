@@ -15,6 +15,10 @@ publico.get('/salud', (c) =>
       llavePublica: Boolean(c.env.SUPABASE_ANON_KEY),
       llaveServicio: Boolean(c.env.SUPABASE_SERVICE_ROLE_KEY),
       correo: Boolean(c.env.RESEND_API_KEY),
+      whatsapp: {
+        envio: Boolean(c.env.WHATSAPP_TOKEN && c.env.WHATSAPP_PHONE_ID),
+        webhook: Boolean(c.env.WHATSAPP_APP_SECRET && c.env.WHATSAPP_VERIFY_TOKEN),
+      },
       mercadoPago: {
         token: Boolean(c.env.MP_ACCESS_TOKEN),
         llavePublica: Boolean(c.env.MP_PUBLIC_KEY),

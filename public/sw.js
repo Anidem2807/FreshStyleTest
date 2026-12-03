@@ -21,7 +21,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
 
-  if (req.mode === 'navigate') {
+  if (req.mode === 'navigate' && !url.pathname.endsWith('.html')) { // páginas sueltas (privacidad) no reemplazan la app
     e.respondWith(
       fetch(req)
         .then((res) => {

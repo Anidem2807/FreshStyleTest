@@ -25,4 +25,5 @@
   "observability": { "enabled": true }
   // Secretos (no van aquí): SUPABASE_SERVICE_ROLE_KEY (llave secreta sb_secret_…), RESEND_API_KEY
   //   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+  // WhatsApp (opcionales, ver docs/WHATSAPP.md): WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN
 }

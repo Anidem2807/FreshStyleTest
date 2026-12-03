@@ -13,6 +13,11 @@ export interface Env {
   MP_ACCESS_TOKEN?: string;
   MP_PUBLIC_KEY?: string;
   MP_WEBHOOK_SECRET?: string;
+  // WhatsApp Cloud API de Meta (secretos). Sin token ni número no se envía nada y todo sigue por correo.
+  WHATSAPP_TOKEN?: string; // token permanente de un usuario del sistema
+  WHATSAPP_PHONE_ID?: string; // identificador del número de teléfono (no el número)
+  WHATSAPP_APP_SECRET?: string; // clave secreta de la app: valida que los avisos vengan de Meta
+  WHATSAPP_VERIFY_TOKEN?: string; // palabra que inventas y pegas igual en Meta al registrar el webhook
 }
 
 export type AppEnv = { Bindings: Env; Variables: { perfil: Perfil } };

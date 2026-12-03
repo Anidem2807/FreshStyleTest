@@ -9,6 +9,7 @@ export interface DatosCita {
   fin: string;
   cliente: string;
   email: string | null;
+  telefono?: string | null; // 10 dígitos; para WhatsApp
   servicio: string;
   precio: number;
   direccion: string;

@@ -11,6 +11,7 @@ import { barberia } from './routes/barberia';
 import { inventario } from './routes/inventario';
 import { finanzas } from './routes/finanzas';
 import { pagos } from './routes/pagos';
+import { whatsapp } from './routes/whatsapp';
 
 export const app = new Hono<AppEnv>().basePath('/api');
 
@@ -24,6 +25,7 @@ app.route('/', barberia);
 app.route('/', inventario);
 app.route('/', finanzas);
 app.route('/', pagos);
+app.route('/', whatsapp);
 app.route('/', demo);
 
 app.notFound((c) => c.json({ error: 'No encontrado' }, 404));

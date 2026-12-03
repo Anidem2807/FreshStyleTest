@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv, Env } from '../env';
 import { requiere } from '../lib/auth';
 import { anotar } from '../lib/bitacora';
-import { correoConfirmacion } from '../lib/correos';
+import { avisarConfirmacion } from '../lib/avisos';
 import { crearPreferencia, cuentaMp, firmaValida, leerPago, montoAnticipo, mpConfigurado } from '../lib/mercadopago';
 import { supabaseAdmin } from '../lib/supabase';
 
@@ -182,14 +182,14 @@ export async function aplicarPago(env: Env, sb: SupabaseClient, mpId: string) {
   if (estado === 'aprobado' && pago.estado !== 'aprobado' && pago.cita_id) {
     // Confirma la cita. Si se había liberado por tiempo y el hueco sigue libre, la recupera.
     const { data: cita } = await sb.from('citas')
-      .select('id, token, inicio, fin, estado, precio, correo_confirmacion_en, servicios(nombre), clientes(nombre, email)').eq('id', pago.cita_id).maybeSingle();
+      .select('id, token, inicio, fin, estado, precio, correo_confirmacion_en, servicios(nombre), clientes(nombre, email, telefono)').eq('id', pago.cita_id).maybeSingle();
     if (cita && ['pendiente', 'cancelada'].includes(cita.estado)) {
       const { error } = await sb.from('citas').update({ estado: 'confirmada', cancelada_por: null }).eq('id', cita.id);
       if (!error && !cita.correo_confirmacion_en) {
         const s = cita.servicios as unknown as { nombre: string };
-        const cl = cita.clientes as unknown as { nombre: string; email: string | null };
+        const cl = cita.clientes as unknown as { nombre: string; email: string | null; telefono: string };
         const { data: suc } = await sb.from('sucursales').select('direccion').limit(1).maybeSingle();
-        const ok = await correoConfirmacion(env, { confirmada: true, token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cl.nombre, email: cl.email, servicio: s.nombre, precio: Number(cita.precio), direccion: suc?.direccion ?? 'Renew Style' }).catch(() => false);
+        const { alguno: ok } = await avisarConfirmacion(env, { confirmada: true, token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cl.nombre, email: cl.email, telefono: cl.telefono, servicio: s.nombre, precio: Number(cita.precio), direccion: suc?.direccion ?? 'Renew Style' });
         if (ok) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', cita.id);
       }
     }

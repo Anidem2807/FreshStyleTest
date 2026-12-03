@@ -3,7 +3,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv, Env } from '../env';
 import { requiere } from '../lib/auth';
 import { supabaseAdmin } from '../lib/supabase';
-import { correoCancelacion, correoConfirmacion, correoEncuesta, correoRecordatorio, correoRegreso, type DatosCita } from '../lib/correos';
+import { correoEncuesta, correoRegreso, type DatosCita } from '../lib/correos';
+import { avisarCancelacion, avisarConfirmacion, avisarRecordatorio } from '../lib/avisos';
+import { waConfigurado } from '../lib/whatsapp';
 import { DIAS_AGENDA, HORA_VALIDA, correoValido, diaSemana, horariosLibres, sumarDias, turnosDelDia, type Descanso, type HorarioDia, type Rango } from '../../shared/agenda';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { normalizarTelefono } from '../../shared/telefono';
@@ -166,7 +168,7 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
     if (e2.code === '23P01') return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409 } as const; // choque de citas
     throw new Error(e2.message);
   }
-  const datos: DatosCita = { token: cita.token, inicio: inicio.toISOString(), fin: fin.toISOString(), cliente: nombre, email, servicio: s.nombre, precio: Number(s.precio), direccion: await direccion(sb) };
+  const datos: DatosCita = { token: cita.token, inicio: inicio.toISOString(), fin: fin.toISOString(), cliente: nombre, email, telefono, servicio: s.nombre, precio: Number(s.precio), direccion: await direccion(sb) };
   return { cita, datos } as const;
 }
 
@@ -185,9 +187,9 @@ agenda.post('/citas', async (c) => {
   // Con anticipo activo, el correo de confirmación sale cuando Mercado Pago avisa que se pagó.
   const anticipo = await iniciarAnticipo(c.env, sb, r.cita, r.datos).catch(() => null);
   if (anticipo) return c.json({ token: r.cita.token, pago_url: anticipo.url, anticipo: anticipo.monto, vence: anticipo.vence }, 201);
-  const enviado = await correoConfirmacion(c.env, r.datos).catch(() => false);
-  if (enviado) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', r.cita.id);
-  return c.json({ token: r.cita.token, correo: enviado }, 201);
+  const enviado = await avisarConfirmacion(c.env, r.datos);
+  if (enviado.alguno) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', r.cita.id);
+  return c.json({ token: r.cita.token, correo: enviado.correo, whatsapp: enviado.whatsapp }, 201);
 });
 
 const SELECT_CITA = 'id, token, inicio, fin, estado, precio, notas, origen, servicio_id, cliente_id, servicios(nombre, duracion_min), clientes(nombre, telefono, email, sin_correos)';
@@ -246,22 +248,32 @@ agenda.post('/citas/token/:token/baja', async (c) => {
   return c.json({ ok: true });
 });
 
-agenda.post('/citas/token/:token/:accion{confirmar|cancelar}', async (c) => {
-  const sb = supabaseAdmin(c.env);
-  const cita = await citaPorToken(sb, c.req.param('token'));
-  if (!cita) return c.json({ error: 'No encontramos esa cita' }, 404);
-  if (!ACTIVAS.includes(cita.estado)) return c.json({ error: 'Esta cita ya no está activa', estado: cita.estado }, 409);
-  if (Date.parse(cita.inicio) < Date.now()) return c.json({ error: 'Esta cita ya pasó' }, 409);
-  const cambio = c.req.param('accion') === 'confirmar' ? { estado: 'confirmada' } : { estado: 'cancelada', cancelada_por: 'cliente' };
+/**
+ * El cliente confirma o cancela su cita (botón del correo, de la página o de WhatsApp).
+ * `telefono` (10 dígitos) solo lo pasa WhatsApp: la cita debe ser de ese número.
+ */
+export async function accionDelCliente(env: Env, sb: SupabaseClient, token: string, accion: 'confirmar' | 'cancelar', telefono?: string) {
+  const cita = await citaPorToken(sb, token);
+  if (!cita || (telefono !== undefined && cita.clientes.telefono !== telefono)) return { error: 'No encontramos esa cita', status: 404 } as const;
+  if (!ACTIVAS.includes(cita.estado)) return { error: 'Esta cita ya no está activa', status: 409, estado: cita.estado } as const;
+  if (Date.parse(cita.inicio) < Date.now()) return { error: 'Esta cita ya pasó', status: 409 } as const;
+  const cambio = accion === 'confirmar' ? { estado: 'confirmada' } : { estado: 'cancelada', cancelada_por: 'cliente' };
   // Con anticipo pendiente, la cita se confirma al pagar (no con el botón).
   const anticipo = (await pagosDeCitas(sb, [cita.id])).get(cita.id);
-  if (cambio.estado === 'confirmada' && anticipo?.estado === 'pendiente') return c.json({ error: 'Paga tu anticipo para confirmar la cita' }, 409);
+  if (cambio.estado === 'confirmada' && anticipo?.estado === 'pendiente') return { error: 'Paga tu anticipo para confirmar la cita', status: 409, token: cita.token } as const;
   const { error } = await sb.from('citas').update(cambio).eq('id', cita.id);
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) throw new Error(error.message);
   if (cambio.estado === 'cancelada' && anticipo?.estado === 'pendiente')
     await sb.from('pagos').update({ estado: 'cancelado', actualizado: new Date().toISOString() }).eq('cita_id', cita.id).eq('estado', 'pendiente');
-  if (cambio.estado === 'cancelada') despues(c, avisarEspera(c.env, diaEn(new Date(cita.inicio), c.env.ZONA_HORARIA)));
-  return c.json({ estado: cambio.estado });
+  const espera = cambio.estado === 'cancelada' ? avisarEspera(env, diaEn(new Date(cita.inicio), env.ZONA_HORARIA)) : null;
+  return { estado: cambio.estado, cita, espera } as const;
+}
+
+agenda.post('/citas/token/:token/:accion{confirmar|cancelar}', async (c) => {
+  const r = await accionDelCliente(c.env, supabaseAdmin(c.env), c.req.param('token'), c.req.param('accion') as 'confirmar' | 'cancelar');
+  if ('error' in r) return c.json({ error: r.error, ...('estado' in r ? { estado: r.estado } : {}) }, r.status);
+  if (r.espera) despues(c, r.espera);
+  return c.json({ estado: r.estado });
 });
 
 // ---------------------------------------------------------------- Panel del barbero
@@ -309,11 +321,9 @@ agenda.post('/agenda/citas', panel, async (c) => {
   const sb = supabaseAdmin(c.env);
   const r = await crearCita(c.env, sb, await c.req.json<Reserva>().catch(() => ({}) as Reserva), 'panel');
   if ('error' in r) return c.json({ error: r.error }, r.status);
-  if (r.datos.email) {
-    const enviado = await correoConfirmacion(c.env, r.datos).catch(() => false);
-    if (enviado) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', r.cita.id);
-  }
-  return c.json({ token: r.cita.token }, 201);
+  const enviado = await avisarConfirmacion(c.env, r.datos);
+  if (enviado.alguno) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', r.cita.id);
+  return c.json({ token: r.cita.token, correo: enviado.correo, whatsapp: enviado.whatsapp }, 201);
 });
 
 const ESTADOS = ['pendiente', 'confirmada', 'cancelada', 'completada', 'no_asistio'];
@@ -359,10 +369,7 @@ agenda.patch('/agenda/citas/:id', panel, async (c) => {
   else if (cita.estado === 'completada' || cita.estado === 'no_asistio') await sb.from('cobros').delete().eq('cita_id', cita.id); // se corrigió el estado
   // Avisar al cliente si el barbero cancela una cita futura.
   if (estado === 'cancelada' && ACTIVAS.includes(cita.estado) && Date.parse(cita.inicio) > Date.now()) {
-    await correoCancelacion(c.env, {
-      token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cita.clientes.nombre, email: cita.clientes.email,
-      servicio: cita.servicios.nombre, precio: Number(cita.precio), direccion: await direccion(sb),
-    }).catch(() => false);
+    await avisarCancelacion(c.env, datosDe(cita, await direccion(sb)));
     despues(c, avisarEspera(c.env, diaEn(new Date(cita.inicio), c.env.ZONA_HORARIA)));
   }
   return c.json({ ok: true });
@@ -536,7 +543,7 @@ function validarServicio(b: Record<string, unknown>, nuevo: boolean): Record<str
 
 const datosDe = (cita: CitaFila, dir: string): DatosCita => ({
   token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cita.clientes.nombre, email: cita.clientes.email,
-  servicio: cita.servicios.nombre, precio: Number(cita.precio), direccion: dir,
+  telefono: cita.clientes.telefono, servicio: cita.servicios.nombre, precio: Number(cita.precio), direccion: dir,
 });
 
 /** Recordatorio a las citas que empiezan en las próximas 3 horas y aún no lo tienen. */
@@ -553,9 +560,10 @@ export async function enviarRecordatorios(env: Env, ahora = new Date()) {
   const dir = await direccion(sb);
   let enviados = 0;
   for (const cita of (data ?? []) as unknown as (CitaFila & { creado: string })[]) {
-    // Si reservó hace menos de 3 horas o pidió no recibir correos, basta con la confirmación.
-    const omitir = Date.parse(cita.inicio) - Date.parse(cita.creado) < 3 * 3600e3 || cita.clientes.sin_correos || !cita.clientes.email;
-    const ok = omitir ? false : await correoRecordatorio(env, datosDe(cita, dir)).catch(() => false);
+    // Si reservó hace menos de 3 horas o pidió no recibir avisos, basta con la confirmación.
+    // Sin correo igual le llega por WhatsApp (si está configurado).
+    const omitir = Date.parse(cita.inicio) - Date.parse(cita.creado) < 3 * 3600e3 || cita.clientes.sin_correos || (!cita.clientes.email && !waConfigurado(env));
+    const ok = omitir ? false : await avisarRecordatorio(env, datosDe(cita, dir), Boolean(cita.clientes.email));
     if (ok || omitir) await sb.from('citas').update({ recordatorio_en: ahora.toISOString() }).eq('id', cita.id);
     if (ok) enviados++;
   }
