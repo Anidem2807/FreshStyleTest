@@ -67,7 +67,7 @@ export function Clientes() {
       const r = await fetch('/api/agenda/clientes/exportar', { headers: { Authorization: `Bearer ${sesion.value?.access_token ?? ''}` } });
       if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || 'No se pudo exportar');
       const url = URL.createObjectURL(await r.blob());
-      const a = Object.assign(document.createElement('a'), { href: url, download: 'snoopstyle-clientes.csv' });
+      const a = Object.assign(document.createElement('a'), { href: url, download: 'somosstyle-clientes.csv' });
       document.body.append(a);
       a.click();
       a.remove();

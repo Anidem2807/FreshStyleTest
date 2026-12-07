@@ -1,12 +1,12 @@
 // Identidad: tres marcas con la misma línea visual que el letrero original de FreshStyle
 // (letra gótica moderna, flores de lis a los lados y fondo de brasa).
-//   SnoopStyle → la plataforma (paraguas) · FreshStyle → perfumería · RenewStyle → barbería
+//   Somos Style → la plataforma (paraguas) · FreshStyle → perfumería · RenewStyle → barbería
 import type { ComponentChildren } from 'preact';
 
-export type Variante = 'snoop' | 'fresh' | 'renew';
+export type Variante = 'somos' | 'fresh' | 'renew';
 
 export const MARCAS: Record<Variante, { nombre: string; giro: string }> = {
-  snoop: { nombre: 'snoop style', giro: 'barbería · perfumería' },
+  somos: { nombre: 'somos style', giro: 'barbería · perfumería' },
   fresh: { nombre: 'fresh style', giro: 'perfumería' },
   renew: { nombre: 'renew style', giro: 'barbería' },
 };

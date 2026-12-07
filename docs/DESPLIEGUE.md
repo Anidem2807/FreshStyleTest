@@ -1,4 +1,4 @@
-# Despliegue de SNOOPSTYLE
+# Despliegue de Somos Style
 
 Todo usa planes gratuitos. Tiempo total la primera vez: unos 30 minutos.
 Orden: **Supabase → Cloudflare → primer administrador → Resend** (Resend se necesita hasta la Fase 2).

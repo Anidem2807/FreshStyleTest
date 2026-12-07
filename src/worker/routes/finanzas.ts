@@ -204,7 +204,7 @@ finanzas.get('/finanzas/exportar', admin, async (c) => {
   return new Response(aCsv(filas), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="snoopstyle-${tipo}-${desde}_a_${hasta}.csv"`,
+      'Content-Disposition': `attachment; filename="somosstyle-${tipo}-${desde}_a_${hasta}.csv"`,
       'Cache-Control': 'no-store',
     },
   });

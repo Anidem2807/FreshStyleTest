@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Plataforma SNOOPSTYLE: punto de venta FreshStyle y agenda de Renew Style",
+  "description": "Plataforma Somos Style: punto de venta FreshStyle y agenda de Renew Style",
   "scripts": {
     "dev": "concurrently -k -n api,web \"wrangler dev --port 8787\" \"vite\"",
     "dev:web": "vite",

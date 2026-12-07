@@ -1,4 +1,4 @@
-# WhatsApp en SNOOPSTYLE
+# WhatsApp en Somos Style
 
 La agenda de Renew Style manda avisos por **WhatsApp Cloud API de Meta** (directo, sin Twilio) y sigue mandando correo con Resend.
 

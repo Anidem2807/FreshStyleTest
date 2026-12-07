@@ -34,7 +34,7 @@ export function Entrar() {
     <main class="pantalla sin-nav">
       <Barra titulo="Acceso del equipo" atras="/" />
       <div class="contenido entra" style="max-width:440px">
-        <p style="text-align:center;margin:8px 0 24px"><Marca v="snoop" /></p>
+        <p style="text-align:center;margin:8px 0 24px"><Marca v="somos" /></p>
         <form class="form" onSubmit={enviar} aria-describedby={error ? 'err' : undefined}>
           <label class="campo">
             <span>Correo</span>

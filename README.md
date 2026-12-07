@@ -1,4 +1,4 @@
-# SNOOPSTYLE
+# Somos Style
 
 Una sola plataforma para la barbería **Renew Style** y la perfumería **FreshStyle**:
 punto de venta de perfumes, agenda de citas, inventario por mililitros, paquetes y finanzas.

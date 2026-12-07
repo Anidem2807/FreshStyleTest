@@ -8,7 +8,7 @@ import { toast } from './toast';
 // Compartir el catálogo o la reserva: QR para enseñarlo en el tianguis, enlace para copiar,
 // compartir nativo del teléfono y un PNG listo para imprimir.
 export const DESTINOS: Record<'inicio' | 'catalogo' | 'reservar', { ruta: string; marca: Variante; titulo: string; corto: string; texto: string }> = {
-  inicio: { ruta: '/', marca: 'snoop', titulo: 'SnoopStyle', corto: 'Todo', texto: 'Escanea: reserva tu corte o arma tu pedido de perfumes' },
+  inicio: { ruta: '/', marca: 'somos', titulo: 'Somos Style', corto: 'Todo', texto: 'Escanea: reserva tu corte o arma tu pedido de perfumes' },
   catalogo: { ruta: '/catalogo', marca: 'fresh', titulo: 'Catálogo de perfumes', corto: 'Perfumes', texto: 'Escanea y arma tu pedido de perfumes FreshStyle' },
   reservar: { ruta: '/reservar', marca: 'renew', titulo: 'Reserva tu cita', corto: 'Citas', texto: 'Escanea y aparta tu corte en RenewStyle' },
 };

@@ -1,4 +1,4 @@
-/* SNOOPSTYLE · identidad: letra gótica, flores de lis y brasa (del letrero original de FreshStyle). */
+/* Somos Style · identidad: letra gótica, flores de lis y brasa (del letrero original de FreshStyle). */
 :root {
   --brasa: #f2894a;
   --brasa-fondo: #f2894a;
@@ -43,10 +43,10 @@
 .logo.mediana { font-size: 2.25rem; }
 .logo.grande { font-size: clamp(2.2rem, 10.5vw, 3.6rem); }
 
-.v-snoop { --acento: var(--primary); }
+.v-somos { --acento: var(--primary); }
 .v-fresh { --acento: var(--brasa); }
 .v-renew { --acento: var(--primary); }
-.v-snoop .lis { fill: color-mix(in srgb, var(--primary) 55%, var(--brasa)); }
+.v-somos .lis { fill: color-mix(in srgb, var(--primary) 55%, var(--brasa)); }
 
 /* ---------- Banda sobre brasa (siempre oscura, como el letrero) ---------- */
 .banda-marca {

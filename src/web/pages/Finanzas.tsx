@@ -223,7 +223,7 @@ function Exportar({ inicio, fin }: { inicio: string; fin: string }) {
       const r = await fetch(`/api/finanzas/exportar?tipo=${tipo}&desde=${desde}&hasta=${hasta}`, { headers: { Authorization: `Bearer ${sesion.value?.access_token ?? ''}` } });
       if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || 'No se pudo exportar');
       const url = URL.createObjectURL(await r.blob());
-      const a = Object.assign(document.createElement('a'), { href: url, download: `snoopstyle-${tipo}-${desde}_a_${hasta}.csv` });
+      const a = Object.assign(document.createElement('a'), { href: url, download: `somosstyle-${tipo}-${desde}_a_${hasta}.csv` });
       document.body.append(a);
       a.click();
       a.remove();

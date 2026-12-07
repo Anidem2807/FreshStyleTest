@@ -11,8 +11,8 @@ export function Inicio() {
     <main class="pantalla sin-nav">
       <div class="contenido entra" style="padding-top:calc(24px + var(--safe-t))">
         <header style="margin:8px 0 20px">
-          <h1 class="sr">SnoopStyle</h1>
-          <Banda v="snoop"><p>Barbería RenewStyle · Perfumería FreshStyle</p></Banda>
+          <h1 class="sr">Somos Style</h1>
+          <Banda v="somos"><p>Barbería RenewStyle · Perfumería FreshStyle</p></Banda>
         </header>
         <nav class="portada" aria-label="Elige">
           <a class="grande barberia tocable" href="/reservar">

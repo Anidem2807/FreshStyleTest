@@ -1,5 +1,5 @@
 {
-  // Cloudflare Worker de SNOOPSTYLE: sirve la app (assets) y la API (/api/*).
+  // Cloudflare Worker de Somos Style: sirve la app (assets) y la API (/api/*).
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "snoopstyle",
   "main": "src/worker/index.ts",

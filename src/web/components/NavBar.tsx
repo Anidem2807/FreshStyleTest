@@ -57,7 +57,7 @@ export function NavBar() {
   return (
     <>
       <nav class="nav-bar" aria-label="Secciones">
-        <a href="/equipo" class="nav-marca" aria-label="SnoopStyle, inicio"><Marca v="snoop" tam="chica" giro={false} /></a>
+        <a href="/equipo" class="nav-marca" aria-label="Somos Style, inicio"><Marca v="somos" tam="chica" giro={false} /></a>
         {destinos.map((d) => (
           <a key={d.href} href={d.href} class={`tocable ${d.extra ? 'extra' : ''}`} aria-current={actual(d.href) ? 'page' : undefined} aria-keyshortcuts={d.tecla}>
             <span class="ind">

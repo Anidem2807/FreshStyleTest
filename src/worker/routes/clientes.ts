@@ -78,7 +78,7 @@ clientes.get('/agenda/clientes/exportar', panel, async (c) => {
   ];
   await anotar(sb, c.get('perfil'), 'clientes.exportar', { filas: lista.length });
   return new Response(aCsv(filas), {
-    headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="snoopstyle-clientes.csv"', 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="somosstyle-clientes.csv"', 'Cache-Control': 'no-store' },
   });
 });
 

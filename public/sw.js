@@ -1,4 +1,4 @@
-// Service worker de SNOOPSTYLE: la app abre sin señal (tianguis) y las fotos quedan en caché.
+// Service worker de Somos Style: la app abre sin señal (tianguis) y las fotos quedan en caché.
 // - Páginas: red primero, caché si no hay señal.
 // - Archivos de la app (/assets, con hash) y fotos: caché primero.
 // - API: nunca se guarda aquí (el catálogo y las ventas pendientes ya viven en el teléfono).
