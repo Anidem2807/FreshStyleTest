@@ -114,6 +114,9 @@ whatsapp.post('/whatsapp/conectar', requiere('admin'), async (c) => {
   if (!waba && dado) waba = dado; // ID que pegó el admin
   if (!waba) return c.json({ ok: false, error: 'No encontré la cuenta del número. Pega el ID de la cuenta de WhatsApp Business y vuelve a intentar.', pasos });
   pasos.waba = waba;
+  // Cómo ve Meta el número que usa el Worker y a dónde manda sus avisos.
+  const num = await g(`${env.WHATSAPP_PHONE_ID}?fields=display_phone_number,verified_name,status,webhook_configuration`);
+  pasos.numeroWorker = num.ok ? num.j : num.j.error?.message;
   const sub = await g(`${waba}/subscribed_apps`, 'POST');
   pasos.suscribir = sub.ok ? sub.j : sub.j.error;
   const lista = await g(`${waba}/subscribed_apps`);
