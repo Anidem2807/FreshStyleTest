@@ -25,7 +25,7 @@ const ESTADO: Record<string, string> = {
 export function Cita() {
   const { params, query } = useRoute();
   // Tolera basura antes del token (p. ej. "{{1}}" literal que dejó una plantilla de WhatsApp mal configurada).
-  const token = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.exec(decodeURIComponent(params.token ?? ''))?.[0] ?? params.token;
+  const token = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.exec(params.token ?? '')?.[0] ?? params.token;
   const [cita, setCita] = useState<CitaPublica | null>(null);
   const [error, setError] = useState('');
   const [preguntar, setPreguntar] = useState(false);
