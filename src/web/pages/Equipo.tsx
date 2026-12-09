@@ -116,12 +116,13 @@ function DatosDemo() {
 function ConectarWhatsApp() {
   const [ocupado, setOcupado] = useState(false);
   const [res, setRes] = useState<string | null>(null);
+  const [waba, setWaba] = useState('');
   async function conectar() {
     setOcupado(true);
     try {
-      const r = await api<{ ok: boolean; pasos: unknown }>('/api/whatsapp/conectar', { method: 'POST' });
+      const r = await api<{ ok: boolean; pasos: unknown }>('/api/whatsapp/conectar', { method: 'POST', json: { waba } });
       setRes(JSON.stringify(r, null, 2));
-      toast(r.ok ? 'WhatsApp conectado' : 'Meta no aceptó la conexión; mira el detalle');
+      toast(r.ok ? 'WhatsApp conectado' : 'No se pudo conectar; mira el detalle');
     } catch (e) {
       setRes((e as Error).message);
     } finally {
@@ -134,7 +135,13 @@ function ConectarWhatsApp() {
         <b>WhatsApp</b>
         <small>Conecta el número a la app de Meta para que lleguen los toques de Confirmar y Cancelar.</small>
       </span>
-      <button type="button" class="btn tonal tocable" disabled={ocupado} onClick={conectar}>{ocupado ? 'Un momento…' : 'Conectar webhook'}</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+        <label class="campo" style="flex:1;min-width:200px">
+          <span>ID de la cuenta de WhatsApp (opcional)</span>
+          <input inputMode="numeric" autocomplete="off" value={waba} onInput={(e) => setWaba(e.currentTarget.value.replace(/\D/g, ''))} />
+        </label>
+        <button type="button" class="btn tonal tocable" disabled={ocupado} onClick={conectar}>{ocupado ? 'Un momento…' : 'Conectar webhook'}</button>
+      </div>
       {res && <pre style="white-space:pre-wrap;font-size:12px;margin:0;max-height:240px;overflow:auto">{res}</pre>}
     </section>
   );

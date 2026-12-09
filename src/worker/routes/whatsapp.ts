@@ -96,6 +96,8 @@ whatsapp.post('/whatsapp/conectar', requiere('admin'), async (c) => {
     return { ok: r.ok, j };
   };
   const pasos: Record<string, unknown> = {};
+  const b = await c.req.json<{ waba?: string }>().catch(() => ({}) as { waba?: string });
+  const dado = /^\d{6,20}$/.test(String(b.waba ?? '').trim()) ? String(b.waba).trim() : null;
   // Cuentas a las que el token tiene acceso.
   const dbg = await g(`debug_token?input_token=${encodeURIComponent(env.WHATSAPP_TOKEN!)}`);
   const ids = new Set<string>();
@@ -109,7 +111,8 @@ whatsapp.post('/whatsapp/conectar', requiere('admin'), async (c) => {
     const nums = await g(`${id}/phone_numbers?fields=id,display_phone_number,verified_name`);
     if ((nums.j.data ?? []).some((n: { id: string }) => n.id === env.WHATSAPP_PHONE_ID)) { waba = id; pasos.numero = nums.j.data.find((n: { id: string }) => n.id === env.WHATSAPP_PHONE_ID); break; }
   }
-  if (!waba) return c.json({ error: 'El token no ve la cuenta del número. Asigna la cuenta de WhatsApp al usuario del sistema con control total.', pasos }, 409);
+  if (!waba && dado) waba = dado; // ID que pegó el admin
+  if (!waba) return c.json({ ok: false, error: 'No encontré la cuenta del número. Pega el ID de la cuenta de WhatsApp Business y vuelve a intentar.', pasos });
   pasos.waba = waba;
   const sub = await g(`${waba}/subscribed_apps`, 'POST');
   pasos.suscribir = sub.ok ? sub.j : sub.j.error;
