@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import type { AppEnv, Env } from '../env';
 import { supabaseAdmin } from '../lib/supabase';
-import { enviarTexto, firmaMetaValida, respuestasDe, waConfigurado } from '../lib/whatsapp';
+import { requiere } from '../lib/auth';
+import { VERSION_GRAPH, enviarTexto, firmaMetaValida, respuestasDe, waConfigurado } from '../lib/whatsapp';
 import { normalizarTelefono } from '../../shared/telefono';
 import { fechaLarga } from '../lib/correos';
 import { accionDelCliente } from './agenda';
@@ -83,3 +84,36 @@ function diagnostico(env: Env, cuerpo: unknown, firma: boolean) {
     estados: estados.map((x) => ({ estado: x.status, errores: x.errors?.map((e) => `${e.code} ${e.title}`) })),
   });
 }
+
+// Admin: conecta la cuenta de WhatsApp Business (WABA) del número a esta app (POST subscribed_apps),
+// para que Meta mande aquí los mensajes y toques de botón reales. Usa el token que ya está en el Worker.
+whatsapp.post('/whatsapp/conectar', requiere('admin'), async (c) => {
+  const env = c.env;
+  if (!waConfigurado(env)) return c.json({ error: 'Faltan WHATSAPP_TOKEN y WHATSAPP_PHONE_ID en Cloudflare' }, 409);
+  const g = async (ruta: string, metodo = 'GET') => {
+    const r = await fetch(`https://graph.facebook.com/${VERSION_GRAPH}/${ruta}`, { method: metodo, headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` } });
+    const j = (await r.json().catch(() => ({}))) as Record<string, any>;
+    return { ok: r.ok, j };
+  };
+  const pasos: Record<string, unknown> = {};
+  // Cuentas a las que el token tiene acceso.
+  const dbg = await g(`debug_token?input_token=${encodeURIComponent(env.WHATSAPP_TOKEN!)}`);
+  const ids = new Set<string>();
+  for (const sc of (dbg.j.data?.granular_scopes ?? []) as { scope: string; target_ids?: string[] }[])
+    if (sc.scope.startsWith('whatsapp_business')) (sc.target_ids ?? []).forEach((i) => ids.add(i));
+  pasos.cuentas = [...ids];
+  if (!dbg.ok) pasos.errorToken = dbg.j.error?.message;
+  // La cuenta que tiene el número configurado.
+  let waba: string | null = null;
+  for (const id of ids) {
+    const nums = await g(`${id}/phone_numbers?fields=id,display_phone_number,verified_name`);
+    if ((nums.j.data ?? []).some((n: { id: string }) => n.id === env.WHATSAPP_PHONE_ID)) { waba = id; pasos.numero = nums.j.data.find((n: { id: string }) => n.id === env.WHATSAPP_PHONE_ID); break; }
+  }
+  if (!waba) return c.json({ error: 'El token no ve la cuenta del número. Asigna la cuenta de WhatsApp al usuario del sistema con control total.', pasos }, 409);
+  pasos.waba = waba;
+  const sub = await g(`${waba}/subscribed_apps`, 'POST');
+  pasos.suscribir = sub.ok ? sub.j : sub.j.error;
+  const lista = await g(`${waba}/subscribed_apps`);
+  pasos.appsSuscritas = (lista.j.data ?? []).map((a: Record<string, any>) => a.whatsapp_business_api_data?.name ?? a.name ?? a.id);
+  return c.json({ ok: sub.ok, pasos });
+});

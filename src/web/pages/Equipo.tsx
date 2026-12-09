@@ -66,6 +66,7 @@ export function Equipo() {
           <span><b>QR para el tianguis</b><small>Portada, catálogo de perfumes o reservas, para escanear, copiar o imprimir</small></span>
           <Icono n="siguiente" />
         </button>
+        {p.rol === 'admin' && <ConectarWhatsApp />}
         {p.rol === 'admin' && <DatosDemo />}
       </div>
       <Compartir abierta={qr} onCerrar={() => setQr(false)} elegir inicial={permitidos.includes('pos') ? 'catalogo' : 'reservar'} />
@@ -107,6 +108,34 @@ function DatosDemo() {
       </div>
       <Confirmar abierta={preguntar} titulo="¿Borrar los datos de prueba?" texto="Se borran solo las ventas, citas, clientes, cobros y gastos marcados como prueba. Lo real no se toca." si="Borrar" peligro
         onRespuesta={(ok) => { setPreguntar(false); if (ok) hacer('DELETE'); }} />
+    </section>
+  );
+}
+
+/** Conecta la cuenta de WhatsApp del número a la app de Meta para recibir los toques de Confirmar / Cancelar. */
+function ConectarWhatsApp() {
+  const [ocupado, setOcupado] = useState(false);
+  const [res, setRes] = useState<string | null>(null);
+  async function conectar() {
+    setOcupado(true);
+    try {
+      const r = await api<{ ok: boolean; pasos: unknown }>('/api/whatsapp/conectar', { method: 'POST' });
+      setRes(JSON.stringify(r, null, 2));
+      toast(r.ok ? 'WhatsApp conectado' : 'Meta no aceptó la conexión; mira el detalle');
+    } catch (e) {
+      setRes((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+  return (
+    <section class="datos-demo">
+      <span>
+        <b>WhatsApp</b>
+        <small>Conecta el número a la app de Meta para que lleguen los toques de Confirmar y Cancelar.</small>
+      </span>
+      <button type="button" class="btn tonal tocable" disabled={ocupado} onClick={conectar}>{ocupado ? 'Un momento…' : 'Conectar webhook'}</button>
+      {res && <pre style="white-space:pre-wrap;font-size:12px;margin:0;max-height:240px;overflow:auto">{res}</pre>}
     </section>
   );
 }
