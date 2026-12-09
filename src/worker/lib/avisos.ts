@@ -13,8 +13,14 @@ export async function avisarConfirmacion(env: Env, d: DatosCita) {
 
 /** Recordatorio: primero WhatsApp (con botones Confirmar / Cancelar); el correo solo si WhatsApp no salió. */
 export async function avisarRecordatorio(env: Env, d: DatosCita, conCorreo = true) {
-  if (await seguro(waRecordatorio(env, d))) return true;
-  return conCorreo ? seguro(correoRecordatorio(env, d)) : false;
+  return Boolean(await avisarRecordatorioCanal(env, d, conCorreo));
+}
+
+/** Igual que avisarRecordatorio, pero dice por dónde salió: 'whatsapp', 'correo' o null. */
+export async function avisarRecordatorioCanal(env: Env, d: DatosCita, conCorreo = true): Promise<'whatsapp' | 'correo' | null> {
+  if (await seguro(waRecordatorio(env, d))) return 'whatsapp';
+  if (conCorreo && (await seguro(correoRecordatorio(env, d)))) return 'correo';
+  return null;
 }
 
 export async function avisarCancelacion(env: Env, d: DatosCita) {

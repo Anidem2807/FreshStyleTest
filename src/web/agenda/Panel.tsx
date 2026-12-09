@@ -77,9 +77,18 @@ export function AgendaPanel() {
     try {
       const cobro = e === 'completada' ? { metodo: metodoCobro, propina: Number(propina) || 0 } : undefined;
       await api(`/api/agenda/citas/${c.id}`, { method: 'PATCH', json: { estado: e, cobro } });
-      toast(e === 'cancelada' ? 'Cita cancelada. Le avisamos por correo.' : e === 'completada' ? `Atendido · cobrado ${dinero(porCobrar(c) + (Number(propina) || 0))}` : `Marcada: ${ESTADO[e]}`);
+      toast(e === 'cancelada' ? 'Cita cancelada. Le avisamos al cliente.' : e === 'completada' ? `Atendido · cobrado ${dinero(porCobrar(c) + (Number(propina) || 0))}` : `Marcada: ${ESTADO[e]}`);
       setCita(null);
       cargar();
+    } catch (err) {
+      toast((err as Error).message);
+    }
+  }
+
+  async function recordar(c: CitaPanel) {
+    try {
+      const r = await api<{ canal: string }>(`/api/agenda/citas/${c.id}/recordatorio`, { method: 'POST' });
+      toast(r.canal === 'whatsapp' ? 'Recordatorio enviado por WhatsApp' : 'WhatsApp no salió; recordatorio enviado por correo');
     } catch (err) {
       toast((err as Error).message);
     }
@@ -253,6 +262,9 @@ export function AgendaPanel() {
             <p class="muted" style="margin:0">{formatoTelefono(cita.clientes.telefono)}{cita.clientes.email ? ` · ${cita.clientes.email}` : ''}</p>
             <FichaCliente id={cita.cliente_id} />
             {cita.estado === 'pendiente' && <button type="button" class="btn tocable" onClick={() => estado(cita, 'confirmada')}>Marcar confirmada</button>}
+            {['pendiente', 'confirmada'].includes(cita.estado) && Date.parse(cita.inicio) > Date.now() && (
+              <button type="button" class="btn tonal tocable" onClick={() => recordar(cita)}><Icono n="wa" /> Enviar recordatorio</button>
+            )}
             {['pendiente', 'confirmada'].includes(cita.estado) && (
               <button type="button" class="btn tocable" style="color:var(--error)" onClick={() => setCancelar(cita)}>Cancelar cita</button>
             )}

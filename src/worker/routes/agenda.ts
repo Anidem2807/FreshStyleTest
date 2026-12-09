@@ -4,7 +4,7 @@ import type { AppEnv, Env } from '../env';
 import { requiere } from '../lib/auth';
 import { supabaseAdmin } from '../lib/supabase';
 import { correoEncuesta, correoRegreso, type DatosCita } from '../lib/correos';
-import { avisarCancelacion, avisarConfirmacion, avisarRecordatorio } from '../lib/avisos';
+import { avisarCancelacion, avisarConfirmacion, avisarRecordatorio, avisarRecordatorioCanal } from '../lib/avisos';
 import { waConfigurado } from '../lib/whatsapp';
 import { DIAS_AGENDA, HORA_VALIDA, correoValido, diaSemana, horariosLibres, sumarDias, turnosDelDia, type Descanso, type HorarioDia, type Rango } from '../../shared/agenda';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
@@ -373,6 +373,22 @@ agenda.patch('/agenda/citas/:id', panel, async (c) => {
     despues(c, avisarEspera(c.env, diaEn(new Date(cita.inicio), c.env.ZONA_HORARIA)));
   }
   return c.json({ ok: true });
+});
+
+// Mandar el recordatorio a mano (para probar o si el cliente lo pide). Primero WhatsApp; si no sale, correo.
+agenda.post('/agenda/citas/:id/recordatorio', panel, async (c) => {
+  const id = c.req.param('id');
+  if (!UUID.test(id)) return c.json({ error: 'Cita inválida' }, 400);
+  const sb = supabaseAdmin(c.env);
+  const { data } = await sb.from('citas').select(SELECT_CITA).eq('id', id).maybeSingle();
+  const cita = data as unknown as CitaFila | null;
+  if (!cita) return c.json({ error: 'No encontramos esa cita' }, 404);
+  if (!ACTIVAS.includes(cita.estado) || Date.parse(cita.inicio) < Date.now()) return c.json({ error: 'Solo se recuerdan citas activas que aún no pasan' }, 409);
+  const d = datosDe(cita, await direccion(sb));
+  const canal = (await avisarRecordatorioCanal(c.env, d, Boolean(cita.clientes.email)));
+  if (!canal) return c.json({ error: 'No se pudo enviar. Revisa que WhatsApp o el correo estén configurados.' }, 502);
+  await sb.from('citas').update({ recordatorio_en: new Date().toISOString() }).eq('id', cita.id);
+  return c.json({ canal });
 });
 
 // Ficha del cliente: visitas, faltas, gasto y notas del barbero (estilo, alergias, preferencias).
