@@ -130,4 +130,7 @@ function App() {
   );
 }
 
-render(<App />, document.getElementById('app')!);
+// El Worker deja un resumen en texto de la página para buscadores; la app lo reemplaza.
+const raiz = document.getElementById('app')!;
+raiz.textContent = '';
+render(<App />, raiz);
