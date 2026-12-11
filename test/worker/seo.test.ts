@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { paginas, domicilio } from '../../src/worker/seo';
 
-const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+// Igual que index.html: el bloque entre <!--seo--> y <!--/seo--> se reemplaza.
+const html = '<html><head>\n    <!--seo-->\n    <title>Somos Style</title>\n    <meta name="description" content="x" />\n    <!--/seo-->\n</head><body><div id="app"></div></body></html>';
 const tablas: Record<string, unknown> = {
   sucursales: { direccion: 'Marina Mazatlán 892, Zapopan, Jalisco' },
   horario_semanal: [
