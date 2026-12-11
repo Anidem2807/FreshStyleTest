@@ -12,6 +12,7 @@ import { inventario } from './routes/inventario';
 import { finanzas } from './routes/finanzas';
 import { pagos } from './routes/pagos';
 import { whatsapp } from './routes/whatsapp';
+import { paginas } from './seo';
 
 export const app = new Hono<AppEnv>().basePath('/api');
 
@@ -35,7 +36,9 @@ app.onError((err, c) => {
 });
 
 export default {
-  fetch: app.fetch,
+  // /api la atiende Hono; lo demás que llega al Worker (páginas públicas, robots, sitemap) lleva su SEO.
+  fetch: (req: Request, env: Env, ctx: ExecutionContext) =>
+    new URL(req.url).pathname.startsWith('/api/') ? app.fetch(req, env, ctx) : paginas(req, env),
   // Cron (cada 15 min): recordatorios, encuestas y "ya te toca tu corte".
   async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(tareasAgenda(env).then((r) => console.log('Agenda', JSON.stringify(r))));
