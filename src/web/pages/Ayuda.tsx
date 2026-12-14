@@ -1,4 +1,6 @@
 import { BarraPublica, Pie, useDemo } from './Portada';
+import { RECORRIDOS } from '../components/Recorrido';
+const ICONO_RECORRIDO: Record<string, string> = { hoy: 'rocket_launch', agenda: 'calendar_month', equipo: 'groups', finanzas: 'payments', avisos: 'notifications', ajustes: 'tune', perfil: 'person' };
 import { Icono } from '../components/ui';
 
 // Datos de contacto de Soft Service: se definen después (Cheke). Mientras, la sección lo dice.
@@ -44,6 +46,16 @@ export function Ayuda() {
           ))}
           <a class="boton contorno" href="/registro?demo=1"><Icono n="play_circle" /> Practicar en una demostración</a>
           <button class="boton texto" disabled={cargando} onClick={() => iniciar()}>O entrar directo a una demo ya armada</button>
+        </section>
+
+        <section class="columna mt">
+          <h2>Recorridos guiados</h2>
+          <p class="tenue" style={{ margin: 0 }}>Dentro de tu panel, cada pantalla tiene una guía corta. Sale sola la primera vez y la vuelves a ver con el botón <Icono n="help" /> de arriba. Ábrela desde aquí:</p>
+          <div class="rejilla recorridos-lista">
+            {Object.entries(RECORRIDOS).map(([id, r]) => (
+              <a class="tarjeta plana fila" href={`/panel${id === 'hoy' ? '' : `/${id}`}?guia=1`}><Icono n={ICONO_RECORRIDO[id] ?? 'help'} /><span class="crece">{r.nombre}</span><small class="tenue">{r.pasos.length} pasos</small></a>
+            ))}
+          </div>
         </section>
 
         <section class="mt">

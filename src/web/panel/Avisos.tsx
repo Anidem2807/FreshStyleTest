@@ -13,7 +13,7 @@ export function Avisos() {
   const neg = yo.value!.negocio;
   return (
     <div class="columna">
-      <h1 tabIndex={-1}>Bandeja de avisos</h1>
+      <h1 tabIndex={-1} data-tour="avisos-titulo">Bandeja de avisos</h1>
       <p class="tenue" style={{ margin: 0 }}>
         {neg.demo ? 'En la demostración nada sale de verdad: aquí ves exactamente qué correo o WhatsApp le habría llegado a cada quien. Agenda una cita desde tu página pública y vuelve aquí.' : 'Todo lo que se mandó por correo o WhatsApp, a quién y si llegó.'}
       </p>

@@ -4,7 +4,7 @@ import { GIROS, PALETAS, giroPorId } from '../../shared/giros';
 import { PLANES, DIAS_PRUEBA } from '../../shared/planes';
 import { aSlug, type Colores } from '../../shared/tipos';
 import { dinero, duracion } from '../formato';
-import { api, entrar, entrarConGoogle, iniciarSesion, cargarYo, sesion } from '../api';
+import { api, entrar, entrarConGoogle, iniciarSesion, cargarYo, sesion, metodos, cargarMetodos } from '../api';
 import { aplicarColores, paletasDesdeImagen, reducirImagen } from '../tema';
 import { Icono, Logo, MarcaSoft } from '../components/ui';
 
@@ -36,6 +36,7 @@ export function Registro() {
   // Volviendo de Google: recupera lo que ya había elegido y salta al último paso.
   useEffect(() => {
     iniciarSesion();
+    cargarMetodos();
     if (query.google !== '1') return;
     try {
       const e = JSON.parse(sessionStorage.getItem('registro') ?? 'null');
@@ -276,7 +277,7 @@ export function Registro() {
           {paso === 5 && !demo && (
             <>
               <h1 tabIndex={-1}>Crea tu cuenta</h1>
-              {conCuenta ? <p class="aviso">Usarás tu cuenta <b>{sesion.value?.user.email}</b>.</p> : (
+              {conCuenta ? <p class="aviso">Usarás tu cuenta <b>{sesion.value?.user.email}</b>.</p> : metodos.value.google && (
                 <>
                   <button type="button" class="boton contorno grande" onClick={conGoogle}>Continuar con Google</button>
                   <div class="separador"><span>o con tu correo</span></div>

@@ -22,7 +22,7 @@ export function MiPerfil() {
   return (
     <div class="columna">
       <h1 tabIndex={-1}>Mi perfil</h1>
-      <section class="tarjeta columna" style={{ justifyItems: 'start' }}>
+      <section class="tarjeta columna" style={{ justifyItems: 'start' }} data-tour="mi-enlace">
         <h3>Mi enlace personal</h3>
         <p class="tenue chico" style={{ margin: 0 }}>Tus clientes ven solo tus horarios. Si estás lleno, les mostramos a tus compañeros con lugar.</p>
         <code class="chico" style={{ wordBreak: 'break-all' }}>{url}</code>
@@ -38,7 +38,7 @@ export function MiPerfil() {
           <label class="campo crece">Correo para avisos<input type="email" value={f.correo ?? ''} onInput={set('correo')} /></label>
         </div>
       </section>
-      <section class="tarjeta columna">
+      <section class="tarjeta columna" data-tour="mis-avisos">
         <h3>Qué avisos quiero recibir</h3>
         <PreferenciasAvisos valor={f.avisos} alCambiar={(a) => setF({ ...f, avisos: a })} />
       </section>

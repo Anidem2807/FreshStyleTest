@@ -692,13 +692,13 @@ export function Agenda() {
           <p class="tenue chico" style={{ margin: 0 }}>{fechaLarga(dia)} · {activas.length} {activas.length === 1 ? 'cita' : 'citas'} · {dinero(total)}</p>
         </div>
         <div class="fila">
-          <div class="segmentado chico-seg" role="group" aria-label="Vista">
+          <div class="segmentado chico-seg" role="group" aria-label="Vista" data-tour="vista">
             <button aria-pressed={vista === 'rejilla'} onClick={() => setVista('rejilla')} aria-label="Por horas"><Icono n="calendar_view_day" /></button>
             <button aria-pressed={vista === 'lista'} onClick={() => setVista('lista')} aria-label="Lista"><Icono n="view_agenda" /></button>
           </div>
         </div>
       </div>
-      <div class="fila semana-nav" style={{ flexWrap: 'nowrap' }}>
+      <div class="fila semana-nav" style={{ flexWrap: 'nowrap' }} data-tour="semana">
         <button class="boton-icono" aria-label="Semana anterior" onClick={() => setDia(sumarDias(dia, -7))}><Icono n="chevron_left" /></button>
         <div class="dias semana-dias" role="group" aria-label="Días de la semana">
           {semanaDias.map((d) => {
@@ -717,13 +717,13 @@ export function Agenda() {
       </div>
       <div class="fila entre barra-agenda">
         {admin && profesionales.length > 1 ? (
-          <div class="chips" role="group" aria-label="Filtrar por profesional">
+          <div class="chips" role="group" aria-label="Filtrar por profesional" data-tour="filtro">
             <button class="chip" aria-pressed={!filtro} onClick={() => setFiltro(null)}>Todos</button>
             {profesionales.map((m) => <button class="chip" aria-pressed={filtro === m.id} onClick={() => setFiltro(filtro === m.id ? null : m.id)}><Avatar m={m} chico /> {corto(m.nombre)}</button>)}
           </div>
         ) : <span />}
         <div class="fila">
-          {dia === hoy && <button class="boton tonal" onClick={() => setAtender(true)}><Icono n="directions_walk" /> Atender ahora</button>}
+          {dia === hoy && <button class="boton tonal" data-tour="atender" onClick={() => setAtender(true)}><Icono n="directions_walk" /> Atender ahora</button>}
           <button class="boton contorno" onClick={() => setBloquear(true)}><Icono n="block" /> Bloquear</button>
         </div>
       </div>

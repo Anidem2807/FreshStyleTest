@@ -50,7 +50,7 @@ export function Ajustes() {
     <div class="columna">
       <h1 tabIndex={-1}>Ajustes</h1>
 
-      <section class="tarjeta columna">
+      <section class="tarjeta columna" data-tour="negocio">
         <h2>Tu negocio</h2>
         <label class="campo">Nombre<input value={n.nombre} onInput={set('nombre')} /></label>
         <label class="campo">Giro<select value={n.giro} onChange={set('giro')}>{GIROS.map((g) => <option value={g.id}>{g.nombre}</option>)}</select></label>
@@ -81,7 +81,7 @@ export function Ajustes() {
         <button class="boton" disabled={guardando} onClick={() => guardar({ colores: n.colores, logo: n.logo }, 'Apariencia guardada')}>Guardar apariencia</button>
       </section>
 
-      <section class="tarjeta columna">
+      <section class="tarjeta columna" data-tour="horario">
         <h2>Horario del negocio</h2>
         <p class="tenue chico" style={{ margin: 0 }}>Cada profesional lo usa salvo que tenga uno propio (en Equipo).</p>
         <EditorHorario valor={n.horario} alCambiar={(h) => setN({ ...n, horario: h })} />
@@ -94,7 +94,7 @@ export function Ajustes() {
         <button class="boton" disabled={guardando} onClick={() => guardar({ horario: n.horario, paso_reserva: n.paso_reserva ?? 30 })}>Guardar horario</button>
       </section>
 
-      <section class="tarjeta columna">
+      <section class="tarjeta columna" data-tour="avisos-clientes">
         <h2>Avisos a tus clientes</h2>
         <label class="fila"><Interruptor checked={n.avisos_cliente.correo} onChange={(v) => setN({ ...n, avisos_cliente: { ...n.avisos_cliente, correo: v } })} etiqueta="Por correo" /> Por correo <small class="tenue">(incluido)</small></label>
         <label class="fila" style={{ opacity: plan.limites.whatsapp ? 1 : 0.6 }}>

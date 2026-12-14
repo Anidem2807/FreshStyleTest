@@ -13,6 +13,20 @@ export function supabase(): Promise<SupabaseClient> {
   return cliente;
 }
 
+/** Qué métodos de acceso están encendidos en Supabase (Google y llaves de acceso se activan en su panel). */
+export const metodos = signal<{ google: boolean; passkey: boolean }>({ google: false, passkey: false });
+let metodosPedidos = false;
+export function cargarMetodos() {
+  if (metodosPedidos) return;
+  metodosPedidos = true;
+  fetch('/api/config')
+    .then((r) => r.json() as Promise<{ supabaseUrl: string; supabaseAnonKey: string }>)
+    .then(({ supabaseUrl, supabaseAnonKey }) => fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseAnonKey } }))
+    .then((r) => r.json() as Promise<{ external?: { google?: boolean }; passkeys_enabled?: boolean }>)
+    .then((s) => (metodos.value = { google: !!s.external?.google, passkey: !!s.passkeys_enabled }))
+    .catch(() => {});
+}
+
 export const sesion = signal<Session | null | undefined>(undefined); // undefined = cargando
 export const yo = signal<{ miembro: Miembro; negocio: Negocio; negocios: { id: string; nombre: string; slug: string }[] } | null>(null);
 export const esAdmin = () => ['dueno', 'admin'].includes(yo.value?.miembro.rol ?? '');

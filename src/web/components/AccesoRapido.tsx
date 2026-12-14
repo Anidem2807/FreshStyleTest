@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
-import { entrarConGoogle, entrarConPasskey, soportaPasskey } from '../api';
+import { useEffect } from 'preact/hooks';
+import { cargarMetodos, entrarConGoogle, entrarConPasskey, metodos, soportaPasskey } from '../api';
 import { Icono, avisar } from './ui';
 
 const G = () => (
@@ -9,6 +10,9 @@ const G = () => (
 /** Botones de Google y huella / Face ID. `alEntrar` corre tras entrar con llave de acceso (Google redirige). */
 export function AccesoRapido({ destinoGoogle, alEntrar, sinPasskey }: { destinoGoogle?: string; alEntrar?: () => void; sinPasskey?: boolean }) {
   const [ocupado, setOcupado] = useState(false);
+  useEffect(cargarMetodos, []);
+  const conGoogle = metodos.value.google;
+  const conPasskey = !sinPasskey && metodos.value.passkey && soportaPasskey();
   const google = async () => {
     setOcupado(true);
     try {
@@ -29,10 +33,11 @@ export function AccesoRapido({ destinoGoogle, alEntrar, sinPasskey }: { destinoG
       setOcupado(false);
     }
   };
+  if (!conGoogle && !conPasskey) return null;
   return (
     <div class="columna">
-      <button type="button" class="boton contorno grande" disabled={ocupado} onClick={google}><G /> Continuar con Google</button>
-      {!sinPasskey && soportaPasskey() && <button type="button" class="boton contorno grande" disabled={ocupado} onClick={passkey}><Icono n="fingerprint" /> Entrar con huella o Face ID</button>}
+      {conGoogle && <button type="button" class="boton contorno grande" disabled={ocupado} onClick={google}><G /> Continuar con Google</button>}
+      {conPasskey && <button type="button" class="boton contorno grande" disabled={ocupado} onClick={passkey}><Icono n="fingerprint" /> Entrar con huella o Face ID</button>}
       <div class="separador"><span>o con tu correo</span></div>
     </div>
   );

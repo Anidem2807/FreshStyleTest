@@ -52,7 +52,7 @@ export function Finanzas() {
     <div class="columna">
       <div class="fila entre">
         <h1 tabIndex={-1} style={{ margin: 0 }}>Finanzas</h1>
-        <div class="fila">
+        <div class="fila" data-tour="mes">
           <button class="boton-icono" aria-label="Mes anterior" onClick={() => setMes(mesAnterior(mes))}><Icono n="chevron_left" /></button>
           <b>{nombreMes(mes)}</b>
           <button class="boton-icono" aria-label="Mes siguiente" onClick={() => setMes(mesSiguiente(mes))}><Icono n="chevron_right" /></button>
@@ -67,11 +67,11 @@ export function Finanzas() {
             <div class="kpi"><span class="tenue chico">Servicios cobrados</span><b>{ingresos.filter((m) => m.cita_id).length}</b></div>
           </div>
           <div class="fila">
-            <div class="dos" style={{ flex: 1, minWidth: 260 }}>
+            <div class="dos" style={{ flex: 1, minWidth: 260 }} data-tour="registrar">
               <button class="boton contorno tocable" onClick={() => setNuevo('ingreso')}><Icono n="add" /> Registrar ingreso</button>
               <button class="boton contorno tocable" onClick={() => setNuevo('gasto')}><Icono n="remove" /> Registrar gasto</button>
             </div>
-            <button class="boton texto" onClick={exportar}><Icono n="download" /> Excel / Sheets</button>
+            <button class="boton texto" data-tour="exportar" onClick={exportar}><Icono n="download" /> Excel / Sheets</button>
           </div>
           {porMiembro.size > 0 && (
             <section class="tarjeta columna">
@@ -86,7 +86,7 @@ export function Finanzas() {
             </section>
           )}
           <section class="columna">
-            <h3>Movimientos</h3>
+            <h3 data-tour="movs">Movimientos</h3>
             {!movs.length && <div class="vacio">Sin movimientos este mes. Cada cita que marques como atendida entra aquí sola.</div>}
             {[...porDia.entries()].map(([fecha, lista], i) => {
               const neto = lista.reduce((a, m) => a + (m.tipo === 'ingreso' ? m.monto : -m.monto), 0);

@@ -13,6 +13,7 @@ import { Finanzas } from './Finanzas';
 import { Ajustes } from './Ajustes';
 import { Avisos } from './Avisos';
 import { MiPerfil } from './MiPerfil';
+import { Recorrido, iniciarRecorrido } from '../components/Recorrido';
 
 function CintaDemo({ expira }: { expira: string }) {
   const [resta, setResta] = useState(() => Date.parse(expira) - Date.now());
@@ -50,6 +51,7 @@ export function Panel({ seccion }: { seccion?: string }) {
     : [['hoy', 'Hoy', 'home'], ['agenda', 'Mi agenda', 'calendar_month'], ['perfil', 'Mi perfil', 'person'], ['avisos', 'Avisos', 'notifications']];
 
   let contenido: ComponentChildren;
+  const vista = s === 'agenda' || s === 'avisos' || s === 'perfil' || (admin && ['equipo', 'finanzas', 'ajustes'].includes(s)) ? s : 'hoy';
   if (!accesoVigente(negocio)) contenido = <Vencido />;
   else if (s === 'agenda') contenido = <Agenda />;
   else if (s === 'equipo' && admin) contenido = <EquipoPagina />;
@@ -65,11 +67,13 @@ export function Panel({ seccion }: { seccion?: string }) {
       <header class="barra-sup">
         <a href="/panel" class="marca"><Logo src={negocio.logo} nombre={negocio.nombre} /><span>{negocio.nombre}</span></a>
         <span class="crece" />
-        {admin && <a class="boton-icono" href="/panel/avisos" aria-label="Bandeja de avisos"><Icono n="notifications" /></a>}
+        <button class="boton-icono" data-tour="ayuda" aria-label="Guía de esta pantalla" onClick={() => iniciarRecorrido(vista, true)}><Icono n="help" /></button>
+        {admin && <a class="boton-icono" data-tour="avisos" href="/panel/avisos" aria-label="Bandeja de avisos"><Icono n="notifications" /></a>}
         <a class="boton-icono" href={`/n/${negocio.slug}`} target="_blank" aria-label="Ver mi página pública"><Icono n="storefront" /></a>
         <button class="boton-icono" aria-label={`Salir (${miembro.nombre})`} onClick={async () => { await salir(); route('/'); }}><Icono n="logout" /></button>
       </header>
       <main class="pagina">{contenido}</main>
+      {accesoVigente(negocio) && <Recorrido seccion={vista} />}
       <nav class="nav" aria-label="Secciones">
         {nav.map(([id, t, i]) => (
           <a href={id === 'hoy' ? '/panel' : `/panel/${id}`} aria-current={s === id || (id === 'hoy' && path === '/panel') ? 'page' : undefined}>

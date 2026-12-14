@@ -230,14 +230,14 @@ export function EquipoPagina() {
   return (
     <div class="columna">
       <h1 tabIndex={-1}>Equipo y servicios</h1>
-      <div class="chips" role="tablist">
+      <div class="chips" role="tablist" data-tour="tabs">
         <button class="chip" role="tab" aria-selected={tab === 'equipo'} aria-pressed={tab === 'equipo'} onClick={() => setTab('equipo')}>Equipo</button>
         <button class="chip" role="tab" aria-selected={tab === 'servicios'} aria-pressed={tab === 'servicios'} onClick={() => setTab('servicios')}>Servicios</button>
       </div>
       {tab === 'equipo' && (
         <>
           {!equipo ? <Cargando /> : (
-            <div class="lista">
+            <div class="lista" data-tour="miembros">
               {equipo.map((m) => (
                 <button class="item tocable" onClick={() => setEditM(m)} style={{ opacity: m.activo ? 1 : 0.5 }}>
                   <Avatar m={m} />

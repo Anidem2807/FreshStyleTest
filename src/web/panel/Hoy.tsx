@@ -56,7 +56,7 @@ export function Hoy() {
         <h1 tabIndex={-1}>{query.bienvenida ? '¡Bienvenido! Tu negocio ya está en línea' : saludo}</h1>
       </div>
 
-      <div class="kpis">
+      <div class="kpis" data-tour="kpis">
         <div class="kpi"><span class="tenue chico">Citas hoy</span>{citas ? <b>{activas.length}</b> : <b class="esqueleto-txt" />}</div>
         <div class="kpi"><span class="tenue chico">Por confirmar</span>{citas ? <b>{porConfirmar}</b> : <b class="esqueleto-txt" />}</div>
         {admin && mes && <div class="kpi"><span class="tenue chico">Ingresos del mes</span><b>{dinero(mes.ingresos)}</b></div>}
@@ -66,7 +66,7 @@ export function Hoy() {
       <TarjetaInstalar />
 
       {admin && pendientes.length > 0 && !negocio.demo && (
-        <div class="tarjeta columna configurar">
+        <div class="tarjeta columna configurar" data-tour="configurar">
           <div class="fila entre"><h3 style={{ margin: 0 }}>Termina de configurar</h3><span class="tenue chico">{pasos.length - pendientes.length} de {pasos.length}</span></div>
           <div class="progreso"><div style={{ width: `${((pasos.length - pendientes.length) / pasos.length) * 100}%` }} /></div>
           {pasos.map(([ok, t, href]) => <a href={href} class={`fila paso-config${ok ? ' hecho' : ''}`}><Icono n={ok ? 'check_circle' : 'radio_button_unchecked'} lleno={ok} /> <span class="crece">{t}</span>{!ok && <Icono n="chevron_right" />}</a>)}
