@@ -64,9 +64,8 @@ export function Portada() {
             <p class="sub">Citas en línea, recordatorios por WhatsApp y las cuentas del mes en un solo lugar. Para barberías, salones, uñas, spas y consultorios.</p>
             <div class="fila mt">
               <a class="boton grande tocable" href="/registro">Crear mi negocio</a>
-              <button class="boton grande contorno tocable" disabled={cargando} onClick={() => iniciar(giroDemo)}>
-                {cargando ? 'Preparando…' : 'Probar la demo'}
-              </button>
+              <a class="boton grande contorno tocable" href={`/registro?demo=1&giro=${giroDemo}`}>Probar la demo</a>
+              <button class="boton texto" disabled={cargando} onClick={() => iniciar(giroDemo)}>{cargando ? 'Preparando…' : 'Demo rápida'}</button>
             </div>
             <p class="chico tenue mt">14 días gratis, sin tarjeta.</p>
           </div>

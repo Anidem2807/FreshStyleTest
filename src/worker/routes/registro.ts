@@ -91,7 +91,8 @@ registro.post('/registro', async (c) => {
 const NOMBRES_CLIENTES = ['Ana López', 'Carlos Ruiz', 'María Fernández', 'Jorge Hernández', 'Lucía Torres', 'Diego Ramírez', 'Sofía Morales', 'Luis Castillo', 'Valeria Méndez', 'Andrés Navarro', 'Fernanda Ríos', 'Ricardo Vega'];
 
 registro.post('/demo', async (c) => {
-  const b = await c.req.json<{ giro?: string; nombre?: string }>().catch(() => ({}) as { giro?: string; nombre?: string });
+  type Pedido = { giro?: string; negocio?: string; nombre?: string; plan?: string; colores?: Colores; logo?: string | null; servicios?: number[]; atiende?: boolean };
+  const b = await c.req.json<Pedido>().catch(() => ({}) as Pedido);
   const sb = supabaseAdmin(c.env);
   const giro = giroPorId(b.giro ?? 'barberia');
   const sufijo = crypto.randomUUID().slice(0, 6);
@@ -102,8 +103,9 @@ registro.post('/demo', async (c) => {
     console.error('demo createUser', error?.status, error?.message);
     return c.json({ error: 'No pudimos preparar la demostración. Intenta de nuevo.' }, 500);
   }
-  const nombre = (b.nombre?.trim() || `Demo ${giro.nombre.split(' ')[0]}`).slice(0, 60);
-  const neg = await crearNegocio(sb, { userId: u.user.id, nombre, slug: `demo-${sufijo}`, giro: giro.id, plan: 'premium', dueno: 'Tú (dueño)', correo, atiende: true, demo: true });
+  // La demo recorre el mismo onboarding: llegan plan, giro, nombre, colores, logo y servicios elegidos.
+  const nombre = (b.negocio?.trim() || `Demo ${giro.nombre.split(' ')[0]}`).slice(0, 60);
+  const neg = await crearNegocio(sb, { userId: u.user.id, nombre, slug: `demo-${sufijo}`, giro: giro.id, plan: b.plan ?? 'premium', colores: b.colores, logo: b.logo, servicios: b.servicios, dueno: b.nombre?.trim().slice(0, 60) || 'Tú (dueño)', correo, atiende: b.atiende !== false, demo: true });
   await sembrarDemo(sb, c.env, neg, giro.profesional);
   return c.json({ correo, password, slug: neg.slug, expira_en: neg.expira_en });
 });

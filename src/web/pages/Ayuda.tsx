@@ -42,7 +42,8 @@ export function Ayuda() {
               <div class="crece"><h3><Icono n={i} /> {t}</h3><p class="tenue" style={{ margin: 0 }}>{d}</p></div>
             </div>
           ))}
-          <button class="boton contorno" disabled={cargando} onClick={() => iniciar()}><Icono n="play_circle" /> Practicar en una demostración</button>
+          <a class="boton contorno" href="/registro?demo=1"><Icono n="play_circle" /> Practicar en una demostración</a>
+          <button class="boton texto" disabled={cargando} onClick={() => iniciar()}>O entrar directo a una demo ya armada</button>
         </section>
 
         <section class="mt">

@@ -12,9 +12,10 @@ const PASOS = ['Plan', 'Giro', 'Negocio', 'Servicios', 'Apariencia', 'Cuenta'];
 
 export function Registro() {
   const { route, query } = useLocation();
+  const demo = query.demo === '1';
   const [paso, setPaso] = useState(0);
   const [plan, setPlan] = useState(PLANES.some((p) => p.id === query.plan) ? query.plan : 'pro');
-  const [giro, setGiro] = useState('');
+  const [giro, setGiro] = useState(GIROS.some((g) => g.id === query.giro) ? query.giro : '');
   const [negocio, setNegocio] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTocado, setSlugTocado] = useState(false);
@@ -55,8 +56,8 @@ export function Registro() {
   }, [colores]);
 
   const puede = useMemo(
-    () => [!!plan, !!giro, negocio.trim().length >= 2 && libre === true, true, true, cuenta.nombre.trim().length >= 2 && /\S+@\S+\.\S+/.test(cuenta.correo) && cuenta.password.length >= 8 && acepto][paso],
-    [paso, plan, giro, negocio, libre, cuenta, acepto],
+    () => [!!plan, !!giro, negocio.trim().length >= 2 && (demo || libre === true), true, true, demo || (cuenta.nombre.trim().length >= 2 && /\S+@\S+\.\S+/.test(cuenta.correo) && cuenta.password.length >= 8 && acepto)][paso],
+    [paso, plan, giro, negocio, libre, cuenta, acepto, demo],
   );
 
   const subirLogo = async (f: File | undefined) => {
@@ -78,6 +79,19 @@ export function Registro() {
       return;
     }
     setEnviando(true);
+    if (demo) {
+      try {
+        const r = await api<{ correo: string; password: string }>('/api/demo', { method: 'POST', json: { plan, giro, negocio, nombre: cuenta.nombre, atiende, servicios, colores, logo } });
+        localStorage.removeItem('negocio');
+        await entrar(r.correo, r.password);
+        route('/panel?bienvenida=1');
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setEnviando(false);
+      }
+      return;
+    }
     try {
       await api('/api/registro', { method: 'POST', json: { plan, giro, negocio, slug, atiende, servicios, colores, logo, acepto, ...cuenta } });
       localStorage.removeItem('negocio');
@@ -95,8 +109,9 @@ export function Registro() {
       <header class="barra-sup">
         <MarcaSoft />
         <span class="crece" />
-        <span class="chico tenue">Paso {paso + 1} de {PASOS.length}</span>
+        <span class="chico tenue">{demo ? 'Demo · ' : ''}Paso {paso + 1} de {PASOS.length}</span>
       </header>
+      {demo && <div class="cinta-demo">Demostración: elige como si fuera tu negocio. Al final entras al panel con citas de ejemplo; todo se borra en 1 hora.</div>}
       <main class="pagina angosta">
         <div class="progreso mb" role="progressbar" aria-valuemin={1} aria-valuemax={PASOS.length} aria-valuenow={paso + 1} aria-label="Avance del registro">
           <div style={{ width: `${((paso + 1) / PASOS.length) * 100}%` }} />
@@ -146,7 +161,7 @@ export function Registro() {
                 Nombre del negocio
                 <input value={negocio} onInput={(e) => setNegocio((e.target as HTMLInputElement).value)} placeholder={g.id === 'barberia' ? 'Barbershop Zapopan' : 'Mi negocio'} required autocomplete="organization" maxLength={60} />
               </label>
-              <label class="campo">
+              {!demo && <label class="campo">
                 Dirección de tu página
                 <div class="fila" style={{ flexWrap: 'nowrap' }}>
                   <input value={slug} onInput={(e) => { setSlugTocado(true); setSlug(aSlug((e.target as HTMLInputElement).value)); }} aria-describedby="slug-ayuda" required />
@@ -154,7 +169,7 @@ export function Registro() {
                 <small id="slug-ayuda">
                   {slug ? <>Tu página: <b>{location.host}/n/{slug}</b> {libre === true && '✓ disponible'}{libre === false && <span class="error"> ocupada, prueba otra</span>}</> : 'Solo letras, números y guiones.'}
                 </small>
-              </label>
+              </label>}
               <label class="opcion">
                 <input type="checkbox" checked={atiende} onChange={(e) => setAtiende((e.target as HTMLInputElement).checked)} />
                 <span>
@@ -226,7 +241,18 @@ export function Registro() {
             </>
           )}
 
-          {paso === 5 && (
+          {paso === 5 && demo && (
+            <>
+              <h1 tabIndex={-1}>Todo listo</h1>
+              <p class="tenue">Vamos a crear <b>{negocio}</b> con tus colores, tus servicios y un equipo de ejemplo con citas de esta semana. Podrás ver la agenda, agendar desde la página pública, revisar qué avisos llegarían y jugar con las finanzas.</p>
+              <label class="campo">
+                ¿Cómo te llamas? <small>(opcional, para saludarte en el panel)</small>
+                <input value={cuenta.nombre} onInput={(e) => setCuenta({ ...cuenta, nombre: (e.target as HTMLInputElement).value })} autocomplete="name" />
+              </label>
+            </>
+          )}
+
+          {paso === 5 && !demo && (
             <>
               <h1 tabIndex={-1}>Crea tu cuenta</h1>
               <label class="campo">
@@ -259,7 +285,7 @@ export function Registro() {
           <div class="pegajoso-abajo">
             {paso > 0 ? <button type="button" class="boton texto" onClick={() => setPaso(paso - 1)}><Icono n="arrow_back" /> Atrás</button> : <a class="boton texto" href="/">Cancelar</a>}
             <button class="boton grande tocable" disabled={!puede || enviando}>
-              {paso === PASOS.length - 1 ? (enviando ? 'Creando tu negocio…' : 'Crear mi negocio') : 'Continuar'}
+              {paso === PASOS.length - 1 ? (enviando ? (demo ? 'Preparando tu demo…' : 'Creando tu negocio…') : demo ? 'Entrar a mi demo' : 'Crear mi negocio') : 'Continuar'}
             </button>
           </div>
         </form>
