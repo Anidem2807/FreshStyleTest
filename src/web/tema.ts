@@ -80,12 +80,21 @@ export async function paletasDesdeImagen(src: string): Promise<Colores[]> {
     cubos.set(k, c);
   }
   const tonos = [...cubos.values()].sort((a, z) => z.peso - a.peso).slice(0, 8).map((c) => hsl(c.r / c.n, c.g / c.n, c.b / c.n));
+  // Tonos distintos entre sí (más de 25° de diferencia o uno gris y otro no).
+  const distintos: number[][] = [];
+  for (const t of tonos) {
+    const dif = (x: number[]) => Math.min(Math.abs(x[0] - t[0]), 360 - Math.abs(x[0] - t[0]));
+    if (distintos.every((x) => dif(x) > 25 || Math.abs(x[1] - t[1]) > 0.35)) distintos.push(t);
+  }
   const paletas: Colores[] = [];
-  for (const [h, s] of tonos) {
-    const sat = Math.min(Math.max(s, 0.18), 0.55);
-    const p: Colores = { primario: deHsl(h, sat, 0.32), fondo: deHsl(h, Math.min(sat, 0.35), 0.94), acento: deHsl((h + 25) % 360, Math.min(sat + 0.1, 0.6), 0.58) };
-    if (!paletas.some((x) => x.primario === p.primario)) paletas.push(p);
-    if (paletas.length === 3) break;
+  const agregar = (p: Colores) => { if (!paletas.some((x) => x.primario === p.primario && x.acento === p.acento)) paletas.push(p); };
+  const base = (t: number[]) => Math.min(Math.max(t[1], 0.18), 0.55);
+  // 1) principal = color dominante oscurecido, acento = segundo color del logo. 2) al revés. 3) neutra cálida con el dominante de acento.
+  const [a1, a2] = [distintos[0], distintos[1] ?? [(distintos[0]?.[0] ?? 25) + 30, 0.4, 0.55]];
+  if (a1) {
+    agregar({ primario: deHsl(a1[0], base(a1), 0.3), fondo: deHsl(a1[0], Math.min(base(a1), 0.3), 0.95), acento: deHsl(a2[0], Math.min(base(a2) + 0.1, 0.65), 0.55) });
+    agregar({ primario: deHsl(a2[0], base(a2), 0.3), fondo: deHsl(a2[0], Math.min(base(a2), 0.3), 0.95), acento: deHsl(a1[0], Math.min(base(a1) + 0.1, 0.65), 0.55) });
+    agregar({ primario: deHsl(30, 0.12, 0.22), fondo: deHsl(35, 0.3, 0.95), acento: deHsl(a1[0], Math.min(base(a1) + 0.1, 0.65), 0.5) });
   }
   return paletas;
 }
