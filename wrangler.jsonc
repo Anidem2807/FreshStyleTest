@@ -1,7 +1,7 @@
 {
-  // Cloudflare Worker de Somos Style: sirve la app (assets) y la API (/api/*).
+  // Worker de Soft Service: sirve la app (assets) y la API (/api/*).
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "snoopstyle",
+  "name": "softservice",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -11,19 +11,19 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  "routes": [{ "pattern": "snoopstyle.jep.digital", "custom_domain": true }],
+  "routes": [{ "pattern": "softservice.jep.digital", "custom_domain": true }],
   "vars": {
-    "APP_URL": "https://snoopstyle.jep.digital",
-    "ZONA_HORARIA": "America/Mexico_City",
-    "CORREO_REMITENTE": "Renew Style <citas@mail.jep.digital>",
-    "SUPABASE_URL": "https://buvxggnzukzmaibmseiy.supabase.co",
-    // Llave publicable (sb_publishable_…; la app la entrega en /api/config). No es secreta.
-    "SUPABASE_ANON_KEY": "sb_publishable_CX8ZK487Pntl8iiHWQKI0g_iF8QjyuN"
+    "APP_URL": "https://softservice.jep.digital",
+    "CORREO_REMITENTE": "Soft Service <avisos@mail.jep.digital>",
+    "SUPABASE_URL": "https://jpdydojmjijnftoznybc.supabase.co",
+    // Llave publicable (no es secreta; la app la pide en /api/config).
+    "SUPABASE_ANON_KEY": "sb_publishable_GCGAhnah43yHyR0kZO8jYg_hiG38XMD"
   },
-  // Cada 15 min: recordatorios de citas, encuestas y avisos de "ya te toca tu corte".
-  "triggers": { "crons": ["*/15 * * * *"] },
+  // Cada 15 min: recordatorios y borrar demos vencidas. 9:00 UTC (3:00 CDMX): respaldo a R2.
+  "triggers": { "crons": ["*/15 * * * *", "0 9 * * *"] },
+  // Respaldo diario (descomentar cuando exista el bucket):
+  // "r2_buckets": [{ "binding": "RESPALDOS", "bucket_name": "softservice-respaldos" }],
   "observability": { "enabled": true }
-  // Secretos (no van aquí): SUPABASE_SERVICE_ROLE_KEY (llave secreta sb_secret_…), RESEND_API_KEY
-  //   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-  // WhatsApp (opcionales, ver docs/WHATSAPP.md): WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN
+  // Secretos (Settings → Variables and Secrets): SUPABASE_SERVICE_ROLE_KEY (sb_secret_…), RESEND_API_KEY,
+  // opcionales WHATSAPP_TOKEN y WHATSAPP_PHONE_ID.
 }

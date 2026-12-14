@@ -9,8 +9,7 @@
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
     "types": [
-      "vite/client",
-      "web-bluetooth"
+      "vite/client"
     ],
     "tsBuildInfoFile": "node_modules/.tmp/web.tsbuildinfo"
   },

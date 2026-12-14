@@ -1,33 +1,14 @@
 import { Hono } from 'hono';
 import type { AppEnv, Env } from './env';
 import { publico } from './routes/publico';
-import { equipo } from './routes/equipo';
-import { ventas } from './routes/ventas';
-import { catalogoAdmin } from './routes/catalogo';
-import { agenda, tareasAgenda } from './routes/agenda';
-import { clientes } from './routes/clientes';
-import { demo } from './routes/demo';
-import { barberia } from './routes/barberia';
-import { inventario } from './routes/inventario';
-import { finanzas } from './routes/finanzas';
-import { pagos } from './routes/pagos';
-import { whatsapp } from './routes/whatsapp';
+import { registro } from './routes/registro';
+import { panel } from './routes/panel';
+import { tareas } from './routes/tareas';
 
 export const app = new Hono<AppEnv>().basePath('/api');
-
 app.route('/', publico);
-app.route('/', equipo);
-app.route('/', ventas);
-app.route('/', catalogoAdmin);
-app.route('/', clientes); // antes que agenda: /agenda/clientes/exportar
-app.route('/', agenda);
-app.route('/', barberia);
-app.route('/', inventario);
-app.route('/', finanzas);
-app.route('/', pagos);
-app.route('/', whatsapp);
-app.route('/', demo);
-
+app.route('/', registro);
+app.route('/', panel);
 app.notFound((c) => c.json({ error: 'No encontrado' }, 404));
 app.onError((err, c) => {
   console.error(err);
@@ -35,9 +16,20 @@ app.onError((err, c) => {
 });
 
 export default {
-  fetch: app.fetch,
-  // Cron (cada 15 min): recordatorios, encuestas y "ya te toca tu corte".
-  async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(tareasAgenda(env).then((r) => console.log('Agenda', JSON.stringify(r))));
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    // Subdominio por negocio: barberia-zapopan.<DOMINIO_BASE>/ abre su página de reservas.
+    const base = env.DOMINIO_BASE;
+    if (base && url.hostname.endsWith(`.${base}`) && !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/assets/')) {
+      const slug = url.hostname.slice(0, -base.length - 1);
+      if (slug && slug !== 'www' && (url.pathname === '/' || !url.pathname.includes('.'))) {
+        const destino = new URL(`/n/${slug}${url.pathname === '/' ? '' : url.pathname}`, url);
+        return env.ASSETS.fetch(new Request(new URL('/', destino), req));
+      }
+    }
+    return app.fetch(req, env, ctx);
+  },
+  async scheduled(e, env, ctx) {
+    ctx.waitUntil(tareas(env, e.cron).then((r) => console.log('Tareas', JSON.stringify(r))));
   },
 } satisfies ExportedHandler<Env>;

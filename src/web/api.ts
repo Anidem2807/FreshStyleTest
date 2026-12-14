@@ -1,51 +1,62 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { signal } from '@preact/signals';
-import type { Perfil } from '../shared/tipos';
+import type { Miembro, Negocio } from '../shared/tipos';
 
 let cliente: Promise<SupabaseClient> | null = null;
 
-/** Cliente de Supabase del navegador: solo para iniciar sesión. Los datos van por /api. */
+/** Supabase en el navegador: solo para la sesión. Los datos van por /api. */
 export function supabase(): Promise<SupabaseClient> {
-  // Se carga aparte para que las páginas públicas (catálogo, reservas) no descarguen Supabase.
   cliente ??= Promise.all([
     import('@supabase/supabase-js'),
     fetch('/api/config').then((r) => r.json() as Promise<{ supabaseUrl: string; supabaseAnonKey: string }>),
-  ]).then(([{ createClient }, { supabaseUrl, supabaseAnonKey }]) => {
-    if (!supabaseUrl || !supabaseAnonKey) throw new Error('El servidor no tiene configurado Supabase');
-    return createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
-  });
+  ]).then(([{ createClient }, { supabaseUrl, supabaseAnonKey }]) => createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } }));
   return cliente;
 }
 
 export const sesion = signal<Session | null | undefined>(undefined); // undefined = cargando
-export const perfil = signal<Perfil | null>(null);
+export const yo = signal<{ miembro: Miembro; negocio: Negocio; negocios: { id: string; nombre: string; slug: string }[] } | null>(null);
+export const esAdmin = () => ['dueno', 'admin'].includes(yo.value?.miembro.rol ?? '');
 
-export async function iniciarSesion() {
+let iniciada: Promise<void> | null = null;
+export function iniciarSesion() {
+  iniciada ??= (async () => {
+    try {
+      const sb = await supabase();
+      const { data } = await sb.auth.getSession();
+      sesion.value = data.session;
+      sb.auth.onAuthStateChange((_e, s) => {
+        sesion.value = s;
+        if (!s) yo.value = null;
+      });
+      if (data.session) await cargarYo();
+    } catch {
+      sesion.value = null;
+    }
+  })();
+  return iniciada;
+}
+
+export async function cargarYo() {
   try {
-    const sb = await supabase();
-    const { data } = await sb.auth.getSession();
-    sesion.value = data.session;
-    sb.auth.onAuthStateChange((_e, s) => {
-      sesion.value = s;
-      if (!s) perfil.value = null;
-    });
-    if (data.session) await cargarPerfil();
+    yo.value = await api('/api/p/yo');
   } catch {
-    sesion.value = null;
+    yo.value = null;
   }
 }
 
-export async function cargarPerfil() {
-  try {
-    perfil.value = await api<Perfil>('/api/yo');
-  } catch {
-    perfil.value = null;
-  }
+export async function entrar(correo: string, password: string) {
+  const sb = await supabase();
+  const { data, error } = await sb.auth.signInWithPassword({ email: correo, password });
+  if (error) throw new Error(/invalid/i.test(error.message) ? 'Correo o contraseña incorrectos' : 'No pudimos entrar. Intenta de nuevo.');
+  sesion.value = data.session;
+  await cargarYo();
+  if (!yo.value) throw new Error('Tu cuenta no está ligada a ningún negocio');
 }
 
 export async function salir() {
   await (await supabase()).auth.signOut();
-  perfil.value = null;
+  yo.value = null;
+  localStorage.removeItem('negocio');
 }
 
 export class ErrorApi extends Error {
@@ -54,11 +65,12 @@ export class ErrorApi extends Error {
   }
 }
 
-/** fetch a la API con la sesión del equipo. Lanza ErrorApi con el mensaje del servidor. */
 export async function api<T>(ruta: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = sesion.value?.access_token;
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  const negocio = localStorage.getItem('negocio');
+  if (negocio) headers.set('X-Negocio', negocio);
   if (init.json !== undefined) {
     headers.set('Content-Type', 'application/json');
     init.body = JSON.stringify(init.json);

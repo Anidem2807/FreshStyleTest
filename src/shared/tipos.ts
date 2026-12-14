@@ -1,42 +1,129 @@
-export type Rol = 'admin' | 'barbero' | 'vendedor';
+import type { HorarioDia } from './agenda';
 
-export interface Perfil {
+export type Rol = 'dueno' | 'admin' | 'profesional';
+export type Estado = 'pendiente' | 'confirmada' | 'atendida' | 'cancelada' | 'falta';
+export type Canal = 'correo' | 'whatsapp';
+export type Evento = 'nueva' | 'confirmada' | 'cancelada' | 'resumen';
+export type Horario = Partial<Record<'0' | '1' | '2' | '3' | '4' | '5' | '6', HorarioDia>>;
+export interface Colores { primario: string; fondo: string; acento: string }
+
+export interface Negocio {
   id: string;
+  slug: string;
   nombre: string;
-  rol: Rol;
-  sucursal_id: string | null;
-  punto_venta: string;
-  /** Permisos extra además del rol, p. ej. 'inventario'. */
-  permisos?: string[];
+  giro: string;
+  plan: 'basico' | 'pro' | 'premium';
+  prueba_hasta: string | null;
+  colores: Colores;
+  logo: string | null;
+  telefono: string | null;
+  whatsapp: string | null;
+  correo: string | null;
+  direccion: string | null;
+  descripcion: string | null;
+  zona: string;
+  horario: Horario;
+  avisos_cliente: { correo: boolean; whatsapp: boolean; recordatorio_horas: number };
+  demo: boolean;
+  expira_en: string | null;
 }
 
-export interface Perfume {
+export interface Miembro {
   id: string;
-  codigo: number;
+  negocio_id: string;
+  user_id: string | null;
   nombre: string;
-  descripcion: string;
-  genero: 'Hombre' | 'Mujer' | 'Unisex';
-  familias: string[];
-  imagen: string | null;
-  mas_vendido: boolean;
-  precio_base: number;
-  precios: Record<number, number>;
+  rol: Rol;
+  atiende: boolean;
+  correo: string | null;
+  telefono: string | null;
+  color: string;
+  horario: Horario | null;
+  avisos: Record<Evento, Record<Canal, boolean>>;
   activo: boolean;
-  existencia_ml: number | null;
+  orden: number;
+  slug: string | null;
+  bio: string | null;
 }
 
 export interface Servicio {
   id: string;
+  negocio_id: string;
+  categoria: string;
   nombre: string;
   descripcion: string | null;
+  duracion: number;
   precio: number;
-  duracion_min: number;
-  categoria: string | null;
-  es_paquete: boolean;
+  activo: boolean;
+  orden: number;
 }
 
-export const PERMISOS: Record<Rol, string[]> = {
-  admin: ['pos', 'agenda', 'admin'],
-  barbero: ['agenda'],
-  vendedor: ['pos'],
+export interface Cita {
+  id: string;
+  negocio_id: string;
+  miembro_id: string;
+  servicio_id: string | null;
+  servicio: string;
+  precio: number;
+  inicio: string;
+  fin: string;
+  cliente: string;
+  telefono: string | null;
+  correo: string | null;
+  notas: string | null;
+  estado: Estado;
+  origen: 'en_linea' | 'negocio';
+  token: string;
+}
+
+export interface Movimiento {
+  id: string;
+  tipo: 'ingreso' | 'gasto';
+  concepto: string;
+  categoria: string;
+  monto: number;
+  metodo: 'efectivo' | 'tarjeta' | 'transferencia' | 'otro';
+  fecha: string;
+  cita_id: string | null;
+  miembro_id: string | null;
+}
+
+export interface Aviso {
+  id: string;
+  cita_id: string | null;
+  para: string;
+  canal: Canal;
+  evento: string;
+  destino: string | null;
+  asunto: string | null;
+  cuerpo: string | null;
+  estado: 'enviado' | 'simulado' | 'fallido' | 'sin_plan';
+  creado_en: string;
+}
+
+/** Lo que ve el público de un negocio. */
+export interface NegocioPublico {
+  negocio: Pick<Negocio, 'slug' | 'nombre' | 'giro' | 'colores' | 'logo' | 'telefono' | 'whatsapp' | 'direccion' | 'descripcion' | 'horario' | 'demo'>;
+  servicios: Pick<Servicio, 'id' | 'categoria' | 'nombre' | 'descripcion' | 'duracion' | 'precio'>[];
+  equipo: { id: string; nombre: string; slug: string | null; bio: string | null; color: string; servicios: string[] }[];
+}
+
+export const ETIQUETA_ESTADO: Record<Estado, string> = {
+  pendiente: 'Por confirmar',
+  confirmada: 'Confirmada',
+  atendida: 'Atendida',
+  cancelada: 'Cancelada',
+  falta: 'No vino',
 };
+
+export const ETIQUETA_EVENTO: Record<Evento, string> = {
+  nueva: 'Cuando agendan una cita',
+  confirmada: 'Cuando el cliente confirma',
+  cancelada: 'Cuando cancelan',
+  resumen: 'Resumen de mi día (7 a. m.)',
+};
+
+export const slugValido = (s: string) => /^[a-z0-9]([a-z0-9-]{1,38}[a-z0-9])$/.test(s);
+export function aSlug(t: string) {
+  return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+}

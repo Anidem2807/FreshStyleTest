@@ -1,55 +1,51 @@
 import { useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
-import { supabase, cargarPerfil, sesion } from '../api';
-import { Barra } from '../components/Barra';
-import { Marca } from '../components/Marca';
+import { entrar, supabase } from '../api';
+import { MarcaSoft, avisar } from '../components/ui';
 
 export function Entrar() {
   const { route } = useLocation();
+  const [correo, setCorreo] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [enviando, setEnviando] = useState(false);
+  const [cargando, setCargando] = useState(false);
 
-  async function enviar(e: Event) {
+  const enviar = async (e: Event) => {
     e.preventDefault();
-    const f = new FormData(e.currentTarget as HTMLFormElement);
-    setEnviando(true);
     setError('');
+    setCargando(true);
     try {
-      const sb = await supabase();
-      const { data, error } = await sb.auth.signInWithPassword({
-        email: String(f.get('email')).trim(),
-        password: String(f.get('password')),
-      });
-      if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos' : error.message);
-      sesion.value = data.session;
-      await cargarPerfil();
-      route('/equipo');
+      await entrar(correo.trim(), password);
+      route('/panel');
     } catch (err) {
-      setError((err as Error).message || 'No se pudo entrar');
-      setEnviando(false);
+      setError((err as Error).message);
+    } finally {
+      setCargando(false);
     }
-  }
+  };
+
+  const olvide = async () => {
+    if (!/\S+@\S+\.\S+/.test(correo)) return setError('Escribe tu correo primero');
+    const sb = await supabase();
+    await sb.auth.resetPasswordForEmail(correo.trim(), { redirectTo: `${location.origin}/entrar` });
+    avisar('Si el correo existe, te llegará un enlace para cambiar tu contraseña');
+  };
 
   return (
-    <main class="pantalla sin-nav">
-      <Barra titulo="Acceso del equipo" atras="/" />
-      <div class="contenido entra" style="max-width:440px">
-        <p style="text-align:center;margin:8px 0 24px"><Marca v="somos" /></p>
-        <form class="form" onSubmit={enviar} aria-describedby={error ? 'err' : undefined}>
-          <label class="campo">
-            <span>Correo</span>
-            <input name="email" type="email" autocomplete="username" inputMode="email" autocorrect="off" autocapitalize="none" spellcheck={false} enterKeyHint="next" required />
-          </label>
-          <label class="campo">
-            <span>Contraseña</span>
-            <input name="password" type="password" autocomplete="current-password" enterKeyHint="go" required minLength={8} />
-          </label>
-          {error && <p id="err" class="aviso error" role="alert">{error}</p>}
-          <button class="btn filled grande ancho tocable" disabled={enviando}>
-            {enviando ? 'Entrando…' : 'Entrar'}
-          </button>
+    <>
+      <header class="barra-sup"><MarcaSoft /></header>
+      <main class="pagina angosta">
+        <h1 tabIndex={-1}>Entrar</h1>
+        <p class="tenue">Para dueños y equipo de cada negocio.</p>
+        <form class="columna mt" onSubmit={enviar}>
+          <label class="campo">Correo<input type="email" autocomplete="username" value={correo} onInput={(e) => setCorreo((e.target as HTMLInputElement).value)} required /></label>
+          <label class="campo">Contraseña<input type="password" autocomplete="current-password" value={password} onInput={(e) => setPassword((e.target as HTMLInputElement).value)} required /></label>
+          {error && <p class="error" role="alert">{error}</p>}
+          <button class="boton grande tocable" disabled={cargando}>{cargando ? 'Entrando…' : 'Entrar'}</button>
+          <button type="button" class="boton texto" onClick={olvide}>Olvidé mi contraseña</button>
         </form>
-      </div>
-    </main>
+        <p class="centro mt tenue">¿Aún no tienes cuenta? <a href="/registro">Crea tu negocio</a></p>
+      </main>
+    </>
   );
 }

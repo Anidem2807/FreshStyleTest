@@ -1,131 +1,62 @@
 import { render } from 'preact';
 import { LocationProvider, Router, Route, useLocation } from 'preact-iso';
 import { useEffect } from 'preact/hooks';
-import type { ComponentChildren } from 'preact';
 import './estilos.css';
-import './pos.css';
-import './agenda.css';
-import './sobrio.css';
-import './marca.css';
-import './movimiento.css';
-import { iniciarSesion, perfil, sesion } from './api';
-import { Cargando } from './components/Barra';
-import { NavBar } from './components/NavBar';
+import { iniciarSesion } from './api';
 import { activarRipple } from './components/ripple';
-import { activarPistasDeDesborde } from './components/desborde';
-import { Inicio } from './pages/Inicio';
+import { Toast } from './components/ui';
+import { Portada } from './pages/Portada';
+import { Registro } from './pages/Registro';
 import { Entrar } from './pages/Entrar';
-import { Equipo } from './pages/Equipo';
-import { Usuarios } from './pages/Usuarios';
-import { CatalogoAdmin } from './pages/CatalogoAdmin';
-import { Reservar } from './agenda/Reservar';
-import { Cita } from './agenda/Cita';
-import { AgendaPanel } from './agenda/Panel';
-import { Clientes } from './pages/Clientes';
-import { CatalogoPublico } from './pages/Catalogo';
-import { Pronto } from './pages/Pronto';
-import { Inventario } from './pages/Inventario';
-import { Finanzas } from './pages/Finanzas';
-import { Supervision } from './pages/Supervision';
-import { Vender } from './pos/Vender';
-import { Ventas } from './pos/Ventas';
-import { iniciarSincronizacion } from './pos/cola';
-import type { Rol } from '../shared/tipos';
+import { Reservar } from './pages/Reservar';
+import { CitaCliente } from './pages/CitaCliente';
+import { Ayuda } from './pages/Ayuda';
+import { Terminos, Privacidad } from './pages/Legal';
+import { Panel } from './panel/Panel';
 
 activarRipple();
-activarPistasDeDesborde();
-iniciarSesion().then(() => iniciarSincronizacion());
+iniciarSesion();
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-}
-
-/** Navegación con View Transitions: un fundido corto entre pantallas (si el navegador lo soporta). */
-function TransicionesDeVista() {
-  const { route } = useLocation();
+/** Lleva el foco al título al cambiar de pantalla (lectores de pantalla y teclado). */
+function FocoAlCambiar() {
+  const { path } = useLocation();
   useEffect(() => {
-    const alClic = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const a = (e.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
-      if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
-      if (a.pathname === location.pathname && a.search === location.search) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const ir = () => {
-        route(a.pathname + a.search);
-        return new Promise((r) => setTimeout(r, 0)); // Preact pinta en una microtarea; esperamos a que termine.
-      };
-      if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        ir();
-        return;
-      }
-      const t = document.startViewTransition(ir);
-      // Mover el foco al título de la nueva pantalla para lectores de pantalla y teclado.
-      t.finished.finally(() => (document.querySelector('main h1') as HTMLElement | null)?.focus?.({ preventScroll: true }));
-      scrollTo({ top: 0 });
-    };
-    addEventListener('click', alClic, true);
-    return () => removeEventListener('click', alClic, true);
-  }, []);
+    scrollTo({ top: 0 });
+    requestAnimationFrame(() => (document.querySelector('main h1') as HTMLElement | null)?.focus?.({ preventScroll: true }));
+  }, [path]);
   return null;
 }
 
-/** Pantalla del equipo: exige sesión y, si se indica, rol. Lleva la barra de navegación. */
-function Protegida({ roles, permiso, children }: { roles?: Rol[]; permiso?: string; children: ComponentChildren }) {
-  const { route } = useLocation();
-  const s = sesion.value;
-  const p = perfil.value;
-  useEffect(() => {
-    if (s === null) route('/entrar', true);
-  }, [s]);
-  if (s === undefined || (s && !p)) return <Cargando />;
-  if (!s || !p) return null;
-  const porPermiso = !!permiso && !!p.permisos?.includes(permiso);
-  if (roles && !roles.includes(p.rol) && p.rol !== 'admin' && !porPermiso) return <Pronto titulo="Sin acceso" fase="cuenta de otro rol" atras="/equipo" />;
-  return (
-    <>
-      {children}
-      <NavBar />
-    </>
-  );
-}
+const NoEncontrada = () => (
+  <main class="pagina angosta vacio">
+    <h1 tabIndex={-1}>Página no encontrada</h1>
+    <a class="boton" href="/">Ir al inicio</a>
+  </main>
+);
 
-const equipo = (roles: Rol[] | undefined, el: () => preact.JSX.Element) => () => <Protegida roles={roles}>{el()}</Protegida>;
-
-const REquipo = equipo(undefined, () => <Equipo />);
-const RVender = equipo(['vendedor'], () => <Vender />);
-const RVentas = equipo(['vendedor'], () => <Ventas />);
-const RUsuarios = equipo(['admin'], () => <Usuarios />);
-const RCatalogo = equipo(['admin'], () => <CatalogoAdmin />);
-const RAgenda = equipo(['barbero'], () => <AgendaPanel />);
-const RClientes = equipo(['barbero'], () => <Clientes />);
-const RInventario = () => <Protegida roles={['admin']} permiso="inventario"><Inventario /></Protegida>;
-const RFinanzas = equipo(['admin'], () => <Finanzas />);
-const RSupervision = equipo(['admin'], () => <Supervision />);
-const RNoEncontrada = () => <Pronto titulo="Página no encontrada" fase="—" />;
+// En el subdominio de un negocio (barberia.softservice.mx) la raíz es su página de reservas.
+const base = document.querySelector<HTMLMetaElement>('meta[name="dominio-base"]')?.content;
+const sub = base && location.hostname.endsWith(`.${base}`) ? location.hostname.slice(0, -base.length - 1) : null;
 
 function App() {
   return (
     <LocationProvider>
-      <TransicionesDeVista />
+      <FocoAlCambiar />
       <Router>
-        <Route path="/" component={Inicio} />
-        <Route path="/catalogo" component={CatalogoPublico} />
-        <Route path="/reservar" component={Reservar} />
-        <Route path="/cita/:token" component={Cita} />
+        {sub ? <Route path="/" component={() => <Reservar slugFijo={sub} />} /> : <Route path="/" component={Portada} />}
+        <Route path="/registro" component={Registro} />
         <Route path="/entrar" component={Entrar} />
-        <Route path="/equipo" component={REquipo} />
-        <Route path="/equipo/vender" component={RVender} />
-        <Route path="/equipo/ventas" component={RVentas} />
-        <Route path="/equipo/usuarios" component={RUsuarios} />
-        <Route path="/equipo/catalogo" component={RCatalogo} />
-        <Route path="/equipo/agenda" component={RAgenda} />
-        <Route path="/equipo/clientes" component={RClientes} />
-        <Route path="/equipo/inventario" component={RInventario} />
-        <Route path="/equipo/finanzas" component={RFinanzas} />
-        <Route path="/equipo/supervision" component={RSupervision} />
-        <Route default component={RNoEncontrada} />
+        <Route path="/ayuda" component={Ayuda} />
+        <Route path="/terminos" component={Terminos} />
+        <Route path="/privacidad" component={Privacidad} />
+        <Route path="/n/:slug" component={Reservar} />
+        <Route path="/n/:slug/:miembro" component={Reservar} />
+        <Route path="/c/:token" component={CitaCliente} />
+        <Route path="/panel" component={() => <Panel />} />
+        <Route path="/panel/:seccion" component={({ seccion }: { seccion: string }) => <Panel seccion={seccion} />} />
+        <Route default component={NoEncontrada} />
       </Router>
+      <Toast />
     </LocationProvider>
   );
 }

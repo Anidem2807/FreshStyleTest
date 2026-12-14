@@ -1,9 +1,9 @@
 import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../env';
-import type { Perfil, Rol } from '../../shared/tipos';
+import type { Rol } from '../../shared/tipos';
 import { supabaseAdmin } from './supabase';
 
-/** Exige sesión de Supabase de una persona activa del equipo y, si se indica, uno de los roles. */
+/** Exige sesión de una persona del equipo de un negocio. Si tiene varios negocios, X-Negocio elige cuál. */
 export const requiere =
   (...roles: Rol[]): MiddlewareHandler<AppEnv> =>
   async (c, next) => {
@@ -12,23 +12,17 @@ export const requiere =
     const sb = supabaseAdmin(c.env);
     const { data, error } = await sb.auth.getUser(token);
     if (error || !data.user) return c.json({ error: 'Tu sesión expiró, vuelve a entrar' }, 401);
-    const { data: perfil } = await sb
-      .from('perfiles')
-      .select('*')
-      .eq('id', data.user.id)
-      .maybeSingle();
-    if (!perfil || !perfil.activo) return c.json({ error: 'Tu cuenta no está activa. Pide acceso al administrador.' }, 403);
-    if (roles.length && !roles.includes(perfil.rol) && perfil.rol !== 'admin') return c.json({ error: 'No tienes permiso para esto' }, 403);
-    const { id, nombre, rol, sucursal_id, punto_venta, permisos } = perfil;
-    c.set('perfil', { id, nombre, rol, sucursal_id, punto_venta, permisos: permisos ?? [] } as Perfil);
+    const { data: filas } = await sb.from('miembros').select('*, negocio:negocios(*)').eq('user_id', data.user.id).eq('activo', true);
+    const elegido = c.req.header('X-Negocio');
+    const fila = (filas ?? []).find((f) => !elegido || f.negocio_id === elegido) ?? filas?.[0];
+    if (!fila) return c.json({ error: 'Tu cuenta no está ligada a ningún negocio activo.' }, 403);
+    const { negocio, ...miembro } = fila;
+    if (negocio.demo && negocio.expira_en && Date.parse(negocio.expira_en) < Date.now()) return c.json({ error: 'La demostración terminó. Puedes iniciar otra cuando quieras.' }, 410);
+    if (roles.length && !roles.includes(miembro.rol) && miembro.rol !== 'dueno') return c.json({ error: 'Esto solo lo puede hacer quien administra el negocio' }, 403);
+    c.set('miembro', miembro);
+    c.set('negocio', negocio);
     await next();
   };
 
-/** Administrador, o alguien del equipo con ese permiso extra (p. ej. 'inventario'). Va después de requiere(). */
-export const conPermiso =
-  (permiso: string): MiddlewareHandler<AppEnv> =>
-  async (c, next) => {
-    const p = c.get('perfil');
-    if (p.rol !== 'admin' && !p.permisos?.includes(permiso)) return c.json({ error: 'No tienes permiso para esto' }, 403);
-    await next();
-  };
+/** Dueño o administrador. */
+export const esAdmin = (rol: Rol) => rol === 'dueno' || rol === 'admin';

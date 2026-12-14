@@ -1,63 +1,31 @@
-# Despliegue de Somos Style
+# Despliegue de Soft Service
 
-Todo usa planes gratuitos. Tiempo total la primera vez: unos 30 minutos.
-Orden: **Supabase → Cloudflare → primer administrador → Resend** (Resend se necesita hasta la Fase 2).
+## Supabase
+Proyecto `SoftService` (ref `jpdydojmjijnftoznybc`, us-east-1, plan gratis). Migraciones de `supabase/migrations` ya aplicadas.
+Falta una **llave secreta** (`sb_secret_…`): Supabase → Project Settings → API Keys → Secret keys → Create.
 
-## 1. Supabase (base de datos y cuentas del equipo)
+Auth → URL Configuration: Site URL `https://softservice.jep.digital` (para el correo de "olvidé mi contraseña").
 
-1. En [supabase.com](https://supabase.com) crea un proyecto llamado `snoopstyle`, región **East US (Ohio)** o la más cercana a México. Guarda la contraseña de la base.
-2. Abre **SQL Editor → New query**, pega todo `supabase/instalar-todo.sql` y presiona **Run**. Crea las tablas, las reglas de seguridad, los 149 perfumes con su número y los 5 servicios de Renew Style.
-   - Si cambias algo en `supabase/migrations` o en los datos, vuelve a generar el archivo con `./scripts/sql-completo.sh`.
-3. **Authentication → Sign In / Providers → Email**: desactiva **Allow new users to sign up**. Las cuentas del equipo solo las crea el administrador desde la app.
-4. **Project Settings → API Keys**: copia la llave **secret** (`sb_secret_…`). Es secreta: va solo como secreto del Worker (`SUPABASE_SERVICE_ROLE_KEY`), nunca en el navegador ni en git. La publicable (`sb_publishable_…`) ya está en `wrangler.jsonc`.
+## Cloudflare (Workers Builds desde GitHub)
+1. Workers & Pages → Create → Import a repository → `Anidem2807/FreshStyleTest`.
+2. Nombre del Worker: `softservice`. Rama de producción: `softservice`.
+3. Build command: `npm run build` · Deploy command: `npx wrangler deploy`.
+4. Settings → Variables and Secrets (tipo Secret, en runtime, no en Build):
+   - `SUPABASE_SERVICE_ROLE_KEY` = la llave `sb_secret_…`
+   - `RESEND_API_KEY` (puede ser la misma de Somos Style; el dominio `mail.jep.digital` ya está verificado)
+   - opcionales: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`
+5. El dominio `softservice.jep.digital` lo crea el propio deploy (`routes` con `custom_domain` en wrangler.jsonc).
+6. Comprobar: `https://softservice.jep.digital/api/salud` → `supabase: true`.
 
-## 2. Cloudflare (la app y la API en snoopstyle.jep.digital)
+## Respaldos (R2)
+El plan gratis de Supabase no incluye respaldos descargables. El Worker respalda a R2 cada día a las 3:00 (CDMX):
+un JSON por tabla en `respaldos/AAAA-MM-DD/`, guarda 30 días.
+Crear bucket `softservice-respaldos` y descomentar `r2_buckets` en `wrangler.jsonc`.
 
-Requisito: el dominio `jep.digital` debe estar en tu cuenta de Cloudflare.
+## WhatsApp
+Un solo número de la plataforma con una plantilla de Utilidad `aviso_cita` (es_MX):
+cuerpo `{{1}}: {{2}}` ({{1}} negocio, {{2}} texto del aviso). Sin secretos de WhatsApp los avisos quedan como "simulado" en la Bandeja.
 
-```bash
-npm ci
-npx wrangler login
-# wrangler.jsonc ya trae SUPABASE_URL y la llave publicable (sb_publishable_) del proyecto snoopstyle. Solo falta el secreto:
-npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-npm run deploy
-```
-
-`wrangler deploy` crea el Worker `snoopstyle` y, por la sección `routes` de `wrangler.jsonc`, el dominio
-`snoopstyle.jep.digital` con su registro DNS y certificado. No hay que crear el DNS a mano.
-
-Comprobación: `https://snoopstyle.jep.digital/api/salud` responde `{"ok":true}` y `/catalogo` muestra los perfumes.
-
-### Publicación automática (Workers Builds)
-
-El Worker `snoopstyle` está conectado al repositorio en Cloudflare (Workers & Pages → snoopstyle → Settings → Build):
-rama de producción `snoopstyle`, build `npm run build`, deploy `npx wrangler deploy`. Cada push a esa rama se publica solo.
-Cambiar la rama en el panel no lanza un build; hace falta un push nuevo o **Retry deployment**.
-
-## 3. Primer administrador
-
-```bash
-SUPABASE_URL=https://TU-PROYECTO.supabase.co SUPABASE_SERVICE_ROLE_KEY=… \
-  node scripts/crear-admin.mjs "Cheke" tu@correo.com 'una-contraseña-larga'
-```
-
-Entra en `https://snoopstyle.jep.digital/entrar`. En **Equipo** agrega a Snoop (rol Barbero, recibe el horario
-de Weibook: L–V 10:00–19:00, sábado 10:00–17:00; la comida u otros pendientes los aparta él bloqueando horarios) y a los vendedores.
-
-## 4. Resend (correos de citas, Fase 2)
-
-1. En [resend.com](https://resend.com) → **Domains → Add domain** → `snoopstyle.jep.digital`.
-2. Resend te da 3 registros (MX, TXT de SPF y TXT de DKIM). Agrégalos en Cloudflare → `jep.digital` → **DNS**,
-   con el proxy apagado (nube gris). Espera a que Resend marque el dominio como **Verified**.
-3. **API Keys → Create** con permiso *Sending access* y guárdala: `npx wrangler secret put RESEND_API_KEY`.
-
-El remitente se configura en `wrangler.jsonc → vars.CORREO_REMITENTE` (hoy `Renew Style <citas@mail.jep.digital>`, porque el plan gratis de Resend permite un solo dominio y `mail.jep.digital` ya está verificado).
-
-## Desarrollo local
-
-```bash
-cp .dev.vars.example .dev.vars   # llena las llaves de un proyecto de Supabase de prueba
-npm run dev                      # app en http://localhost:5173 y API en :8787
-npm test                         # pruebas de precios, búsqueda y API
-./scripts/probar-sql.sh          # prueba el esquema en un Postgres 16 local (PGHOST, PGPORT, PGUSER)
-```
+## Dominio propio (después)
+Con `softservice.mx` (o el que se compre) en Cloudflare: ruta `*.softservice.mx/*` al Worker y variable `DOMINIO_BASE=softservice.mx`,
+y `<meta name="dominio-base">` en index.html. Cada negocio queda en `slug.softservice.mx`. El certificado comodín de primer nivel es gratis.
