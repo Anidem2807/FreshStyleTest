@@ -604,7 +604,7 @@ function Rejilla({ dia, datos, columnas, abrir, nuevaEn, mover }: {
                 return (
                   <button
                     type="button"
-                    class={`ra-cita ${x.c.estado}${arrastrando ? ' arrastrando' : ''}${alt < 40 ? ' compacta' : ''}`}
+                    class={`ra-cita ${x.c.estado}${arrastrando ? ' arrastrando' : ''}${alt < 60 ? ' compacta' : ''}`}
                     style={{ top: y(x.a), height: Math.max(alt - 2, 20), left: `calc(${(l.carril / l.de) * 100}% + 2px)`, width: `calc(${100 / l.de}% - 4px)`, '--c': m.color, ...(arrastrando ? { transform: `translate(${arr!.dx}px, ${Math.round(arr!.dy / PX / PASO) * PASO * PX}px)` } : {}) } as never}
                     onPointerDown={(e) => alBajar(e as unknown as PointerEvent, x.c, i)}
                     onPointerMove={(e) => alMover(e as unknown as PointerEvent)}

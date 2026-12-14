@@ -494,3 +494,12 @@ input, select, textarea { min-width: 0; }
 @media (max-width: 700px) { .giros-chips { flex-wrap: nowrap; margin-inline: -16px; padding-inline: 16px; } }
 /* Pasos de la portada en una sola columna en celular (M10) */
 @media (max-width: 600px) { .pasos li { flex-direction: column; gap: 4px; } }
+/* Ajustes tras probar en vivo */
+.semana-dias .dia { flex: 1 1 0; min-width: 0; width: auto; height: 68px; padding: 6px 0; align-content: center; scroll-snap-align: none; }
+.semana-dias { overflow: visible; }
+.barra-agenda { flex-wrap: wrap; }
+@media (max-width: 700px) { .barra-agenda .chips { flex-basis: 100%; } .barra-agenda > .fila { width: 100%; } .barra-agenda > .fila > .boton { flex: 1; } }
+.ra-cita.pendiente { background: color-mix(in oklab, var(--c) 7%, var(--superficie)); box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px color-mix(in oklab, var(--c) 35%, transparent); }
+.ra-cita.compacta { display: flex; align-items: center; gap: 6px; padding-block: 0; }
+.ra-cita.compacta b { flex: 1; min-width: 0; }
+.ra-cita.compacta small { display: none; }
