@@ -108,7 +108,7 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
     return (
       <main class="pagina angosta">
         <div class="portada-negocio">
-          <span style={{ fontSize: '3rem' }} aria-hidden="true">✅</span>
+          <span class="sello"><Icono n="check" /></span>
           <h1 tabIndex={-1}>¡Tu cita quedó agendada!</h1>
           <p class="tenue">{serv.nombre} con {listo.profesional}<br />{fechaLarga(dia!)}, {hora(inicio.iso)}</p>
           {form.correo && <p class="chico tenue">Te mandamos los detalles a {form.correo}.</p>}

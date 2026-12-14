@@ -51,7 +51,7 @@ export function Ajustes() {
       <section class="tarjeta columna">
         <h2>Tu negocio</h2>
         <label class="campo">Nombre<input value={n.nombre} onInput={set('nombre')} /></label>
-        <label class="campo">Giro<select value={n.giro} onChange={set('giro')}>{GIROS.map((g) => <option value={g.id}>{g.icono} {g.nombre}</option>)}</select></label>
+        <label class="campo">Giro<select value={n.giro} onChange={set('giro')}>{GIROS.map((g) => <option value={g.id}>{g.nombre}</option>)}</select></label>
         <label class="campo">Descripción corta <small>(se ve en tu página)</small><textarea value={n.descripcion ?? ''} onInput={set('descripcion')} maxLength={400} /></label>
         <label class="campo">Dirección<input value={n.direccion ?? ''} onInput={set('direccion')} autocomplete="street-address" /></label>
         <div class="fila" style={{ flexWrap: 'nowrap' }}>

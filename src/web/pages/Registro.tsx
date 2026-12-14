@@ -129,7 +129,7 @@ export function Registro() {
                   {GIROS.filter((x) => x.grupo === grupo).map((x) => (
                     <label class="opcion">
                       <input type="radio" name="giro" class="sr" checked={giro === x.id} onChange={() => setGiro(x.id)} />
-                      <span class="emoji" aria-hidden="true">{x.icono}</span>
+                      <Icono n={x.icono} />
                       <span class="crece">{x.nombre}</span>
                       {giro === x.id && <Icono n="check_circle" lleno />}
                     </label>
