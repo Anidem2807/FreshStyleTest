@@ -18,15 +18,18 @@ export function EditorHorario({ valor, alCambiar }: { valor: Horario; alCambiar:
         const k = String(d) as keyof Horario;
         const h = valor[k];
         return (
-          <div class="fila" style={{ flexWrap: 'nowrap' }}>
-            <Interruptor checked={!!h} etiqueta={`Abre el ${DIAS[d]}`} onChange={(v) => { const n = { ...valor }; if (v) n[k] = { abre: '10:00', cierra: '19:00' }; else delete n[k]; alCambiar(n); }} />
-            <span style={{ width: 92 }}>{DIAS[d]}</span>
+          <div class="dia-horario">
+            <label class="dia-horario-nombre">
+              <Interruptor checked={!!h} etiqueta={`Abre el ${DIAS[d]}`} onChange={(v) => { const n = { ...valor }; if (v) n[k] = { abre: '10:00', cierra: '19:00' }; else delete n[k]; alCambiar(n); }} />
+              <span>{DIAS[d]}</span>
+            </label>
             {h ? (
-              <>
-                <input type="time" aria-label={`${DIAS[d]} abre`} value={h.abre.slice(0, 5)} onInput={(e) => alCambiar({ ...valor, [k]: { ...h, abre: (e.target as HTMLInputElement).value } })} style={{ minHeight: 44, padding: '8px' }} />
-                <input type="time" aria-label={`${DIAS[d]} cierra`} value={h.cierra.slice(0, 5)} onInput={(e) => alCambiar({ ...valor, [k]: { ...h, cierra: (e.target as HTMLInputElement).value } })} style={{ minHeight: 44, padding: '8px' }} />
-              </>
-            ) : <span class="tenue">Cerrado</span>}
+              <div class="dia-horario-horas">
+                <input type="time" step={900} aria-label={`${DIAS[d]} abre`} value={h.abre.slice(0, 5)} onInput={(e) => alCambiar({ ...valor, [k]: { ...h, abre: (e.target as HTMLInputElement).value } })} />
+                <span class="tenue" aria-hidden="true">a</span>
+                <input type="time" step={900} aria-label={`${DIAS[d]} cierra`} value={h.cierra.slice(0, 5)} onInput={(e) => alCambiar({ ...valor, [k]: { ...h, cierra: (e.target as HTMLInputElement).value } })} />
+              </div>
+            ) : <span class="tenue chico">Cerrado</span>}
           </div>
         );
       })}

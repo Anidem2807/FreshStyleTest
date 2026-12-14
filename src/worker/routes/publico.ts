@@ -43,9 +43,9 @@ publico.get('/n/:slug', async (c) => {
     sb.from('servicios').select('id, categoria, nombre, descripcion, duracion, precio').eq('negocio_id', neg.id).eq('activo', true).order('orden').order('nombre'),
     equipoQueAtiende(sb, neg.id),
   ]);
-  const { slug, nombre, giro, colores, logo, telefono, whatsapp, direccion, descripcion, horario, demo } = neg;
+  const { slug, nombre, giro, colores, logo, telefono, whatsapp, direccion, descripcion, horario, demo, zona } = neg;
   const r: NegocioPublico = {
-    negocio: { slug, nombre, giro, colores, logo, telefono, whatsapp, direccion, descripcion, horario, demo },
+    negocio: { slug, nombre, giro, colores, logo, telefono, whatsapp, direccion, descripcion, horario, demo, zona },
     servicios: (servicios ?? []).map((s) => ({ ...s, precio: Number(s.precio) })),
     equipo: equipo.map(({ id, nombre, slug, bio, color, servicios }) => ({ id, nombre, slug, bio, color, servicios })),
   };

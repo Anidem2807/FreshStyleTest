@@ -6,6 +6,7 @@ import { api } from '../api';
 import { aplicarColores } from '../tema';
 import { dinero, hora } from '../formato';
 import { Cargando, Icono, Logo } from '../components/ui';
+import { descargarIcs, enlaceGoogle, esApple } from '../calendario';
 
 interface CitaPublica {
   servicio: string; precio: number; inicio: string; fin: string; cliente: string; estado: Estado; token: string;
@@ -17,6 +18,7 @@ export function CitaCliente() {
   const { params } = useRoute();
   const [c, setC] = useState<CitaPublica | null>(null);
   const [error, setError] = useState('');
+  const [seguro, setSeguro] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
@@ -40,8 +42,7 @@ export function CitaCliente() {
   if (error && !c) return <main class="pagina angosta"><p class="vacio">{error}</p></main>;
   if (!c) return <Cargando />;
   const f = new Intl.DateTimeFormat('es-MX', { timeZone: c.negocio.zona, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(c.inicio));
-  const z = (iso: string) => iso.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const cal = `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: `${c.servicio} · ${c.negocio.nombre}`, dates: `${z(c.inicio)}/${z(c.fin)}`, location: c.negocio.direccion ?? '' })}`;
+  const ev = { titulo: `${c.servicio} · ${c.negocio.nombre}`, inicio: c.inicio, fin: c.fin, lugar: c.negocio.direccion, detalle: location.href };
   const activa = c.estado === 'pendiente' || c.estado === 'confirmada';
   return (
     <main class="pagina angosta">
@@ -60,9 +61,17 @@ export function CitaCliente() {
       {activa && (
         <div class="columna mt">
           {c.estado === 'pendiente' && <button class="boton grande tocable" disabled={ocupado} onClick={() => accion('confirmar')}><Icono n="check" /> Confirmar que voy</button>}
-          <a class="boton tonal" href={cal} target="_blank" rel="noopener"><Icono n="calendar_add_on" /> Agregar a mi calendario</a>
+          {esApple() ? <button class="boton tonal" onClick={() => descargarIcs(ev)}><Icono n="calendar_add_on" /> Agregar a mi calendario</button> : <a class="boton tonal" href={enlaceGoogle(ev)} target="_blank" rel="noopener"><Icono n="calendar_add_on" /> Agregar a Google Calendar</a>}
           {c.negocio.whatsapp && <a class="boton contorno" href={`https://wa.me/52${c.negocio.whatsapp}`} target="_blank" rel="noopener"><Icono n="chat" /> Escribir al negocio</a>}
-          <button class="boton peligro" disabled={ocupado} onClick={() => accion('cancelar')}>Cancelar mi cita</button>
+          {!seguro ? <button class="boton peligro" disabled={ocupado} onClick={() => setSeguro(true)}>Cancelar mi cita</button> : (
+            <div class="columna confirmar">
+              <b>¿Seguro que quieres cancelar?</b>
+              <div class="dos">
+                <button class="boton contorno" onClick={() => setSeguro(false)}>No, mantener</button>
+                <button class="boton peligro-lleno" disabled={ocupado} onClick={() => accion('cancelar')}>Sí, cancelar</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
       {!activa && <a class="boton mt ancho" href={`/n/${c.negocio.slug}`}>Agendar otra cita</a>}

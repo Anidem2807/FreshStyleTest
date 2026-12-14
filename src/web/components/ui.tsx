@@ -15,14 +15,23 @@ export const Cargando = ({ texto = 'Cargando…' }: { texto?: string }) => (
   </div>
 );
 
-const mensaje = signal<string | null>(null);
+const mensaje = signal<{ texto: string; accion?: { texto: string; fn: () => void } } | null>(null);
 let t: ReturnType<typeof setTimeout>;
-export function avisar(m: string) {
-  mensaje.value = m;
+/** Mensaje breve abajo. Con `accion` (p. ej. Deshacer) se queda 5 s. */
+export function avisar(texto: string, accion?: { texto: string; fn: () => void }) {
+  mensaje.value = { texto, accion };
   clearTimeout(t);
-  t = setTimeout(() => (mensaje.value = null), 3200);
+  t = setTimeout(() => (mensaje.value = null), accion ? 5000 : 3200);
 }
-export const Toast = () => (mensaje.value ? <div class="toast" role="status" aria-live="polite">{mensaje.value}</div> : null);
+export const Toast = () =>
+  mensaje.value ? (
+    <div class="toast" role="status" aria-live="polite">
+      <span>{mensaje.value.texto}</span>
+      {mensaje.value.accion && (
+        <button type="button" class="toast-accion" onClick={() => { const a = mensaje.value?.accion; mensaje.value = null; a?.fn(); }}>{mensaje.value.accion.texto}</button>
+      )}
+    </div>
+  ) : null;
 
 /** Diálogo modal nativo: Esc y el gesto de atrás lo cierran; clic fuera también (closedby="any"). */
 export function Dialogo({ abierto, alCerrar, titulo, children }: { abierto: boolean; alCerrar: () => void; titulo: string; children: ComponentChildren }) {

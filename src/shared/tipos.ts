@@ -27,6 +27,7 @@ export interface Negocio {
   demo: boolean;
   expira_en: string | null;
   cortesia?: boolean;
+  paso_reserva?: number;
   pagado_hasta?: string | null;
 }
 
@@ -112,7 +113,7 @@ export interface Aviso {
 
 /** Lo que ve el público de un negocio. */
 export interface NegocioPublico {
-  negocio: Pick<Negocio, 'slug' | 'nombre' | 'giro' | 'colores' | 'logo' | 'telefono' | 'whatsapp' | 'direccion' | 'descripcion' | 'horario' | 'demo'>;
+  negocio: Pick<Negocio, 'slug' | 'nombre' | 'giro' | 'colores' | 'logo' | 'telefono' | 'whatsapp' | 'direccion' | 'descripcion' | 'horario' | 'demo' | 'zona'>;
   servicios: Pick<Servicio, 'id' | 'categoria' | 'nombre' | 'descripcion' | 'duracion' | 'precio'>[];
   equipo: { id: string; nombre: string; slug: string | null; bio: string | null; color: string; servicios: string[] }[];
 }

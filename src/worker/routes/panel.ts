@@ -48,6 +48,7 @@ panel.put('/p/negocio', async (c) => {
   }
   if ('logo' in b && logoValido(b.logo)) cambios.logo = b.logo;
   if ('horario' in b) cambios.horario = limpiarHorario(b.horario) ?? {};
+  if ('paso_reserva' in b && [10, 15, 20, 30, 60].includes(Number(b.paso_reserva))) cambios.paso_reserva = Number(b.paso_reserva);
   if ('avisos_cliente' in b) {
     const a = b.avisos_cliente as { correo: boolean; whatsapp: boolean; recordatorio_horas: number };
     cambios.avisos_cliente = { correo: !!a.correo, whatsapp: !!a.whatsapp, recordatorio_horas: Math.min(Math.max(Number(a.recordatorio_horas) || 0, 0), 48) };
@@ -211,32 +212,64 @@ panel.get('/p/libres', async (c) => {
   const { data: m } = await sb.from('miembros').select('id, horario').eq('id', c.req.query('miembro') ?? '').eq('negocio_id', neg.id).maybeSingle();
   const dia = c.req.query('dia') ?? diaEn(new Date(), neg.zona);
   if (!serv || !m) return c.json({ libres: [] });
-  const r = await libres(sb, neg, [m], dia, 1, serv.duracion, 0, c.req.query('ignorar'));
+  const r = await libres(sb, { ...neg, paso_reserva: 15 }, [m], dia, 1, serv.duracion, 0, c.req.query('ignorar'));
   return c.json({ libres: r[dia]?.[m.id] ?? [] });
+});
+
+/** ¿Esa persona ya tiene otra cita activa que se cruce con [ini, fin)? Devuelve la que choca. */
+async function choque(sb: ReturnType<typeof supabaseAdmin>, negocioId: string, miembroId: string, ini: Date, fin: Date, ignorar?: string) {
+  let q = sb.from('citas').select('id, cliente, inicio').eq('negocio_id', negocioId).eq('miembro_id', miembroId).in('estado', ['pendiente', 'confirmada']).lt('inicio', fin.toISOString()).gt('fin', ini.toISOString()).limit(1);
+  if (ignorar) q = q.neq('id', ignorar);
+  const { data } = await q;
+  return data?.[0] ?? null;
+}
+
+/** Clientes que ya vinieron, para autocompletar al agendar desde el mostrador. */
+panel.get('/p/clientes', async (c) => {
+  const q = (c.req.query('q') ?? '').trim().replace(/[%,()]/g, '');
+  if (q.length < 2) return c.json([]);
+  const digitos = q.replace(/\D/g, '');
+  let consulta = supabaseAdmin(c.env).from('citas').select('cliente, telefono, correo, inicio').eq('negocio_id', c.get('negocio').id).order('inicio', { ascending: false }).limit(60);
+  consulta = digitos.length >= 3 ? consulta.ilike('telefono', `%${digitos}%`) : consulta.ilike('cliente', `%${q}%`);
+  const { data } = await consulta;
+  const vistos = new Map<string, { cliente: string; telefono: string | null; correo: string | null; ultima: string; visitas: number }>();
+  for (const x of data ?? []) {
+    const k = x.telefono || x.cliente.toLowerCase();
+    const v = vistos.get(k);
+    if (v) v.visitas++;
+    else vistos.set(k, { cliente: x.cliente, telefono: x.telefono, correo: x.correo, ultima: x.inicio, visitas: 1 });
+  }
+  return c.json([...vistos.values()].slice(0, 6));
 });
 
 panel.post('/p/citas', async (c) => {
   const neg = c.get('negocio');
   const yo = c.get('miembro');
-  const b = await c.req.json<{ miembro: string; servicio: string; inicio: string; cliente: string; telefono?: string; correo?: string; notas?: string; avisar?: boolean }>();
+  const b = await c.req.json<{ miembro: string; servicio: string; inicio?: string; ahora?: boolean; forzar?: boolean; cliente: string; telefono?: string; correo?: string; notas?: string; avisar?: boolean }>();
   if (soloAdmin(yo.rol) && b.miembro !== yo.id) return c.json({ error: 'Solo puedes agendar en tu propia agenda' }, 403);
   const sb = supabaseAdmin(c.env);
   const { data: serv } = await sb.from('servicios').select('*').eq('id', b.servicio).eq('negocio_id', neg.id).maybeSingle();
   const { data: m } = await sb.from('miembros').select('id').eq('id', b.miembro).eq('negocio_id', neg.id).maybeSingle();
   if (!serv || !m) return c.json({ error: 'Elige servicio y profesional' }, 400);
-  const cliente = String(b.cliente ?? '').trim().slice(0, 80);
+  // "Atender ahora": cliente sin cita que llega al mostrador.
+  const cliente = String(b.cliente ?? '').trim().slice(0, 80) || (b.ahora ? 'Cliente sin cita' : '');
   if (cliente.length < 2) return c.json({ error: 'Escribe el nombre del cliente' }, 400);
-  const inicio = new Date(b.inicio);
+  const inicio = b.ahora ? new Date(Math.floor(Date.now() / 300000) * 300000) : new Date(b.inicio ?? '');
   if (Number.isNaN(inicio.getTime())) return c.json({ error: 'Elige la hora' }, 400);
+  const fin = new Date(inicio.getTime() + serv.duracion * 60000);
+  if (!b.forzar && !b.ahora) {
+    const otra = await choque(sb, neg.id, m.id, inicio, fin);
+    if (otra) return c.json({ error: `Se cruza con la cita de ${otra.cliente}`, choque: true }, 409);
+  }
   const correo = String(b.correo ?? '').trim().toLowerCase() || null;
   if (correo && !correoValido(correo)) return c.json({ error: 'Revisa el correo' }, 400);
   const { data: cita, error } = await sb
     .from('citas')
-    .insert({ negocio_id: neg.id, miembro_id: m.id, servicio_id: serv.id, servicio: serv.nombre, precio: serv.precio, inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + serv.duracion * 60000).toISOString(), cliente, telefono: normalizarTelefono(b.telefono ?? '') , correo, notas: b.notas?.slice(0, 300) || null, origen: 'negocio', estado: 'confirmada' })
+    .insert({ negocio_id: neg.id, miembro_id: m.id, servicio_id: serv.id, servicio: serv.nombre, precio: serv.precio, inicio: inicio.toISOString(), fin: fin.toISOString(), cliente, telefono: normalizarTelefono(b.telefono ?? '') , correo, notas: b.notas?.slice(0, 300) || null, origen: 'negocio', estado: 'confirmada' })
     .select('*')
     .single();
   if (error || !cita) return c.json({ error: 'No se guardó' }, 500);
-  if (b.avisar !== false) c.executionCtx.waitUntil(notificar(c.env, sb, neg, cita as Cita, 'nueva').catch(console.error));
+  if (b.avisar !== false && !b.ahora) c.executionCtx.waitUntil(notificar(c.env, sb, neg, cita as Cita, 'nueva').catch(console.error));
   return c.json(cita);
 });
 
@@ -247,7 +280,7 @@ panel.put('/p/citas/:id', async (c) => {
   const { data: cita } = await sb.from('citas').select('*').eq('id', c.req.param('id')).eq('negocio_id', neg.id).maybeSingle();
   if (!cita) return c.json({ error: 'No encontrada' }, 404);
   if (soloAdmin(yo.rol) && cita.miembro_id !== yo.id) return c.json({ error: 'No es de tu agenda' }, 403);
-  const b = await c.req.json<{ estado?: Estado; metodo?: string; propina?: number; notas?: string; inicio?: string }>();
+  const b = await c.req.json<{ estado?: Estado; metodo?: string; propina?: number; notas?: string; inicio?: string; miembro?: string; forzar?: boolean }>();
   const cambios: Record<string, unknown> = {};
   if (b.estado && ['pendiente', 'confirmada', 'atendida', 'cancelada', 'falta'].includes(b.estado)) cambios.estado = b.estado;
   if (typeof b.notas === 'string') cambios.notas = b.notas.slice(0, 300) || null;
@@ -257,6 +290,18 @@ panel.put('/p/citas/:id', async (c) => {
     cambios.inicio = ini.toISOString();
     cambios.fin = new Date(ini.getTime() + (Date.parse(cita.fin) - Date.parse(cita.inicio))).toISOString();
     cambios.recordatorio_en = null;
+  }
+  if (b.miembro && b.miembro !== cita.miembro_id) {
+    if (soloAdmin(yo.rol)) return c.json({ error: 'Solo puedes mover citas dentro de tu agenda' }, 403);
+    const { data: m } = await sb.from('miembros').select('id').eq('id', b.miembro).eq('negocio_id', neg.id).eq('activo', true).maybeSingle();
+    if (!m) return c.json({ error: 'Profesional no válido' }, 400);
+    cambios.miembro_id = m.id;
+  }
+  if ((cambios.inicio || cambios.miembro_id) && !b.forzar) {
+    const ini = new Date(String(cambios.inicio ?? cita.inicio));
+    const fin = new Date(String(cambios.fin ?? cita.fin));
+    const otra = await choque(sb, neg.id, String(cambios.miembro_id ?? cita.miembro_id), ini, fin, cita.id);
+    if (otra) return c.json({ error: `Se cruza con la cita de ${otra.cliente}`, choque: true }, 409);
   }
   const { data, error } = await sb.from('citas').update(cambios).eq('id', cita.id).select('*').single();
   if (error) return c.json({ error: 'No se guardó' }, 500);

@@ -6,7 +6,7 @@ import { planPorId } from '../../shared/planes';
 import { diaEn } from '../../shared/fechas';
 import { api, esAdmin, yo } from '../api';
 import { dinero, fechaLarga } from '../formato';
-import { Cargando, Icono, Qr, compartir } from '../components/ui';
+import { Icono, Qr, avisar, compartir } from '../components/ui';
 import { TarjetaInstalar } from '../components/InstalarApp';
 import { TarjetaCita, DetalleCita, useEquipo } from './Agenda';
 
@@ -42,19 +42,23 @@ export function Hoy() {
     [servicios.length > 0, 'Revisa tus servicios y precios', '/panel/equipo?tab=servicios'],
     [(equipo?.length ?? 0) > 1, `Agrega a tu equipo (${g.profesional.toLowerCase()}s)`, '/panel/equipo'],
     [!!negocio.direccion, 'Escribe tu dirección y WhatsApp', '/panel/ajustes'],
+    [localStorage.getItem('compartido') === '1', 'Comparte tu enlace o imprime tu QR', '#mi-pagina'],
   ];
+  const nombre = miembro.nombre.replace(/\s*\(.*?\)/g, '').split(' ')[0];
+  const saludo = !nombre || /^t[uú]$/i.test(nombre) ? 'Hola' : `Hola, ${nombre}`;
+  const compartirPagina = () => { localStorage.setItem('compartido', '1'); compartir(url, negocio.nombre); };
   const pendientes = pasos.filter(([ok]) => !ok);
 
   return (
     <div class="columna">
       <div>
         <p class="tenue" style={{ margin: 0 }}>{fechaLarga(hoy)}</p>
-        <h1 tabIndex={-1}>{query.bienvenida ? '¡Bienvenido! Tu negocio ya está en línea' : `Hola, ${miembro.nombre.split(' ')[0]}`}</h1>
+        <h1 tabIndex={-1}>{query.bienvenida ? '¡Bienvenido! Tu negocio ya está en línea' : saludo}</h1>
       </div>
 
       <div class="kpis">
-        <div class="kpi"><span class="tenue chico">Citas hoy</span><b>{citas ? activas.length : '…'}</b></div>
-        <div class="kpi"><span class="tenue chico">Por confirmar</span><b>{citas ? porConfirmar : '…'}</b></div>
+        <div class="kpi"><span class="tenue chico">Citas hoy</span>{citas ? <b>{activas.length}</b> : <b class="esqueleto-txt" />}</div>
+        <div class="kpi"><span class="tenue chico">Por confirmar</span>{citas ? <b>{porConfirmar}</b> : <b class="esqueleto-txt" />}</div>
         {admin && mes && <div class="kpi"><span class="tenue chico">Ingresos del mes</span><b>{dinero(mes.ingresos)}</b></div>}
         {admin && mes && <div class="kpi"><span class="tenue chico">Balance del mes</span><b>{dinero(mes.ingresos - mes.gastos)}</b></div>}
       </div>
@@ -62,25 +66,29 @@ export function Hoy() {
       <TarjetaInstalar />
 
       {admin && pendientes.length > 0 && !negocio.demo && (
-        <div class="tarjeta tonal columna">
-          <h3>Termina de configurar</h3>
-          {pendientes.map(([, t, href]) => <a href={href} class="fila" style={{ color: 'inherit' }}><Icono n="radio_button_unchecked" /> {t}</a>)}
+        <div class="tarjeta columna configurar">
+          <div class="fila entre"><h3 style={{ margin: 0 }}>Termina de configurar</h3><span class="tenue chico">{pasos.length - pendientes.length} de {pasos.length}</span></div>
+          <div class="progreso"><div style={{ width: `${((pasos.length - pendientes.length) / pasos.length) * 100}%` }} /></div>
+          {pasos.map(([ok, t, href]) => <a href={href} class={`fila paso-config${ok ? ' hecho' : ''}`}><Icono n={ok ? 'check_circle' : 'radio_button_unchecked'} lleno={ok} /> <span class="crece">{t}</span>{!ok && <Icono n="chevron_right" />}</a>)}
         </div>
       )}
 
       <section class="columna">
         <div class="fila entre"><h2 style={{ margin: 0 }}>{admin ? 'Agenda de hoy' : 'Tus citas de hoy'}</h2><a class="boton texto" href="/panel/agenda">Ver agenda</a></div>
-        {!citas && <Cargando />}
+        {!citas && [0, 1, 2].map(() => <div class="esqueleto-cita" />)}
         {citas && !citas.length && <div class="vacio">No hay citas hoy. Comparte tu enlace para recibir reservas.</div>}
         {citas?.map((c) => <TarjetaCita c={c} equipo={equipo} zona={negocio.zona} abrir={() => setAbierta(c)} />)}
       </section>
 
-      <section class="tarjeta columna" style={{ justifyItems: 'start' }}>
+      <section class="tarjeta columna" id="mi-pagina" style={{ justifyItems: 'start' }}>
         <h3>{admin ? 'Tu página de reservas' : 'Tu agenda personal'}</h3>
         <p class="tenue chico" style={{ margin: 0 }}>{admin ? 'Compártela en Instagram, WhatsApp o imprime el QR para tu mostrador.' : 'Compártela con tus clientes frecuentes: verán solo tus horarios, y si estás lleno, a tus compañeros.'}</p>
-        <code class="chico" style={{ wordBreak: 'break-all' }}>{url}</code>
+        <div class="url-copiar">
+          <span>{url.replace(/^https?:\/\//, '')}</span>
+          <button class="boton texto" onClick={() => navigator.clipboard?.writeText(url).then(() => { localStorage.setItem('compartido', '1'); avisar('Enlace copiado'); })}><Icono n="content_copy" /> Copiar</button>
+        </div>
         <div class="fila">
-          <button class="boton tocable" onClick={() => compartir(url, negocio.nombre)}><Icono n="share" /> Compartir</button>
+          <button class="boton tocable" onClick={compartirPagina}><Icono n="share" /> Compartir</button>
           <a class="boton tonal" href={url} target="_blank">Abrir</a>
         </div>
         <Qr texto={url} />

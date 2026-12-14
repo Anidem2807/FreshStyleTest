@@ -64,10 +64,9 @@ export function Portada() {
             <p class="sub">Citas en línea, recordatorios por WhatsApp y las cuentas del mes en un solo lugar. Para barberías, salones, uñas, spas y consultorios.</p>
             <div class="fila mt">
               <a class="boton grande tocable" href="/registro">Crear mi negocio</a>
-              <a class="boton grande contorno tocable" href={`/registro?demo=1&giro=${giroDemo}`}>Probar la demo</a>
-              <button class="boton texto" disabled={cargando} onClick={() => iniciar(giroDemo)}>{cargando ? 'Preparando…' : 'Demo rápida'}</button>
+              <a class="boton grande contorno tocable" href={`/registro?demo=1&giro=${giroDemo}`}>Ver la demo</a>
             </div>
-            <p class="chico tenue mt">14 días gratis, sin tarjeta.</p>
+            <p class="chico tenue mt">14 días gratis, sin tarjeta. ¿Sin tiempo? <button class="enlace" disabled={cargando} onClick={() => iniciar(giroDemo)}>{cargando ? 'Preparando…' : 'Entra directo a un ejemplo'}</button>.</p>
           </div>
           <div class="pantalla" aria-hidden="true">
             <div class="pantalla-barra"><b>Hoy</b><span class="tenue">lun 14 dic</span></div>
@@ -79,15 +78,13 @@ export function Portada() {
         </section>
 
         <section class="seccion">
-          <p class="giros-texto">
-            {GIROS.filter((g) => g.id !== 'otro').map((g, i) => (
-              <>
-                <button class="giro-link" aria-pressed={giroDemo === g.id} onClick={() => setGiroDemo(g.id)} title="Usar este giro en la demo">{g.nombre}</button>
-                {i < GIROS.length - 2 && <span class="tenue" aria-hidden="true"> / </span>}
-              </>
+          <h2>¿Qué negocio tienes?</h2>
+          <div class="chips giros-chips" role="group" aria-label="Giro para la demo">
+            {GIROS.filter((g) => g.id !== 'otro').map((g) => (
+              <button class="chip" aria-pressed={giroDemo === g.id} onClick={() => setGiroDemo(g.id)}><Icono n={g.icono} /> {g.nombre}</button>
             ))}
-          </p>
-          <p class="chico tenue">Elige tu giro y prueba la demo con sus servicios.</p>
+          </div>
+          <p class="chico tenue">La demo se arma con los servicios de tu giro. <a href={`/registro?demo=1&giro=${giroDemo}`}>Ver la demo de {GIROS.find((g) => g.id === giroDemo)?.nombre.toLowerCase()}</a></p>
         </section>
 
         <section class="seccion tres">

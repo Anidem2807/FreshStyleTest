@@ -18,7 +18,7 @@ export function horarioDe(neg: Pick<Negocio, 'horario'>, m: Pick<Miembro, 'horar
  */
 export async function libres(
   sb: SupabaseClient,
-  neg: Pick<Negocio, 'id' | 'zona' | 'horario'>,
+  neg: Pick<Negocio, 'id' | 'zona' | 'horario'> & { paso_reserva?: number },
   miembros: Pick<Miembro, 'id' | 'horario'>[],
   desde: string,
   dias: number,
@@ -46,7 +46,7 @@ export async function libres(
     const dia = sumarDias(desde, i);
     r[dia] = {};
     for (const m of miembros)
-      r[dia][m.id] = horariosLibres({ dia, zona: neg.zona, horario: horarioDe(neg, m, dia), ocupados: ocupado.get(m.id), duracion, anticipacion });
+      r[dia][m.id] = horariosLibres({ dia, zona: neg.zona, horario: horarioDe(neg, m, dia), ocupados: ocupado.get(m.id), duracion, anticipacion, paso: neg.paso_reserva ?? 15 });
   }
   return r;
 }

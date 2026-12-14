@@ -85,7 +85,13 @@ export function Ajustes() {
         <h2>Horario del negocio</h2>
         <p class="tenue chico" style={{ margin: 0 }}>Cada profesional lo usa salvo que tenga uno propio (en Equipo).</p>
         <EditorHorario valor={n.horario} alCambiar={(h) => setN({ ...n, horario: h })} />
-        <button class="boton" disabled={guardando} onClick={() => guardar({ horario: n.horario })}>Guardar horario</button>
+        <div class="columna" style={{ gap: 6 }}>
+          <span class="etiqueta-campo">En tu página, ofrecer horarios cada</span>
+          <div class="segmentado" role="group" aria-label="Intervalo de horarios">
+            {[15, 30, 60].map((p) => <button type="button" aria-pressed={(n.paso_reserva ?? 30) === p} onClick={() => setN({ ...n, paso_reserva: p })}>{p === 60 ? '1 hora' : `${p} min`}</button>)}
+          </div>
+        </div>
+        <button class="boton" disabled={guardando} onClick={() => guardar({ horario: n.horario, paso_reserva: n.paso_reserva ?? 30 })}>Guardar horario</button>
       </section>
 
       <section class="tarjeta columna">

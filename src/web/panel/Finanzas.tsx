@@ -3,7 +3,7 @@ import type { Movimiento } from '../../shared/tipos';
 import { mesSiguiente } from '../../shared/csv';
 import { diaEn } from '../../shared/fechas';
 import { api, sesion, yo } from '../api';
-import { dinero } from '../formato';
+import { dinero, fechaCorta } from '../formato';
 import { Cargando, Dialogo, Icono, avisar } from '../components/ui';
 import { useEquipo } from './Agenda';
 
@@ -36,11 +36,17 @@ export function Finanzas() {
     a.download = `${neg.slug}-${mes}.csv`;
     a.click();
   };
-  const borrar = async (m: Movimiento) => {
-    if (!confirm(`¿Borrar “${m.concepto}”?`)) return;
-    await api(`/api/p/movimientos/${m.id}`, { method: 'DELETE' });
+  const [porBorrar, setPorBorrar] = useState<Movimiento | null>(null);
+  const borrar = async () => {
+    if (!porBorrar) return;
+    await api(`/api/p/movimientos/${porBorrar.id}`, { method: 'DELETE' });
+    setPorBorrar(null);
+    avisar('Movimiento borrado');
     cargar();
   };
+  // Movimientos agrupados por día, del más reciente al más antiguo.
+  const porDia = new Map<string, Movimiento[]>();
+  for (const m of [...(movs ?? [])].sort((a, b) => b.fecha.localeCompare(a.fecha))) porDia.set(m.fecha, [...(porDia.get(m.fecha) ?? []), m]);
 
   return (
     <div class="columna">
@@ -61,8 +67,10 @@ export function Finanzas() {
             <div class="kpi"><span class="tenue chico">Servicios cobrados</span><b>{ingresos.filter((m) => m.cita_id).length}</b></div>
           </div>
           <div class="fila">
-            <button class="boton tocable" onClick={() => setNuevo('gasto')}><Icono n="remove" /> Gasto</button>
-            <button class="boton tonal tocable" onClick={() => setNuevo('ingreso')}><Icono n="add" /> Ingreso</button>
+            <div class="dos" style={{ flex: 1, minWidth: 260 }}>
+              <button class="boton contorno tocable" onClick={() => setNuevo('ingreso')}><Icono n="add" /> Registrar ingreso</button>
+              <button class="boton contorno tocable" onClick={() => setNuevo('gasto')}><Icono n="remove" /> Registrar gasto</button>
+            </div>
             <button class="boton texto" onClick={exportar}><Icono n="download" /> Excel / Sheets</button>
           </div>
           {porMiembro.size > 0 && (
@@ -80,25 +88,40 @@ export function Finanzas() {
           <section class="columna">
             <h3>Movimientos</h3>
             {!movs.length && <div class="vacio">Sin movimientos este mes. Cada cita que marques como atendida entra aquí sola.</div>}
-            <div class="lista">
-              {movs.map((m) => (
-                <div class="item">
-                  <Icono n={m.tipo === 'ingreso' ? 'south_west' : 'north_east'} />
-                  <span class="crece"><b>{m.concepto}</b><br /><small class="tenue">{m.fecha} · {m.categoria} · {m.metodo}</small></span>
-                  <b style={{ color: m.tipo === 'gasto' ? 'var(--error)' : 'var(--exito)' }}>{m.tipo === 'gasto' ? '−' : '+'}{dinero(m.monto)}</b>
-                  {!m.cita_id && <button class="boton-icono" aria-label="Borrar" onClick={() => borrar(m)}><Icono n="delete" /></button>}
-                </div>
-              ))}
-            </div>
+            {[...porDia.entries()].map(([fecha, lista], i) => {
+              const neto = lista.reduce((a, m) => a + (m.tipo === 'ingreso' ? m.monto : -m.monto), 0);
+              return (
+                <details class="dia-movs" open={i < 3}>
+                  <summary><span class="crece">{fechaCorta(fecha)}</span><span class="tenue chico">{lista.length} mov.</span><b class="num">{neto < 0 ? '−' : '+'}{dinero(Math.abs(neto))}</b></summary>
+                  <div class="lista">
+                    {lista.map((m) => (
+                      <div class="item">
+                        <Icono n={m.tipo === 'ingreso' ? 'south_west' : 'north_east'} />
+                        <span class="crece"><b>{m.concepto}</b><br /><small class="tenue">{m.categoria} · {m.metodo}</small></span>
+                        <b class="num" style={{ color: m.tipo === 'gasto' ? 'var(--error)' : 'var(--exito)' }}>{m.tipo === 'gasto' ? '−' : '+'}{dinero(m.monto)}</b>
+                        {!m.cita_id && <button class="boton-icono" aria-label="Borrar" onClick={() => setPorBorrar(m)}><Icono n="delete" /></button>}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              );
+            })}
           </section>
         </>
       )}
+      <Dialogo abierto={!!porBorrar} alCerrar={() => setPorBorrar(null)} titulo="¿Borrar movimiento?">
+        {porBorrar && <p style={{ margin: 0 }}>{porBorrar.concepto} · {dinero(porBorrar.monto)}</p>}
+        <div class="dos">
+          <button class="boton contorno" onClick={() => setPorBorrar(null)}>No</button>
+          <button class="boton peligro-lleno" onClick={borrar}>Sí, borrar</button>
+        </div>
+      </Dialogo>
       <NuevoMovimiento tipo={nuevo} alCerrar={() => setNuevo(null)} alGuardar={cargar} />
     </div>
   );
 }
 
-const CATEGORIAS_GASTO = ['Renta', 'Insumos', 'Sueldos y comisiones', 'Servicios (luz, agua, internet)', 'Publicidad', 'Mantenimiento', 'Otros'];
+const CATEGORIAS_GASTO = ['Renta', 'Insumos', 'Sueldos y comisiones', 'Luz, agua, internet', 'Publicidad', 'Mantenimiento', 'Otros'];
 
 function NuevoMovimiento({ tipo, alCerrar, alGuardar }: { tipo: 'ingreso' | 'gasto' | null; alCerrar: () => void; alGuardar: () => void }) {
   const [f, setF] = useState({ concepto: '', monto: '', categoria: '', metodo: 'efectivo', fecha: new Date().toISOString().slice(0, 10) });

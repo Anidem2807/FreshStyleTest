@@ -6,7 +6,25 @@ import { sumarDias } from '../../shared/agenda';
 import { api } from '../api';
 import { aplicarColores } from '../tema';
 import { dinero, duracion, fechaLarga, hora } from '../formato';
-import { Cargando, Icono, Logo, Qr, compartir } from '../components/ui';
+import { Cargando, Dialogo, Icono, Logo, Qr, compartir } from '../components/ui';
+import { HorasAgrupadas } from '../components/Horas';
+import { descargarIcs, enlaceGoogle, esApple } from '../calendario';
+import { aMinutos } from '../../shared/agenda';
+
+const suave = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60);
+
+/** "Abierto hasta las 8:00 p. m." / "Abre a las 10:00 a. m." / "Cerrado hoy", según la hora del negocio. */
+function estadoHoy(horario: NegocioPublico['negocio']['horario'], zona: string) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zona, weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const ds = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday);
+  const h = horario?.[String(ds) as '0'];
+  const ahora = Number(p.hour) * 60 + Number(p.minute);
+  const fmt = (hhmm: string) => { const m = aMinutos(hhmm); const hh = Math.floor(m / 60); return `${hh % 12 || 12}:${String(m % 60).padStart(2, '0')} ${hh < 12 ? 'a. m.' : 'p. m.'}`; };
+  if (!h) return { abierto: false, texto: 'Cerrado hoy' };
+  if (ahora < aMinutos(h.abre)) return { abierto: false, texto: `Abre hoy a las ${fmt(h.abre)}` };
+  if (ahora < aMinutos(h.cierra)) return { abierto: true, texto: `Abierto hasta las ${fmt(h.cierra)}` };
+  return { abierto: false, texto: 'Cerrado por hoy' };
+}
 
 type Dias = Record<string, Record<string, string[]>>;
 const iniciales = (n: string) => n.replace(/\(.*?\)/g, '').trim().split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
@@ -110,10 +128,22 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
         <div class="portada-negocio">
           <span class="sello"><Icono n="check" /></span>
           <h1 tabIndex={-1}>¡Tu cita quedó agendada!</h1>
-          <p class="tenue">{serv.nombre} con {listo.profesional}<br />{fechaLarga(dia!)}, {hora(inicio.iso)}</p>
+          <p class="tenue">{serv.nombre} con {listo.profesional}<br />{fechaLarga(dia!)}, {hora(inicio.iso, neg.zona)}</p>
           {form.correo && <p class="chico tenue">Te mandamos los detalles a {form.correo}.</p>}
-          <a class="boton tocable" href={`/c/${listo.token}`}>Ver mi cita</a>
-          <a class="boton texto" href={urlPagina}>Agendar otra</a>
+        </div>
+        <div class="columna mt">
+          {(() => {
+            const ev = { titulo: `${serv.nombre} · ${neg.nombre}`, inicio: inicio.iso, fin: new Date(Date.parse(inicio.iso) + serv.duracion * 60000).toISOString(), lugar: neg.direccion, detalle: `Tu cita: ${location.origin}/c/${listo.token}` };
+            return esApple()
+              ? <button class="boton grande tocable" onClick={() => descargarIcs(ev)}><Icono n="calendar_add_on" /> Agregar a mi calendario</button>
+              : <a class="boton grande tocable" href={enlaceGoogle(ev)} target="_blank" rel="noopener"><Icono n="calendar_add_on" /> Agregar a Google Calendar</a>;
+          })()}
+          <div class="dos">
+            {neg.direccion && <a class="boton contorno" href={`https://maps.google.com/?q=${encodeURIComponent(neg.direccion)}`} target="_blank" rel="noopener"><Icono n="directions" /> Cómo llegar</a>}
+            {neg.whatsapp && <a class="boton contorno" href={`https://wa.me/52${neg.whatsapp}`} target="_blank" rel="noopener"><Icono n="chat" /> WhatsApp</a>}
+          </div>
+          <a class="boton tonal" href={`/c/${listo.token}`}>Ver, confirmar o cancelar mi cita</a>
+          <a class="boton texto" href={urlPagina}>Agendar otra cita</a>
         </div>
       </main>
     );
@@ -126,17 +156,20 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
           <Logo src={neg.logo} nombre={neg.nombre} clase="logo" />
           <h1 tabIndex={-1}>{perfil ? perfil.nombre : neg.nombre}</h1>
           {perfil ? <p class="tenue">{perfil.bio ?? `${giro.profesional} en ${neg.nombre}`}</p> : neg.descripcion && <p class="tenue">{neg.descripcion}</p>}
+          <button class="boton-icono compartir-esquina" onClick={() => setVerQr(true)} aria-label="Compartir esta página"><Icono n="ios_share" /></button>
+          {(() => { const e = estadoHoy(neg.horario, neg.zona); return <p class={`estado-hoy ${e.abierto ? 'abierto' : ''}`}><i aria-hidden="true" /> {e.texto}</p>; })()}
+          {neg.direccion && <p class="tenue chico" style={{ margin: 0 }}><Icono n="location_on" /> {neg.direccion}</p>}
           <div class="fila" style={{ justifyContent: 'center' }}>
-            {neg.direccion && <a class="chip" href={`https://maps.google.com/?q=${encodeURIComponent(neg.direccion)}`} target="_blank" rel="noopener"><Icono n="location_on" /> Cómo llegar</a>}
-            {neg.whatsapp && <a class="chip" href={`https://wa.me/52${neg.whatsapp}`} target="_blank" rel="noopener"><Icono n="chat" /> WhatsApp</a>}
-            <button class="chip" onClick={() => setVerQr(!verQr)}><Icono n="qr_code_2" /> Compartir</button>
+            {neg.direccion && <a class="boton contorno" href={`https://maps.google.com/?q=${encodeURIComponent(neg.direccion)}`} target="_blank" rel="noopener"><Icono n="directions" /> Cómo llegar</a>}
+            {neg.whatsapp && <a class="boton contorno" href={`https://wa.me/52${neg.whatsapp}`} target="_blank" rel="noopener"><Icono n="chat" /> WhatsApp</a>}
+            {neg.telefono && !neg.whatsapp && <a class="boton contorno" href={`tel:${neg.telefono}`}><Icono n="call" /> Llamar</a>}
           </div>
-          {verQr && (
-            <div class="tarjeta columna" style={{ justifyItems: 'center' }}>
+          <Dialogo abierto={verQr} alCerrar={() => setVerQr(false)} titulo="Compartir">
+            <div class="columna" style={{ justifyItems: 'center' }}>
               <Qr texto={urlPagina} />
               <button class="boton tonal" onClick={() => compartir(urlPagina, neg.nombre)}><Icono n="share" /> Compartir enlace</button>
             </div>
-          )}
+          </Dialogo>
           {perfil && <a class="chip" href={`/n/${neg.slug}`}><Icono n="groups" /> Ver a todo el equipo</a>}
         </header>
 
@@ -146,7 +179,7 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
             <div class="columna">
               {categorias.length > 1 && <h3 class="tenue chico" style={{ fontFamily: 'var(--fuente)', margin: '8px 0 0' }}>{cat}</h3>}
               {datos.servicios.filter((s) => s.categoria === cat && (!perfil || perfil.servicios.includes(s.id))).map((s) => (
-                <button class="opcion" aria-pressed={servicio === s.id} onClick={() => setServicio(s.id)}>
+                <button class="opcion" aria-pressed={servicio === s.id} onClick={() => { setServicio(s.id); suave(perfil || quienes.length <= 1 ? 't-hora' : 't-prof'); }}>
                   <span class="crece"><b>{s.nombre}</b><br /><small class="tenue">{duracion(s.duracion)}{s.descripcion ? ` · ${s.descripcion}` : ''}</small></span>
                   <b>{s.precio ? dinero(s.precio) : 'Gratis'}</b>
                 </button>
@@ -183,7 +216,7 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
                   <button class="dia" aria-pressed={dia === d} disabled={!n && !otros} onClick={() => { setDia(d); setInicio(null); }} aria-label={`${fechaLarga(d)}${n ? '' : ' sin lugar'}`}>
                     <small>{new Intl.DateTimeFormat('es-MX', { weekday: 'short', timeZone: 'UTC' }).format(f)}</small>
                     <b>{f.getUTCDate()}</b>
-                    <small>{n ? `${n} libres` : otros ? 'lleno' : '—'}</small>
+                    {n ? <i class="punto" aria-hidden="true" /> : <small>{otros ? 'lleno' : '—'}</small>}
                   </button>
                 );
               })}
@@ -192,13 +225,7 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
             {dia && (
               <>
                 <p class="tenue" style={{ margin: 0 }}>{fechaLarga(dia)}</p>
-                {horas.length > 0 && (
-                  <div class="horas" role="group" aria-label="Horarios">
-                    {horas.map((h) => (
-                      <button class="hora" aria-pressed={inicio?.iso === h.iso} onClick={() => setInicio(h)}>{hora(h.iso)}</button>
-                    ))}
-                  </div>
-                )}
+                {horas.length > 0 && <HorasAgrupadas libres={horas.map((h) => h.iso)} zona={neg.zona} elegida={inicio?.iso} alElegir={(iso) => { setInicio(horas.find((h) => h.iso === iso)!); suave('t-datos'); }} />}
                 {!horas.length && alternativas.length > 0 && (
                   <div class="tarjeta tonal columna">
                     <p style={{ margin: 0 }}><b>{nombreDe(miembro!)}</b> ya no tiene lugar este día. Estos compañeros sí:</p>
@@ -206,7 +233,7 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
                       <div class="columna">
                         <b>{nombreDe(a.miembro)}</b>
                         <div class="horas">
-                          {a.horas.map((iso) => <button class="hora" aria-pressed={inicio?.iso === iso && inicio.miembro === a.miembro} onClick={() => setInicio({ iso, miembro: a.miembro })}>{hora(iso)}</button>)}
+                          {a.horas.map((iso) => <button class="hora" aria-pressed={inicio?.iso === iso && inicio.miembro === a.miembro} onClick={() => { setInicio({ iso, miembro: a.miembro }); suave('t-datos'); }}>{hora(iso, neg.zona)}</button>)}
                         </div>
                       </div>
                     ))}
@@ -223,7 +250,7 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
             <h2 id="t-datos">Tus datos</h2>
             <div class="tarjeta tonal">
               <b>{serv.nombre}</b> con {nombreDe(inicio.miembro)}<br />
-              {fechaLarga(dia!)}, {hora(inicio.iso)} · {duracion(serv.duracion)} · {serv.precio ? dinero(serv.precio) : 'Gratis'}
+              {fechaLarga(dia!)}, {hora(inicio.iso, neg.zona)} · {duracion(serv.duracion)} · {serv.precio ? dinero(serv.precio) : 'Gratis'}
             </div>
             <label class="campo">Nombre<input autocomplete="name" value={form.cliente} onInput={(e) => setForm({ ...form, cliente: (e.target as HTMLInputElement).value })} required minLength={2} /></label>
             <label class="campo">Teléfono (WhatsApp)<input type="tel" inputMode="tel" autocomplete="tel-national" placeholder="33 1234 5678" value={form.telefono} onInput={(e) => setForm({ ...form, telefono: (e.target as HTMLInputElement).value })} required /></label>
