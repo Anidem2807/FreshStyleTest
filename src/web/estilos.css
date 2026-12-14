@@ -410,7 +410,7 @@ dialog { border-radius: var(--r-grande); }
 .semana-dias { flex: 1; justify-content: space-between; padding: 0; }
 .semana-dias .dia { flex: 1; min-width: 40px; width: auto; }
 .dia .punto { width: 5px; height: 5px; border-radius: 50%; background: var(--acento); }
-.dia .punto.vacio { background: transparent; }
+.dia .punto.sin { background: transparent; }
 .dia[aria-pressed='true'] .punto { background: currentColor; }
 .barra-agenda { gap: 8px; }
 .barra-agenda .chips { flex: 1; min-width: 0; }

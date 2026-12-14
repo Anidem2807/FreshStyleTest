@@ -168,7 +168,7 @@ function TiraDias({ dia, setDia, desde, n = 21, conCitas }: { dia: string; setDi
           <button type="button" class="dia" aria-pressed={d === dia} onClick={() => setDia(d)} aria-label={fechaLarga(d)}>
             <small>{d === hoy ? 'hoy' : new Intl.DateTimeFormat('es-MX', { weekday: 'short', timeZone: 'UTC' }).format(f).replace('.', '')}</small>
             <b>{f.getUTCDate()}</b>
-            <i class={conCitas?.has(d) ? 'punto' : 'punto vacio'} aria-hidden="true" />
+            <i class={conCitas?.has(d) ? 'punto' : 'punto sin'} aria-hidden="true" />
           </button>
         );
       })}
@@ -707,7 +707,7 @@ export function Agenda() {
               <button class="dia" aria-pressed={d === dia} onClick={() => setDia(d)} aria-label={fechaLarga(d)}>
                 <small>{d === hoy ? 'hoy' : new Intl.DateTimeFormat('es-MX', { weekday: 'short', timeZone: 'UTC' }).format(f).replace('.', '')}</small>
                 <b>{f.getUTCDate()}</b>
-                <i class={conCitas.has(d) ? 'punto' : 'punto vacio'} aria-hidden="true" />
+                <i class={conCitas.has(d) ? 'punto' : 'punto sin'} aria-hidden="true" />
               </button>
             );
           })}
