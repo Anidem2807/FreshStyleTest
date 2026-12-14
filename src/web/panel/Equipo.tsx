@@ -207,9 +207,14 @@ export function EquipoPagina() {
   const g = giroPorId(neg.giro);
   const recargar = () => { olvidarEquipo(); setN(n + 1); api<Servicio[]>('/api/p/servicios').then(setServicios); };
   useEffect(() => { api<Servicio[]>('/api/p/servicios').then(setServicios); }, []);
-  const agregar = async () => {
-    const nombre = prompt(`Nombre del nuevo ${g.profesional.toLowerCase()}`);
+  const [alta, setAlta] = useState(false);
+  const [nombreNuevo, setNombreNuevo] = useState('');
+  const agregar = async (e: Event) => {
+    e.preventDefault();
+    const nombre = nombreNuevo.trim();
     if (!nombre) return;
+    setAlta(false);
+    setNombreNuevo('');
     try {
       const m = await api<MiembroConServicios>('/api/p/equipo', { method: 'POST', json: { nombre } });
       recargar();
@@ -243,7 +248,13 @@ export function EquipoPagina() {
             </div>
           )}
           <p class="chico tenue">Tu plan permite {planPorId(neg.plan).limites.profesionales >= 999 ? 'profesionales ilimitados' : `${planPorId(neg.plan).limites.profesionales} profesionales`}.</p>
-          <button class="boton fab tocable" onClick={agregar}><Icono n="person_add" /> Agregar</button>
+          <button class="boton fab tocable" onClick={() => setAlta(true)}><Icono n="person_add" /> Agregar</button>
+          <Dialogo abierto={alta} alCerrar={() => setAlta(false)} titulo={`Nuevo ${g.profesional.toLowerCase()}`}>
+            <form class="columna" onSubmit={agregar}>
+              <label class="campo">Nombre<input value={nombreNuevo} onInput={(e) => setNombreNuevo((e.target as HTMLInputElement).value)} required autoFocus /></label>
+              <button class="boton">Agregar al equipo</button>
+            </form>
+          </Dialogo>
         </>
       )}
       {tab === 'servicios' && (
