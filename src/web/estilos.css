@@ -503,3 +503,7 @@ input, select, textarea { min-width: 0; }
 .ra-cita.compacta { display: flex; align-items: center; gap: 6px; padding-block: 0; }
 .ra-cita.compacta b { flex: 1; min-width: 0; }
 .ra-cita.compacta small { display: none; }
+/* Los hijos de una columna nunca empujan el ancho (las tiras con scroll se quedan dentro de la pantalla) */
+.columna > * { min-width: 0; }
+.semana-dias .dia { height: auto; min-height: 64px; align-self: stretch; align-content: center; }
+.semana-nav { align-items: center; }
