@@ -98,7 +98,10 @@ registro.post('/demo', async (c) => {
   const correo = `demo-${sufijo}@demo.softservice.mx`;
   const password = crypto.randomUUID();
   const { data: u, error } = await sb.auth.admin.createUser({ email: correo, password, email_confirm: true, user_metadata: { demo: true } });
-  if (error || !u.user) return c.json({ error: 'No pudimos preparar la demostración. Intenta de nuevo.' }, 500);
+  if (error || !u.user) {
+    console.error('demo createUser', error?.status, error?.message);
+    return c.json({ error: 'No pudimos preparar la demostración. Intenta de nuevo.' }, 500);
+  }
   const nombre = (b.nombre?.trim() || `Demo ${giro.nombre.split(' ')[0]}`).slice(0, 60);
   const neg = await crearNegocio(sb, { userId: u.user.id, nombre, slug: `demo-${sufijo}`, giro: giro.id, plan: 'premium', dueno: 'Tú (dueño)', correo, atiende: true, demo: true });
   await sembrarDemo(sb, c.env, neg, giro.profesional);
