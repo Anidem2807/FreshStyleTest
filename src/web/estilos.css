@@ -20,8 +20,8 @@
   --r: 20px;
   --r-grande: 28px;
   --sombra: 0 1px 2px rgb(60 40 20 / .08), 0 4px 16px rgb(60 40 20 / .06);
-  --fuente: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --fuente-titulos: 'Fraunces', Georgia, serif;
+  --fuente: 'Satoshi', system-ui, sans-serif;
+  --fuente-titulos: 'Satoshi', system-ui, sans-serif;
   color-scheme: light;
   accent-color: var(--primario);
 }
@@ -36,7 +36,7 @@ body {
   min-height: 100dvh;
   -webkit-tap-highlight-color: transparent;
 }
-h1, h2, h3 { font-family: var(--fuente-titulos); font-weight: 600; line-height: 1.15; margin: 0 0 .5rem; letter-spacing: -.01em; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--fuente-titulos); font-weight: 700; line-height: 1.1; margin: 0 0 .5rem; letter-spacing: -.03em; text-wrap: balance; }
 h1 { font-size: clamp(1.75rem, 5vw, 2.6rem); }
 h2 { font-size: 1.4rem; }
 h3 { font-size: 1.1rem; }
