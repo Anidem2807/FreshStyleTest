@@ -1,7 +1,7 @@
 name: Pruebas Soft Service
 on:
   push:
-    branches: [softservice]
+    branches: [softservice, claude/project-thread-bs92ue]
   pull_request:
   workflow_dispatch:
 jobs:

@@ -8,7 +8,7 @@ Auth → URL Configuration: Site URL `https://softservice.jep.digital` (para el 
 
 ## Cloudflare (Workers Builds desde GitHub)
 1. Workers & Pages → Create → Import a repository → `Anidem2807/FreshStyleTest`.
-2. Nombre del Worker: `softservice`. Rama de producción: `softservice`.
+2. Nombre del Worker: `softservice`. Rama de producción: `claude/project-thread-bs92ue` (o `softservice` si se crea esa rama).
 3. Build command: `npm run build` · Deploy command: `npx wrangler deploy`.
 4. Settings → Variables and Secrets (tipo Secret, en runtime, no en Build):
    - `SUPABASE_SERVICE_ROLE_KEY` = la llave `sb_secret_…`
