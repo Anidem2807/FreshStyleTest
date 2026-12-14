@@ -554,3 +554,4 @@ input, select, textarea { min-width: 0; }
 .paso-anim { animation: entrar .22s cubic-bezier(.2, 0, 0, 1); }
 @keyframes entrar { from { opacity: 0; transform: translateX(12px); } }
 .pasos-dialogo { display: grid; gap: 8px; margin-top: -4px; }
+.google-oficial { display: flex; justify-content: center; min-height: 44px; } .google-oficial[hidden] { display: none; }

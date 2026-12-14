@@ -10,7 +10,7 @@ import type { Cita, Negocio, NegocioPublico } from '../../shared/tipos';
 
 export const publico = new Hono<AppEnv>();
 
-publico.get('/config', (c) => c.json({ supabaseUrl: c.env.SUPABASE_URL, supabaseAnonKey: c.env.SUPABASE_ANON_KEY, dominioBase: c.env.DOMINIO_BASE ?? null }));
+publico.get('/config', (c) => c.json({ supabaseUrl: c.env.SUPABASE_URL, supabaseAnonKey: c.env.SUPABASE_ANON_KEY, dominioBase: c.env.DOMINIO_BASE ?? null, googleClientId: c.env.GOOGLE_CLIENT_ID?.trim() || null }));
 
 publico.get('/salud', (c) =>
   c.json({
@@ -18,7 +18,7 @@ publico.get('/salud', (c) =>
     supabase: !!c.env.SUPABASE_SERVICE_ROLE_KEY,
     // Qué tipo de llave tiene el Worker (sin mostrarla): debe ser sb_secret_ (o el JWT service_role heredado).
     tipoLlave: (() => { const k = c.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? ''; return k.startsWith('sb_secret_') ? 'sb_secret' : k.startsWith('sb_publishable_') ? 'sb_publishable (incorrecta)' : k.startsWith('eyJ') ? 'jwt' : k ? 'desconocida' : 'ninguna'; })(),
-    espacios: (c.env.SUPABASE_SERVICE_ROLE_KEY ?? '') !== (c.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim(), correo: !!c.env.RESEND_API_KEY, whatsapp: !!(c.env.WHATSAPP_TOKEN && c.env.WHATSAPP_PHONE_ID) }),
+    espacios: (c.env.SUPABASE_SERVICE_ROLE_KEY ?? '') !== (c.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim(), correo: !!c.env.RESEND_API_KEY, whatsapp: !!(c.env.WHATSAPP_TOKEN && c.env.WHATSAPP_PHONE_ID), googleBoton: !!c.env.GOOGLE_CLIENT_ID }),
 );
 
 async function negocioPorSlug(c: { env: AppEnv['Bindings'] }, slug: string) {

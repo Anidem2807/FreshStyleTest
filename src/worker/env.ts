@@ -11,7 +11,8 @@ export interface Env {
   RESEND_API_KEY?: string;
   WHATSAPP_TOKEN?: string;
   WHATSAPP_PHONE_ID?: string;
-  ADMIN_CODIGO?: string; // secreto: código para dar de alta administradores de la plataforma
+  ADMIN_CODIGO?: string;
+  GOOGLE_CLIENT_ID?: string; // público: botón de Google en la propia página (Google Identity Services) // secreto: código para dar de alta administradores de la plataforma
   RESPALDOS?: R2Bucket; // opcional: respaldo diario
 }
 

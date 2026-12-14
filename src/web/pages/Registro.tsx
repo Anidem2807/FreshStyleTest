@@ -4,8 +4,9 @@ import { GIROS, PALETAS, giroPorId } from '../../shared/giros';
 import { PLANES, DIAS_PRUEBA } from '../../shared/planes';
 import { aSlug, type Colores } from '../../shared/tipos';
 import { dinero, duracion } from '../formato';
-import { api, entrar, entrarConGoogle, iniciarSesion, cargarYo, sesion, metodos, cargarMetodos } from '../api';
+import { api, entrar, iniciarSesion, cargarYo, sesion, metodos, cargarMetodos } from '../api';
 import { aplicarColores, paletasDesdeImagen, reducirImagen } from '../tema';
+import { BotonGoogle } from '../components/AccesoRapido';
 import { Icono, Logo, MarcaSoft } from '../components/ui';
 
 const PASOS = ['Plan', 'Giro', 'Negocio', 'Servicios', 'Apariencia', 'Cuenta'];
@@ -47,10 +48,8 @@ export function Registro() {
     } catch { /* nada guardado */ }
   }, []);
   useEffect(() => { if (sesion.value && !cuenta.nombre) setCuenta((c) => ({ ...c, nombre: (sesion.value?.user.user_metadata?.full_name as string) ?? '' })); }, [sesion.value]);
-  const conGoogle = async () => {
-    sessionStorage.setItem('registro', JSON.stringify({ plan, giro, negocio, slug, atiende, servicios, colores, logo }));
-    try { await entrarConGoogle('/registro?google=1'); } catch (e) { setError((e as Error).message); }
-  };
+  // Por si Google regresa con redirección: guarda lo elegido para retomarlo al volver.
+  const guardarEstado = () => sessionStorage.setItem('registro', JSON.stringify({ plan, giro, negocio, slug, atiende, servicios, colores, logo }));
 
   // Al elegir giro: servicios sugeridos marcados y su paleta.
   useEffect(() => {
@@ -279,7 +278,7 @@ export function Registro() {
               <h1 tabIndex={-1}>Crea tu cuenta</h1>
               {conCuenta ? <p class="aviso">Usarás tu cuenta <b>{sesion.value?.user.email}</b>.</p> : metodos.value.google && (
                 <>
-                  <button type="button" class="boton contorno grande" onClick={conGoogle}>Continuar con Google</button>
+                  <div onClickCapture={guardarEstado}><BotonGoogle destino="/registro?google=1" texto="signup_with" alEntrar={() => setCuenta((c) => ({ ...c, nombre: c.nombre || ((sesion.value?.user.user_metadata?.full_name as string) ?? '') }))} /></div>
                   <div class="separador"><span>o con tu correo</span></div>
                 </>
               )}

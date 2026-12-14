@@ -8,7 +8,7 @@ let cliente: Promise<SupabaseClient> | null = null;
 export function supabase(): Promise<SupabaseClient> {
   cliente ??= Promise.all([
     import('@supabase/supabase-js'),
-    fetch('/api/config').then((r) => r.json() as Promise<{ supabaseUrl: string; supabaseAnonKey: string }>),
+    leerConfig(),
   ]).then(([{ createClient }, { supabaseUrl, supabaseAnonKey }]) => createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', experimental: { passkey: true } } as never }));
   return cliente;
 }
@@ -19,8 +19,7 @@ let metodosPedidos = false;
 export function cargarMetodos() {
   if (metodosPedidos) return;
   metodosPedidos = true;
-  fetch('/api/config')
-    .then((r) => r.json() as Promise<{ supabaseUrl: string; supabaseAnonKey: string }>)
+  leerConfig()
     .then(({ supabaseUrl, supabaseAnonKey }) => fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseAnonKey } }))
     .then((r) => r.json() as Promise<{ external?: { google?: boolean }; passkeys_enabled?: boolean }>)
     .then((s) => (metodos.value = { google: !!s.external?.google, passkey: !!s.passkeys_enabled }))
@@ -68,6 +67,45 @@ export async function entrar(correo: string, password: string) {
 }
 
 /** Google: vuelve a `destino` con la sesión iniciada. */
+let config: Promise<{ supabaseUrl: string; supabaseAnonKey: string; googleClientId?: string | null }> | null = null;
+export const leerConfig = () => (config ??= fetch('/api/config').then((r) => r.json()));
+
+/**
+ * Google en la propia página (Google Identity Services): la ventana de Google muestra este dominio y no el de Supabase.
+ * El token que entrega Google se valida en Supabase con un nonce de un solo uso.
+ */
+export async function prepararBotonGoogle(contenedor: HTMLElement, alEntrar: () => void, alFallar: (m: string) => void, texto: 'continue_with' | 'signin_with' | 'signup_with' = 'continue_with') {
+  const { googleClientId } = await leerConfig();
+  if (!googleClientId) return false;
+  type G = { accounts: { id: { initialize: (o: object) => void; renderButton: (el: HTMLElement, o: object) => void } } };
+  const w = window as unknown as { google?: G };
+  if (!w.google) await new Promise<void>((ok, mal) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.onload = () => ok();
+    s.onerror = () => mal(new Error('gsi'));
+    document.head.append(s);
+  });
+  const crudo = crypto.randomUUID() + crypto.randomUUID();
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(crudo)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  w.google!.accounts.id.initialize({
+    client_id: googleClientId,
+    nonce: hash,
+    use_fedcm_for_button: true,
+    callback: async ({ credential }: { credential: string }) => {
+      const { data, error } = await (await supabase()).auth.signInWithIdToken({ provider: 'google', token: credential, nonce: crudo });
+      if (error || !data.session) return alFallar('No pudimos entrar con Google. Intenta de nuevo.');
+      sesion.value = data.session;
+      await cargarYo().catch(() => {});
+      alEntrar();
+    },
+  });
+  contenedor.replaceChildren();
+  w.google!.accounts.id.renderButton(contenedor, { type: 'standard', theme: 'outline', size: 'large', text: texto, shape: 'rectangular', logo_alignment: 'center', width: Math.min(contenedor.clientWidth || 360, 400), locale: 'es-419' });
+  return true;
+}
+
 export async function entrarConGoogle(destino = '/entrar?oauth=1') {
   const { error } = await (await supabase()).auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}${destino}` } });
   if (error) throw new Error('Google no está disponible por ahora');
