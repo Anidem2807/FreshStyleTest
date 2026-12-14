@@ -5,7 +5,7 @@ import { sumarDias } from '../../shared/agenda';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { formatoTelefono } from '../../shared/telefono';
 import { api, esAdmin, yo } from '../api';
-import { dinero, duracion, fechaLarga, hora } from '../formato';
+import { dinero, duracion, fechaCorta, fechaLarga, hora } from '../formato';
 import { Cargando, Dialogo, Icono, Interruptor, avisar } from '../components/ui';
 import { HorasAgrupadas } from '../components/Horas';
 
@@ -250,6 +250,8 @@ function ChipsProfesional({ quienes, valor, alElegir }: { quienes: MiembroConSer
 
 export type Inicial = { dia: string; miembro?: string; inicio?: string };
 
+type PasoCita = 'servicio' | 'quien' | 'cuando' | 'cliente';
+
 export function NuevaCita({ abierta, alCerrar, alCrear, inicial }: { abierta: boolean; alCerrar: () => void; alCrear: () => void; inicial: Inicial }) {
   const { negocio, miembro } = yo.value!;
   const admin = esAdmin();
@@ -258,6 +260,7 @@ export function NuevaCita({ abierta, alCerrar, alCrear, inicial }: { abierta: bo
   const hoy = diaEn(new Date(), negocio.zona);
   const vacio = { servicio: '', miembro: admin ? '' : miembro.id, dia: hoy, inicio: '', cliente: '', telefono: '', correo: '', notas: '', avisar: true };
   const [f, setF] = useState(vacio);
+  const [paso, setPaso] = useState<PasoCita>('servicio');
   const [pedida, setPedida] = useState<string | null>(null);
   const [libres, setLibres] = useState<string[] | null>(null);
   const [choque, setChoque] = useState<string | null>(null);
@@ -267,19 +270,23 @@ export function NuevaCita({ abierta, alCerrar, alCrear, inicial }: { abierta: bo
     setF({ ...vacio, dia: inicial.dia, miembro: inicial.miembro ?? vacio.miembro });
     setPedida(inicial.inicio ?? null);
     setChoque(null);
+    setPaso('servicio');
   }, [abierta, inicial.dia, inicial.miembro, inicial.inicio]);
   useEffect(() => {
     setLibres(null);
     if (f.servicio && f.miembro) api<{ libres: string[] }>(`/api/p/libres?servicio=${f.servicio}&miembro=${f.miembro}&dia=${f.dia}`).then((r) => {
       setLibres(r.libres);
-      // Si llegó desde un hueco de la rejilla, se queda esa hora si cabe.
-      if (pedida) setF((x) => ({ ...x, inicio: r.libres.includes(pedida) ? pedida : '' }));
+      // Llegó desde un hueco de la rejilla y ese horario cabe: se salta directo a los datos del cliente.
+      if (pedida && r.libres.includes(pedida)) { setF((x) => ({ ...x, inicio: pedida })); setPaso((p) => (p === 'cuando' ? 'cliente' : p)); }
     });
   }, [f.servicio, f.miembro, f.dia]);
-  const quienes = (equipo ?? []).filter((m) => m.activo && m.atiende && (!f.servicio || m.servicios.includes(f.servicio)) && (admin || m.id === miembro.id));
+  const puedenHacer = (id: string) => (equipo ?? []).filter((m) => m.activo && m.atiende && m.servicios.includes(id) && (admin || m.id === miembro.id));
+  const quienes = f.servicio ? puedenHacer(f.servicio) : [];
   const elegirServicio = (id: string) => {
-    const puede = (equipo ?? []).filter((m) => m.activo && m.atiende && m.servicios.includes(id) && (admin || m.id === miembro.id));
-    setF({ ...f, servicio: id, inicio: '', miembro: puede.some((m) => m.id === f.miembro) ? f.miembro : puede.length === 1 ? puede[0].id : '' });
+    const puede = puedenHacer(id);
+    const sigue = puede.some((m) => m.id === f.miembro) ? f.miembro : puede.length === 1 ? puede[0].id : '';
+    setF({ ...f, servicio: id, inicio: '', miembro: sigue });
+    setPaso(sigue ? 'cuando' : 'quien');
   };
   const guardar = async (e: Event, forzar = false) => {
     e.preventDefault();
@@ -297,42 +304,63 @@ export function NuevaCita({ abierta, alCerrar, alCrear, inicial }: { abierta: bo
     }
   };
   const serv = servicios.find((s) => s.id === f.servicio);
+  const prof = equipo?.find((m) => m.id === f.miembro);
+  const orden: PasoCita[] = ['servicio', ...(admin ? ['quien' as PasoCita] : []), 'cuando', 'cliente'];
+  const n = orden.indexOf(paso);
+  const titulos: Record<PasoCita, string> = { servicio: 'Servicio', quien: 'Con quién', cuando: 'Día y hora', cliente: 'Cliente' };
   return (
     <Dialogo abierto={abierta} alCerrar={alCerrar} titulo="Nueva cita">
-      <form class="columna formulario-cita" onSubmit={guardar}>
-        {pedida && <p class="aviso chico" style={{ margin: 0 }}><Icono n="schedule" /> {fechaLarga(f.dia)}, {hora(pedida, negocio.zona)}{f.miembro && equipo ? ` con ${corto(equipo.find((m) => m.id === f.miembro)?.nombre ?? '')}` : ''}</p>}
-        <CampoCliente f={f} setF={(x) => setF({ ...f, ...x })} />
-        <div class="columna" style={{ gap: 6 }}>
-          <span class="etiqueta-campo">Servicio</span>
-          {servicios.length ? <ChipsServicio servicios={servicios} valor={f.servicio} alElegir={elegirServicio} /> : <Cargando />}
+      <div class="pasos-dialogo">
+        <div class="pasos-barra"><div style={{ width: `${((n + 1) / orden.length) * 100}%` }} /></div>
+        <div class="resumen-chips">
+          {serv && <button type="button" class="resumen-chip" onClick={() => setPaso('servicio')}><Icono n="content_cut" /><span>{serv.nombre}</span></button>}
+          {prof && n > orden.indexOf('quien') && admin && <button type="button" class="resumen-chip" onClick={() => setPaso('quien')}><Avatar m={prof} chico /><span>{corto(prof.nombre)}</span></button>}
+          {f.inicio && paso === 'cliente' && <button type="button" class="resumen-chip" onClick={() => setPaso('cuando')}><Icono n="schedule" /><span>{fechaCorta(f.dia)} · {hora(f.inicio, negocio.zona)}</span></button>}
+          {!serv && pedida && <span class="resumen-chip"><Icono n="schedule" /><span>{fechaCorta(f.dia)} · {hora(pedida, negocio.zona)}{prof ? ` · ${corto(prof.nombre)}` : ''}</span></span>}
         </div>
-        {admin && f.servicio && (
-          <div class="columna" style={{ gap: 6 }}>
-            <span class="etiqueta-campo">Con quién</span>
-            {quienes.length ? <ChipsProfesional quienes={quienes} valor={f.miembro} alElegir={(id) => setF({ ...f, miembro: id, inicio: '' })} /> : <p class="tenue chico">Nadie del equipo tiene asignado este servicio.</p>}
+        <p class="paso-num-txt">Paso {n + 1} de {orden.length} · {titulos[paso]}</p>
+      </div>
+
+      <div class="paso-anim" key={paso}>
+        {paso === 'servicio' && (servicios.length ? <ChipsServicio servicios={servicios} valor={f.servicio} alElegir={elegirServicio} /> : <Cargando />)}
+
+        {paso === 'quien' && (quienes.length ? (
+          <div class="profesionales" role="group" aria-label="Con quién">
+            {quienes.map((m) => (
+              <button type="button" class="profesional" aria-pressed={f.miembro === m.id} onClick={() => { setF({ ...f, miembro: m.id, inicio: '' }); setPaso('cuando'); }}>
+                <Avatar m={m} /><span>{corto(m.nombre)}</span>
+              </button>
+            ))}
           </div>
-        )}
-        {f.servicio && f.miembro && (
-          <div class="columna" style={{ gap: 6 }}>
-            <span class="etiqueta-campo">Cuándo</span>
+        ) : <p class="tenue">Nadie del equipo tiene asignado este servicio.</p>)}
+
+        {paso === 'cuando' && (
+          <div class="columna">
             <TiraDias dia={f.dia} setDia={(d) => { setPedida(null); setF({ ...f, dia: d, inicio: '' }); }} desde={f.dia < hoy ? f.dia : hoy} />
             {pedida && libres && !libres.includes(pedida) && <p class="tenue chico" style={{ margin: 0 }}>A las {hora(pedida, negocio.zona)} no cabe {serv?.nombre ?? 'ese servicio'}. Elige otra hora.</p>}
-            {libres === null ? <Cargando /> : libres.length ? <HorasAgrupadas libres={libres} zona={negocio.zona} elegida={f.inicio} alElegir={(iso) => setF({ ...f, inicio: iso })} destacarPrimera={false} /> : <p class="tenue">Sin horarios libres ese día.</p>}
+            {libres === null ? <Cargando /> : libres.length ? <HorasAgrupadas libres={libres} zona={negocio.zona} elegida={f.inicio} alElegir={(iso) => { setF({ ...f, inicio: iso }); setPaso('cliente'); }} destacarPrimera={false} /> : <p class="tenue">Sin horarios libres ese día.</p>}
           </div>
         )}
-        <label class="fila"><Interruptor checked={f.avisar} onChange={(v) => setF({ ...f, avisar: v })} etiqueta="Avisar al cliente" /> Mandarle la confirmación al cliente</label>
-        {choque && (
-          <div class="aviso columna" style={{ gap: 8 }}>
-            <span>{choque}.</span>
-            <button type="button" class="boton contorno" onClick={(e) => guardar(e, true)}>Agendar de todos modos</button>
-          </div>
+
+        {paso === 'cliente' && (
+          <form class="columna formulario-cita" onSubmit={guardar}>
+            <CampoCliente f={f} setF={(x) => setF({ ...f, ...x })} />
+            <label class="fila"><Interruptor checked={f.avisar} onChange={(v) => setF({ ...f, avisar: v })} etiqueta="Avisar al cliente" /> Mandarle la confirmación al cliente</label>
+            {choque && (
+              <div class="aviso columna" style={{ gap: 8 }}>
+                <span>{choque}.</span>
+                <button type="button" class="boton contorno" onClick={(e) => guardar(e, true)}>Agendar de todos modos</button>
+              </div>
+            )}
+            <div class="pegajoso-abajo">
+              <button class="boton grande ancho" disabled={ocupado || !f.inicio || f.cliente.trim().length < 2}>
+                {f.inicio && serv ? `Agendar ${hora(f.inicio, negocio.zona)} · ${dinero(serv.precio)}` : 'Agendar'}
+              </button>
+            </div>
+          </form>
         )}
-        <div class="pegajoso-abajo">
-          <button class="boton grande ancho" disabled={ocupado || !f.inicio || f.cliente.trim().length < 2}>
-            {f.inicio && serv ? `Agendar ${hora(f.inicio, negocio.zona)} · ${dinero(serv.precio)}` : 'Agendar'}
-          </button>
-        </div>
-      </form>
+      </div>
+      {n > 0 && <button type="button" class="boton texto" onClick={() => setPaso(orden[n - 1])}><Icono n="arrow_back" /> Atrás</button>}
     </Dialogo>
   );
 }
