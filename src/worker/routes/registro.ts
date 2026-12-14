@@ -88,12 +88,16 @@ registro.post('/registro', async (c) => {
 
 // ---------- Demo efímera: un negocio completo que se borra solo en 1 hora ----------
 
+const MAX_DEMOS = 50;
 const NOMBRES_CLIENTES = ['Ana López', 'Carlos Ruiz', 'María Fernández', 'Jorge Hernández', 'Lucía Torres', 'Diego Ramírez', 'Sofía Morales', 'Luis Castillo', 'Valeria Méndez', 'Andrés Navarro', 'Fernanda Ríos', 'Ricardo Vega'];
 
 registro.post('/demo', async (c) => {
   type Pedido = { giro?: string; negocio?: string; nombre?: string; plan?: string; colores?: Colores; logo?: string | null; servicios?: number[]; atiende?: boolean };
   const b = await c.req.json<Pedido>().catch(() => ({}) as Pedido);
   const sb = supabaseAdmin(c.env);
+  // Tope de demos vivas a la vez, para que nadie llene la base creando demos en bucle.
+  const { count } = await sb.from('negocios').select('id', { count: 'exact', head: true }).eq('demo', true).gt('expira_en', new Date().toISOString());
+  if ((count ?? 0) >= MAX_DEMOS) return c.json({ error: 'Hay muchas demostraciones abiertas en este momento. Intenta en unos minutos.' }, 429);
   const giro = giroPorId(b.giro ?? 'barberia');
   const sufijo = crypto.randomUUID().slice(0, 6);
   const correo = `demo-${sufijo}@demo.softservice.mx`;
