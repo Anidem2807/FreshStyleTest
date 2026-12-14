@@ -26,6 +26,15 @@ export interface Negocio {
   avisos_cliente: { correo: boolean; whatsapp: boolean; recordatorio_horas: number };
   demo: boolean;
   expira_en: string | null;
+  cortesia?: boolean;
+  pagado_hasta?: string | null;
+}
+
+/** ¿Puede usar el panel? Demo, prueba/cortesía vigente o pagado. */
+export function accesoVigente(n: Pick<Negocio, 'demo' | 'prueba_hasta' | 'pagado_hasta'>, ahora = Date.now()) {
+  if (n.demo) return true;
+  const hasta = Math.max(n.prueba_hasta ? Date.parse(n.prueba_hasta) : 0, n.pagado_hasta ? Date.parse(n.pagado_hasta) : 0);
+  return hasta > ahora;
 }
 
 export interface Miembro {

@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv, Env } from '../env';
 import { supabaseAdmin } from '../lib/supabase';
+import { maxDemos } from './admin';
 import { correoValido, sumarDias } from '../../shared/agenda';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { giroPorId } from '../../shared/giros';
@@ -65,30 +66,34 @@ async function crearNegocio(
 
 registro.post('/registro', async (c) => {
   const b = await c.req.json<{ plan: string; nombre: string; correo: string; password: string; telefono?: string; negocio: string; slug: string; giro: string; colores?: Colores; logo?: string | null; atiende?: boolean; servicios?: number[]; acepto: boolean }>();
+  const sb0 = supabaseAdmin(c.env);
+  // Con sesión (p. ej. entró con Google) se usa esa cuenta en lugar de crear una con contraseña.
+  const token = c.req.header('Authorization')?.replace(/^Bearer\s+/i, '');
+  const existente = token ? (await sb0.auth.getUser(token)).data.user : null;
+  if (existente) b.correo = existente.email ?? b.correo;
   const correo = String(b.correo ?? '').trim().toLowerCase();
   if (!b.acepto) return c.json({ error: 'Acepta los términos y el aviso de privacidad para continuar' }, 400);
   if (String(b.nombre ?? '').trim().length < 2) return c.json({ error: 'Escribe tu nombre' }, 400);
   if (!correoValido(correo)) return c.json({ error: 'Revisa tu correo' }, 400);
-  if (String(b.password ?? '').length < 8) return c.json({ error: 'La contraseña necesita al menos 8 caracteres' }, 400);
+  if (!existente && String(b.password ?? '').length < 8) return c.json({ error: 'La contraseña necesita al menos 8 caracteres' }, 400);
   if (String(b.negocio ?? '').trim().length < 2) return c.json({ error: 'Escribe el nombre de tu negocio' }, 400);
   const sb = supabaseAdmin(c.env);
   const slug = aSlug(b.slug || b.negocio);
   if (!(await slugLibre(sb, slug))) return c.json({ error: 'Esa dirección ya está ocupada. Prueba con otra.' }, 409);
-  const { data: u, error } = await sb.auth.admin.createUser({ email: correo, password: b.password, email_confirm: true, user_metadata: { nombre: b.nombre.trim() } });
+  const { data: u, error } = existente ? { data: { user: existente }, error: null } : await sb.auth.admin.createUser({ email: correo, password: b.password, email_confirm: true, user_metadata: { nombre: b.nombre.trim() } });
   if (error || !u.user) return c.json({ error: /already|registered|exists/i.test(error?.message ?? '') ? 'Ya existe una cuenta con ese correo. Entra con tu contraseña.' : 'No pudimos crear tu cuenta. Intenta de nuevo.' }, 409);
   try {
     const neg = await crearNegocio(sb, { userId: u.user.id, nombre: b.negocio.trim().slice(0, 60), slug, giro: b.giro, plan: b.plan, colores: b.colores, logo: b.logo, dueno: b.nombre.trim().slice(0, 60), correo, telefono: b.telefono?.replace(/\D/g, '').slice(-10) || null, atiende: b.atiende !== false, servicios: b.servicios });
     return c.json({ slug: neg.slug });
   } catch (e) {
     console.error(e);
-    await sb.auth.admin.deleteUser(u.user.id);
+    if (!existente) await sb.auth.admin.deleteUser(u.user.id);
     return c.json({ error: 'No pudimos crear tu negocio. Intenta de nuevo.' }, 500);
   }
 });
 
 // ---------- Demo efímera: un negocio completo que se borra solo en 1 hora ----------
 
-const MAX_DEMOS = 50;
 const NOMBRES_CLIENTES = ['Ana López', 'Carlos Ruiz', 'María Fernández', 'Jorge Hernández', 'Lucía Torres', 'Diego Ramírez', 'Sofía Morales', 'Luis Castillo', 'Valeria Méndez', 'Andrés Navarro', 'Fernanda Ríos', 'Ricardo Vega'];
 
 registro.post('/demo', async (c) => {
@@ -97,7 +102,7 @@ registro.post('/demo', async (c) => {
   const sb = supabaseAdmin(c.env);
   // Tope de demos vivas a la vez, para que nadie llene la base creando demos en bucle.
   const { count } = await sb.from('negocios').select('id', { count: 'exact', head: true }).eq('demo', true).gt('expira_en', new Date().toISOString());
-  if ((count ?? 0) >= MAX_DEMOS) return c.json({ error: 'Hay muchas demostraciones abiertas en este momento. Intenta en unos minutos.' }, 429);
+  if ((count ?? 0) >= (await maxDemos(sb))) return c.json({ error: 'Hay muchas demostraciones abiertas en este momento. Intenta en unos minutos.' }, 429);
   const giro = giroPorId(b.giro ?? 'barberia');
   const sufijo = crypto.randomUUID().slice(0, 6);
   const correo = `demo-${sufijo}@demo.softservice.mx`;

@@ -9,7 +9,7 @@ export function supabase(): Promise<SupabaseClient> {
   cliente ??= Promise.all([
     import('@supabase/supabase-js'),
     fetch('/api/config').then((r) => r.json() as Promise<{ supabaseUrl: string; supabaseAnonKey: string }>),
-  ]).then(([{ createClient }, { supabaseUrl, supabaseAnonKey }]) => createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } }));
+  ]).then(([{ createClient }, { supabaseUrl, supabaseAnonKey }]) => createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', experimental: { passkey: true } } as never }));
   return cliente;
 }
 
@@ -52,6 +52,28 @@ export async function entrar(correo: string, password: string) {
   await cargarYo();
   if (!yo.value) throw new Error('Tu cuenta no está ligada a ningún negocio');
 }
+
+/** Google: vuelve a `destino` con la sesión iniciada. */
+export async function entrarConGoogle(destino = '/entrar?oauth=1') {
+  const { error } = await (await supabase()).auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}${destino}` } });
+  if (error) throw new Error('Google no está disponible por ahora');
+}
+
+/** Huella / Face ID / llave de acceso guardada en el dispositivo. */
+export async function entrarConPasskey() {
+  const sb = await supabase();
+  const { data, error } = await sb.auth.signInWithPasskey();
+  if (error || !data?.session) throw new Error(/cancel|abort|NotAllowed/i.test(error?.message ?? '') ? 'Cancelado' : 'No encontramos una llave de acceso para esta cuenta en este dispositivo');
+  sesion.value = data.session;
+  await cargarYo();
+}
+
+export async function activarPasskey() {
+  const { error } = await (await supabase()).auth.registerPasskey();
+  if (error) throw new Error(/exists/i.test(error.message) ? 'Este dispositivo ya está registrado' : /cancel|abort|NotAllowed/i.test(error.message) ? 'Cancelado' : 'No se pudo activar en este dispositivo');
+}
+
+export const soportaPasskey = () => typeof window !== 'undefined' && 'PublicKeyCredential' in window;
 
 export async function salir() {
   await (await supabase()).auth.signOut();

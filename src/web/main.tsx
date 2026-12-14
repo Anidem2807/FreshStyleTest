@@ -13,6 +13,8 @@ import { CitaCliente } from './pages/CitaCliente';
 import { Ayuda } from './pages/Ayuda';
 import { Terminos, Privacidad } from './pages/Legal';
 import { Panel } from './panel/Panel';
+import { prepararInstalacion } from './components/InstalarApp';
+import { Admin } from './pages/Admin';
 
 activarRipple();
 iniciarSesion();
@@ -52,6 +54,7 @@ function App() {
         <Route path="/n/:slug" component={Reservar} />
         <Route path="/n/:slug/:miembro" component={Reservar} />
         <Route path="/c/:token" component={CitaCliente} />
+        <Route path="/admin" component={Admin} />
         <Route path="/panel" component={() => <Panel />} />
         <Route path="/panel/:seccion" component={({ seccion }: { seccion: string }) => <Panel seccion={seccion} />} />
         <Route default component={NoEncontrada} />
@@ -61,4 +64,5 @@ function App() {
   );
 }
 
+prepararInstalacion();
 render(<App />, document.getElementById('app')!);

@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../env';
-import type { Rol } from '../../shared/tipos';
+import { accesoVigente, type Rol } from '../../shared/tipos';
 import { supabaseAdmin } from './supabase';
 
 /** Exige sesión de una persona del equipo de un negocio. Si tiene varios negocios, X-Negocio elige cuál. */
@@ -17,7 +17,11 @@ export const requiere =
     const fila = (filas ?? []).find((f) => !elegido || f.negocio_id === elegido) ?? filas?.[0];
     if (!fila) return c.json({ error: 'Tu cuenta no está ligada a ningún negocio activo.' }, 403);
     const { negocio, ...miembro } = fila;
+    if (negocio.activo === false) return c.json({ error: 'Este negocio está suspendido. Escríbenos para reactivarlo.' }, 403);
     if (negocio.demo && negocio.expira_en && Date.parse(negocio.expira_en) < Date.now()) return c.json({ error: 'La demostración terminó. Puedes iniciar otra cuando quieras.' }, 410);
+    // Prueba o cortesía terminada y sin pago: solo puede ver su cuenta y elegir plan.
+    const libre = /\/p\/(yo|negocio)$/.test(c.req.path);
+    if (!accesoVigente(negocio) && !libre) return c.json({ error: 'Tu periodo de prueba terminó. Elige un plan para seguir usando Soft Service.', vencido: true }, 402);
     if (roles.length && !roles.includes(miembro.rol) && miembro.rol !== 'dueno') return c.json({ error: 'Esto solo lo puede hacer quien administra el negocio' }, 403);
     c.set('miembro', miembro);
     c.set('negocio', negocio);

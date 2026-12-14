@@ -4,7 +4,7 @@ import { GIROS, PALETAS, giroPorId } from '../../shared/giros';
 import { PLANES, DIAS_PRUEBA } from '../../shared/planes';
 import { aSlug, type Colores } from '../../shared/tipos';
 import { dinero, duracion } from '../formato';
-import { api, entrar } from '../api';
+import { api, entrar, entrarConGoogle, iniciarSesion, cargarYo, sesion } from '../api';
 import { aplicarColores, paletasDesdeImagen, reducirImagen } from '../tema';
 import { Icono, Logo, MarcaSoft } from '../components/ui';
 
@@ -31,6 +31,25 @@ export function Registro() {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const g = giro ? giroPorId(giro) : null;
+  const conCuenta = !demo && !!sesion.value; // entró con Google: no pide correo ni contraseña
+
+  // Volviendo de Google: recupera lo que ya había elegido y salta al último paso.
+  useEffect(() => {
+    iniciarSesion();
+    if (query.google !== '1') return;
+    try {
+      const e = JSON.parse(sessionStorage.getItem('registro') ?? 'null');
+      if (e) {
+        setPlan(e.plan); setGiro(e.giro); setNegocio(e.negocio); setSlug(e.slug); setSlugTocado(true); setAtiende(e.atiende); setColores(e.colores); setLogo(e.logo);
+        setTimeout(() => { setServicios(e.servicios); setPaso(5); }, 0);
+      }
+    } catch { /* nada guardado */ }
+  }, []);
+  useEffect(() => { if (sesion.value && !cuenta.nombre) setCuenta((c) => ({ ...c, nombre: (sesion.value?.user.user_metadata?.full_name as string) ?? '' })); }, [sesion.value]);
+  const conGoogle = async () => {
+    sessionStorage.setItem('registro', JSON.stringify({ plan, giro, negocio, slug, atiende, servicios, colores, logo }));
+    try { await entrarConGoogle('/registro?google=1'); } catch (e) { setError((e as Error).message); }
+  };
 
   // Al elegir giro: servicios sugeridos marcados y su paleta.
   useEffect(() => {
@@ -56,8 +75,8 @@ export function Registro() {
   }, [colores]);
 
   const puede = useMemo(
-    () => [!!plan, !!giro, negocio.trim().length >= 2 && (demo || libre === true), true, true, demo || (cuenta.nombre.trim().length >= 2 && /\S+@\S+\.\S+/.test(cuenta.correo) && cuenta.password.length >= 8 && acepto)][paso],
-    [paso, plan, giro, negocio, libre, cuenta, acepto, demo],
+    () => [!!plan, !!giro, negocio.trim().length >= 2 && (demo || libre === true), true, true, demo || (cuenta.nombre.trim().length >= 2 && (conCuenta || (/\S+@\S+\.\S+/.test(cuenta.correo) && cuenta.password.length >= 8)) && acepto)][paso],
+    [paso, plan, giro, negocio, libre, cuenta, acepto, demo, conCuenta],
   );
 
   const subirLogo = async (f: File | undefined) => {
@@ -95,7 +114,9 @@ export function Registro() {
     try {
       await api('/api/registro', { method: 'POST', json: { plan, giro, negocio, slug, atiende, servicios, colores, logo, acepto, ...cuenta } });
       localStorage.removeItem('negocio');
-      await entrar(cuenta.correo, cuenta.password);
+      sessionStorage.removeItem('registro');
+      if (conCuenta) await cargarYo();
+      else await entrar(cuenta.correo, cuenta.password);
       route('/panel?bienvenida=1');
     } catch (err) {
       setError((err as Error).message);
@@ -255,25 +276,33 @@ export function Registro() {
           {paso === 5 && !demo && (
             <>
               <h1 tabIndex={-1}>Crea tu cuenta</h1>
+              {conCuenta ? <p class="aviso">Usarás tu cuenta <b>{sesion.value?.user.email}</b>.</p> : (
+                <>
+                  <button type="button" class="boton contorno grande" onClick={conGoogle}>Continuar con Google</button>
+                  <div class="separador"><span>o con tu correo</span></div>
+                </>
+              )}
               <label class="campo">
                 Tu nombre
                 <input value={cuenta.nombre} onInput={(e) => setCuenta({ ...cuenta, nombre: (e.target as HTMLInputElement).value })} autocomplete="name" required />
               </label>
+              {!conCuenta && <>
               <label class="campo">
                 Correo
                 <input type="email" value={cuenta.correo} onInput={(e) => setCuenta({ ...cuenta, correo: (e.target as HTMLInputElement).value })} autocomplete="username" required />
               </label>
+              </>}
               <label class="campo">
                 WhatsApp del negocio <small>(opcional, para que tus clientes te escriban)</small>
                 <input type="tel" inputMode="tel" value={cuenta.telefono} onInput={(e) => setCuenta({ ...cuenta, telefono: (e.target as HTMLInputElement).value })} autocomplete="tel-national" placeholder="33 1234 5678" />
               </label>
-              <label class="campo">
+              {!conCuenta && <label class="campo">
                 Contraseña <small>(mínimo 8 caracteres)</small>
                 <div class="fila" style={{ flexWrap: 'nowrap' }}>
                   <input type={verPass ? 'text' : 'password'} value={cuenta.password} onInput={(e) => setCuenta({ ...cuenta, password: (e.target as HTMLInputElement).value })} autocomplete="new-password" minLength={8} required />
                   <button type="button" class="boton-icono" onClick={() => setVerPass(!verPass)} aria-label={verPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}><Icono n={verPass ? 'visibility_off' : 'visibility'} /></button>
                 </div>
-              </label>
+              </label>}
               <label class="opcion">
                 <input type="checkbox" checked={acepto} onChange={(e) => setAcepto((e.target as HTMLInputElement).checked)} required />
                 <span class="chico">Acepto los <a href="/terminos" target="_blank">términos de servicio</a> y el <a href="/privacidad" target="_blank">aviso de privacidad</a>.</span>

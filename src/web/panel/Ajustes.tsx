@@ -5,6 +5,8 @@ import { PLANES, planPorId } from '../../shared/planes';
 import { api, supabase, yo } from '../api';
 import { aplicarColores, paletasDesdeImagen, reducirImagen } from '../tema';
 import { dinero } from '../formato';
+import { BotonInstalar } from '../components/InstalarApp';
+import { BotonPasskey } from '../components/BotonPasskey';
 import { Icono, Interruptor, Logo, avisar } from '../components/ui';
 import { EditorHorario } from './Equipo';
 
@@ -116,6 +118,8 @@ export function Ajustes() {
 
       <section class="tarjeta columna">
         <h2>Tu cuenta</h2>
+        <BotonPasskey />
+        <BotonInstalar />
         <label class="campo">Nueva contraseña<input id="nueva-pass" type="password" autocomplete="new-password" minLength={8} /></label>
         <button class="boton tonal" onClick={cambiarPassword}>Cambiar contraseña</button>
         <a class="boton texto" href="/ayuda"><Icono n="help" /> Ayuda, guía rápida y contacto</a>

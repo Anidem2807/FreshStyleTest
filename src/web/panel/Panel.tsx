@@ -3,6 +3,8 @@ import { useLocation } from 'preact-iso';
 import type { ComponentChildren } from 'preact';
 import { esAdmin, iniciarSesion, salir, sesion, yo } from '../api';
 import { aplicarColores } from '../tema';
+import { accesoVigente } from '../../shared/tipos';
+import { Vencido } from './Vencido';
 import { Cargando, Icono, Logo } from '../components/ui';
 import { Hoy } from './Hoy';
 import { Agenda } from './Agenda';
@@ -48,7 +50,8 @@ export function Panel({ seccion }: { seccion?: string }) {
     : [['hoy', 'Hoy', 'home'], ['agenda', 'Mi agenda', 'calendar_month'], ['perfil', 'Mi perfil', 'person'], ['avisos', 'Avisos', 'notifications']];
 
   let contenido: ComponentChildren;
-  if (s === 'agenda') contenido = <Agenda />;
+  if (!accesoVigente(negocio)) contenido = <Vencido />;
+  else if (s === 'agenda') contenido = <Agenda />;
   else if (s === 'equipo' && admin) contenido = <EquipoPagina />;
   else if (s === 'finanzas' && admin) contenido = <Finanzas />;
   else if (s === 'ajustes' && admin) contenido = <Ajustes />;

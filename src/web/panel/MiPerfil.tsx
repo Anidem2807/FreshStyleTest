@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks';
 import { api, cargarYo, supabase, yo } from '../api';
+import { BotonInstalar } from '../components/InstalarApp';
+import { BotonPasskey } from '../components/BotonPasskey';
 import { Icono, Qr, avisar, compartir } from '../components/ui';
 import { PreferenciasAvisos } from './Equipo';
 
@@ -42,6 +44,8 @@ export function MiPerfil() {
       </section>
       <button class="boton grande" onClick={guardar}>Guardar</button>
       <section class="tarjeta columna">
+        <BotonPasskey />
+        <BotonInstalar />
         <label class="campo">Nueva contraseña<input id="nueva-pass" type="password" autocomplete="new-password" minLength={8} /></label>
         <button class="boton tonal" onClick={async () => { const p = (document.getElementById('nueva-pass') as HTMLInputElement).value; if (p.length < 8) return avisar('Mínimo 8 caracteres'); const { error } = await (await supabase()).auth.updateUser({ password: p }); avisar(error ? 'No se pudo cambiar' : 'Contraseña cambiada'); }}>Cambiar contraseña</button>
       </section>

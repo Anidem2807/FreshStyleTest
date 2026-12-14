@@ -25,7 +25,7 @@ async function negocioPorSlug(c: { env: AppEnv['Bindings'] }, slug: string) {
   const sb = supabaseAdmin(c.env);
   const { data } = await sb.from('negocios').select('*').eq('slug', slug.toLowerCase()).maybeSingle();
   const neg = data as Negocio | null;
-  if (!neg || (neg.demo && neg.expira_en && Date.parse(neg.expira_en) < Date.now())) return { sb, neg: null };
+  if (!neg || (neg as { activo?: boolean }).activo === false || (neg.demo && neg.expira_en && Date.parse(neg.expira_en) < Date.now())) return { sb, neg: null };
   return { sb, neg };
 }
 

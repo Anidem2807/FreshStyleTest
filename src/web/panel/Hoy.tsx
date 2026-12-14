@@ -7,6 +7,7 @@ import { diaEn } from '../../shared/fechas';
 import { api, esAdmin, yo } from '../api';
 import { dinero, fechaLarga } from '../formato';
 import { Cargando, Icono, Qr, compartir } from '../components/ui';
+import { TarjetaInstalar } from '../components/InstalarApp';
 import { TarjetaCita, DetalleCita, useEquipo } from './Agenda';
 
 export function Hoy() {
@@ -58,6 +59,8 @@ export function Hoy() {
         {admin && mes && <div class="kpi"><span class="tenue chico">Balance del mes</span><b>{dinero(mes.ingresos - mes.gastos)}</b></div>}
       </div>
 
+      <TarjetaInstalar />
+
       {admin && pendientes.length > 0 && !negocio.demo && (
         <div class="tarjeta tonal columna">
           <h3>Termina de configurar</h3>
@@ -83,7 +86,7 @@ export function Hoy() {
         <Qr texto={url} />
       </section>
 
-      {admin && <p class="chico tenue">Plan {plan.nombre}{negocio.demo ? ' (demo)' : negocio.prueba_hasta ? ` · prueba gratis hasta el ${new Date(negocio.prueba_hasta).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}` : ''} · <a href="/panel/ajustes#plan">Cambiar</a></p>}
+      {admin && <p class="chico tenue">Plan {plan.nombre}{negocio.demo ? ' (demo)' : negocio.pagado_hasta && Date.parse(negocio.pagado_hasta) > Date.now() ? ` · pagado hasta el ${new Date(negocio.pagado_hasta).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}` : negocio.prueba_hasta ? ` · ${negocio.cortesia ? 'cortesía' : 'prueba gratis'} hasta el ${new Date(negocio.prueba_hasta).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}` : ''} · <a href="/panel/ajustes#plan">Cambiar</a></p>}
       <DetalleCita cita={abierta} equipo={equipo} alCerrar={() => setAbierta(null)} alCambiar={cargar} />
     </div>
   );

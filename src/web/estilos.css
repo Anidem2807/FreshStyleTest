@@ -343,3 +343,5 @@ dialog { border-radius: var(--r-grande); }
 .paso-num { border-radius: 8px; width: 32px; height: 32px; font-size: .85rem; }
 .logo-letra, .marca img, .logo-redondo { border-radius: 9px; }
 .cinta-demo { font-size: .8rem; }
+.separador { display: flex; align-items: center; gap: 12px; color: var(--texto-2); font-size: .85rem; margin: 4px 0; }
+.separador::before, .separador::after { content: ''; flex: 1; height: 1px; background: var(--borde); }
