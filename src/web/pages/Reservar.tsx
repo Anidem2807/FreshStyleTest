@@ -64,7 +64,7 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
   const giro = datos ? giroPorId(datos.negocio.giro) : null;
   const serv = datos?.servicios.find((s) => s.id === servicio) ?? null;
   const quienes = datos && serv ? datos.equipo.filter((m) => m.servicios.includes(serv.id)) : [];
-  const nombreDe = (id: string) => datos?.equipo.find((m) => m.id === id)?.nombre ?? '';
+  const nombreDe = (id: string) => (datos?.equipo.find((m) => m.id === id)?.nombre ?? '').replace(/\s*\(.*?\)/g, '');
 
   const cargarDias = async (inicioRango?: string) => {
     if (!serv) return;
@@ -192,12 +192,15 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
         {serv && !perfil && quienes.length > 1 && (
           <section class="columna mt" aria-labelledby="t-prof">
             <h2 id="t-prof">2. ¿Con quién?</h2>
-            <div class="chips">
-              <button class="chip" aria-pressed={miembro === null} onClick={() => setMiembro(null)}>Con quien tenga lugar</button>
+            <div class="profesionales" role="group" aria-label="Con quién">
+              <button class="profesional" aria-pressed={miembro === null} onClick={() => { setMiembro(null); suave('t-hora'); }}>
+                <span class="avatar cualquiera" aria-hidden="true"><Icono n="groups" /></span>
+                <span>Con quien tenga lugar</span>
+              </button>
               {quienes.map((m) => (
-                <button class="chip" aria-pressed={miembro === m.id} onClick={() => setMiembro(m.id)}>
-                  <span class="avatar" style={{ width: 24, height: 24, fontSize: '.7rem', background: m.color }} aria-hidden="true">{iniciales(m.nombre)}</span>
-                  {m.nombre}
+                <button class="profesional" aria-pressed={miembro === m.id} onClick={() => { setMiembro(m.id); suave('t-hora'); }}>
+                  <span class="avatar" style={{ background: m.color }} aria-hidden="true">{iniciales(m.nombre)}</span>
+                  <span>{m.nombre.replace(/\s*\(.*?\)/g, '')}</span>
                 </button>
               ))}
             </div>

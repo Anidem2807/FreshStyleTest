@@ -507,3 +507,11 @@ input, select, textarea { min-width: 0; }
 .columna > * { min-width: 0; }
 .semana-dias .dia { height: auto; min-height: 64px; align-self: stretch; align-content: center; }
 .semana-nav { align-items: center; }
+/* Elegir profesional: cuadrícula que se ajusta, sin scroll de lado */
+.profesionales { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.profesional { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 12px 6px; border-radius: 12px; border: 1px solid var(--borde); background: var(--superficie); font: 500 .85rem/1.25 var(--fuente); color: var(--texto); text-align: center; cursor: pointer; }
+.profesional .avatar { width: 40px; height: 40px; }
+.profesional .avatar.cualquiera { background: var(--contenedor); color: var(--sobre-contenedor); }
+.profesional[aria-pressed='true'] { border-color: var(--primario); box-shadow: inset 0 0 0 1px var(--primario); background: color-mix(in oklab, var(--superficie) 88%, var(--primario)); }
+/* Los chips se acomodan en varias líneas en lugar de esconderse a la derecha */
+.chips { flex-wrap: wrap; overflow: visible; }
