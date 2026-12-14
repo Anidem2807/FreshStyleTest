@@ -20,7 +20,7 @@ Auth → URL Configuration: Site URL `https://softservice.jep.digital` (para el 
 ## Respaldos (R2)
 El plan gratis de Supabase no incluye respaldos descargables. El Worker respalda a R2 cada día a las 3:00 (CDMX):
 un JSON por tabla en `respaldos/AAAA-MM-DD/`, guarda 30 días.
-Crear bucket `softservice-respaldos` y descomentar `r2_buckets` en `wrangler.jsonc`.
+Bucket `softservice-respaldos` ya creado y ligado como `RESPALDOS` en `wrangler.jsonc`.
 
 ## WhatsApp
 Un solo número de la plataforma con una plantilla de Utilidad `aviso_cita` (es_MX):

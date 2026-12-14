@@ -21,8 +21,8 @@
   },
   // Cada 15 min: recordatorios y borrar demos vencidas. 9:00 UTC (3:00 CDMX): respaldo a R2.
   "triggers": { "crons": ["*/15 * * * *", "0 9 * * *"] },
-  // Respaldo diario (descomentar cuando exista el bucket):
-  // "r2_buckets": [{ "binding": "RESPALDOS", "bucket_name": "softservice-respaldos" }],
+  // Respaldo diario (bucket creado el 14 dic 2026).
+  "r2_buckets": [{ "binding": "RESPALDOS", "bucket_name": "softservice-respaldos" }],
   "observability": { "enabled": true }
   // Secretos (Settings → Variables and Secrets): SUPABASE_SERVICE_ROLE_KEY (sb_secret_…), RESEND_API_KEY,
   // opcionales WHATSAPP_TOKEN y WHATSAPP_PHONE_ID.
