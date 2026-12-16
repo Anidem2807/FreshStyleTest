@@ -598,3 +598,4 @@ dialog { background: var(--superficie); }
 .nav { background: var(--superficie); }
 .aviso { background: var(--fondo); color: var(--texto); }
 .franja-titulo { text-transform: none; font-size: .85rem; letter-spacing: 0; }
+@media (hover: none) { .cita:hover, .item:hover, .ra-col:hover { background: none; } }
