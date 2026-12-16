@@ -119,15 +119,15 @@ export function Portada() {
         <section class="seccion" id="planes">
           <h2>Planes</h2>
           <p class="tenue">Precios en pesos mexicanos al mes, IVA incluido. Cambia o cancela cuando quieras.</p>
-          <div class="rejilla mt">
+          <div class="planes-portada mt">
             {PLANES.map((p) => (
               <div class={`tarjeta plan${p.id === 'pro' ? ' destacado' : ''}`}>
-                {p.id === 'pro' && <span class="chico tenue">Recomendado</span>}
+                <span class="plan-sello chico">{p.id === 'pro' ? 'Recomendado' : ''}</span>
                 <h3>{p.nombre}</h3>
                 <p class="tenue" style={{ margin: 0 }}>{p.lema}</p>
                 <div><span class="precio">{dinero(p.precio)}</span> <span class="tenue">/ mes</span></div>
                 <ul>{p.incluye.map((x) => <li>{x}</li>)}</ul>
-                {p.costoExtra && <p class="chico tenue">{p.costoExtra}</p>}
+                <p class="chico tenue plan-extra">{p.costoExtra ?? ''}</p>
                 <a class={`boton tocable${p.id === 'pro' ? '' : ' tonal'}`} href={`/registro?plan=${p.id}`}>Probar {p.nombre}</a>
               </div>
             ))}

@@ -695,3 +695,13 @@ dialog { background: var(--superficie); }
 .qr-acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 @keyframes qr-entra { from { opacity: 0; transform: scale(.94); } }
 @media (prefers-reduced-motion: reduce) { .qr-arte { animation: none; } }
+/* Planes de la portada: mismas alturas y cada renglón alineado entre tarjetas (subgrid) */
+.planes-portada { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: stretch; }
+.planes-portada .tarjeta.plan, .planes-portada .tarjeta.plan.destacado { display: grid; grid-row: span 7; grid-template-rows: subgrid; row-gap: 12px; margin: 0; padding: 24px 22px; border-radius: 16px; border: 1px solid var(--borde); outline: none; background: none; }
+.planes-portada .tarjeta.plan.destacado { background: color-mix(in oklab, var(--fondo) 60%, #fff); border: 1.5px solid var(--primario); }
+.planes-portada .plan h3 { margin: 0; }
+.plan-sello { min-height: 1.2em; color: var(--texto-2); font-weight: 600; }
+.plan-sello:empty { visibility: hidden; }
+.plan-extra { margin: 0; align-self: end; }
+.planes-portada .plan .boton { align-self: end; }
+@media (max-width: 759px) { .plan-sello:empty, .plan-extra:empty { display: none; } .planes-portada .tarjeta.plan { grid-row: auto; grid-template-rows: none; } }
