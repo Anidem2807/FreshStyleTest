@@ -705,3 +705,4 @@ dialog { background: var(--superficie); }
 .plan-extra { margin: 0; align-self: end; }
 .planes-portada .plan .boton { align-self: end; }
 @media (max-width: 759px) { .plan-sello:empty, .plan-extra:empty { display: none; } .planes-portada .tarjeta.plan { grid-row: auto; grid-template-rows: none; } }
+.planes-portada .plan ul { align-content: start; }
