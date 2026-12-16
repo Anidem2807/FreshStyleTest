@@ -5,7 +5,8 @@ import { giroPorId } from '../../shared/giros';
 import { api } from '../api';
 import { aplicarColores } from '../tema';
 import { dinero, duracion, fechaCorta, fechaLarga, hora } from '../formato';
-import { Cargando, Dialogo, Icono, Logo, Qr, compartir } from '../components/ui';
+import { Cargando, Dialogo, Icono, Logo } from '../components/ui';
+import { TarjetaQr } from '../components/QrBonito';
 import { HorasAgrupadas } from '../components/Horas';
 import { Calendario } from '../components/Calendario';
 import { descargarIcs, enlaceGoogle, esApple } from '../calendario';
@@ -293,8 +294,7 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
 
         <Dialogo abierto={verQr} alCerrar={() => setVerQr(false)} titulo="Compartir">
           <div class="columna" style={{ justifyItems: 'center' }}>
-            <Qr texto={urlPagina} />
-            <button class="boton tonal" onClick={() => compartir(urlPagina, neg.nombre)}><Icono n="share" /> Compartir enlace</button>
+            <TarjetaQr url={urlPagina} titulo={perfil ? perfil.nombre.replace(/\s*\(.*?\)/g, '') : neg.nombre} nombre={perfil ? perfil.nombre : neg.nombre} logo={perfil ? null : neg.logo} />
           </div>
         </Dialogo>
         {paso === 'servicio' && <p class="centro chico tenue mt solo-movil">Reservas con <a href="/">Soft Service</a> · No necesitas cuenta</p>}

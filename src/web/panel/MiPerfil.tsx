@@ -2,7 +2,8 @@ import { useState } from 'preact/hooks';
 import { api, cargarYo, supabase, yo } from '../api';
 import { BotonInstalar } from '../components/InstalarApp';
 import { BotonPasskey } from '../components/BotonPasskey';
-import { Icono, Qr, avisar, compartir } from '../components/ui';
+import { Icono, avisar } from '../components/ui';
+import { TarjetaQr } from '../components/QrBonito';
 import { PreferenciasAvisos } from './Equipo';
 
 export function MiPerfil() {
@@ -23,12 +24,10 @@ export function MiPerfil() {
     <div class="columna">
       <h1 tabIndex={-1}>Mi perfil</h1>
       <div class="secciones">
-      <section class="tarjeta columna" style={{ justifyItems: 'start' }} data-tour="mi-enlace">
+      <section class="tarjeta columna" data-tour="mi-enlace">
         <h3>Mi enlace personal</h3>
         <p class="tenue chico" style={{ margin: 0 }}>Tus clientes ven solo tus horarios. Si estás lleno, les mostramos a tus compañeros con lugar.</p>
-        <code class="chico" style={{ wordBreak: 'break-all' }}>{url}</code>
-        <button class="boton tocable" onClick={() => compartir(url, f.nombre)}><Icono n="share" /> Compartir</button>
-        <Qr texto={url} />
+        <TarjetaQr url={url} titulo={f.nombre} nombre={f.nombre} />
       </section>
       <section class="tarjeta columna">
         <label class="campo">Nombre<input value={f.nombre} onInput={set('nombre')} /></label>

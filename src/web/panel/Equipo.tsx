@@ -6,7 +6,8 @@ import { giroPorId } from '../../shared/giros';
 import { planPorId } from '../../shared/planes';
 import { api, cargarYo, yo } from '../api';
 import { dinero, duracion } from '../formato';
-import { Cargando, Dialogo, Icono, Interruptor, Qr, avisar, compartir, enlaceAcceso } from '../components/ui';
+import { Cargando, Dialogo, Icono, Interruptor, avisar, compartir, enlaceAcceso } from '../components/ui';
+import { TarjetaQr } from '../components/QrBonito';
 import { Avatar, olvidarEquipo, useEquipo, type MiembroConServicios } from './Agenda';
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -146,7 +147,7 @@ function EditarMiembro({ m, servicios, alCerrar, alGuardar }: { m: MiembroConSer
           </>
         )}
       </fieldset>
-      {f.slug && f.atiende && <div class="fila"><Qr texto={url} /><button class="boton contorno" onClick={() => compartir(url, f.nombre)}><Icono n="share" /> Compartir su enlace</button></div>}
+      {f.slug && f.atiende && <fieldset class="tarjeta plana columna"><legend><b>Su enlace y QR</b></legend><TarjetaQr url={url} titulo={f.nombre} nombre={f.nombre} /></fieldset>}
       <div class="dialogo-acciones">
         {!esYo && <button class="boton peligro" onClick={() => setF({ ...f, activo: !f.activo })}>{f.activo ? 'Dar de baja' : 'Reactivar'}</button>}
         <button class="boton" onClick={guardar}>Guardar</button>

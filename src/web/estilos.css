@@ -684,3 +684,14 @@ dialog { background: var(--superficie); }
   .secciones > .boton { display: flex; width: 100%; }
   .lista.rejilla-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
 }
+/* QR con estilo: puntos redondos, esquinas suaves, logo al centro */
+.qr-tarjeta { display: grid; justify-items: center; gap: 12px; padding: 20px 16px 16px; border-radius: 20px; background: color-mix(in oklab, var(--fondo) 70%, #fff); width: 100%; max-width: 360px; margin-inline: auto; }
+.qr-arte { width: min(240px, 72vw); aspect-ratio: 1; filter: drop-shadow(0 6px 18px rgb(0 0 0 / .08)); animation: qr-entra .5s cubic-bezier(.2, 0, 0, 1); }
+.qr-arte svg { width: 100%; height: 100%; display: block; }
+.qr-llamado { margin: 0; font-weight: 600; text-align: center; }
+.qr-url { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 12px; border: 0; border-radius: 999px; background: var(--superficie-2); color: var(--texto-2); font: inherit; font-size: .82rem; cursor: pointer; }
+.qr-url span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-url .icono { font-size: 16px; }
+.qr-acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+@keyframes qr-entra { from { opacity: 0; transform: scale(.94); } }
+@media (prefers-reduced-motion: reduce) { .qr-arte { animation: none; } }

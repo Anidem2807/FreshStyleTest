@@ -6,8 +6,9 @@ import { planPorId } from '../../shared/planes';
 import { diaEn } from '../../shared/fechas';
 import { api, esAdmin, yo } from '../api';
 import { dinero, fechaLarga } from '../formato';
-import { Icono, Qr, avisar, compartir } from '../components/ui';
+import { Icono } from '../components/ui';
 import { TarjetaInstalar } from '../components/InstalarApp';
+import { TarjetaQr } from '../components/QrBonito';
 import { TarjetaCita, DetalleCita, useEquipo } from './Agenda';
 
 export function Hoy() {
@@ -46,7 +47,6 @@ export function Hoy() {
   ];
   const nombre = miembro.nombre.replace(/\s*\(.*?\)/g, '').split(' ')[0];
   const saludo = !nombre || /^t[uú]$/i.test(nombre) ? 'Hola' : `Hola, ${nombre}`;
-  const compartirPagina = () => { localStorage.setItem('compartido', '1'); compartir(url, negocio.nombre); };
   const pendientes = pasos.filter(([ok]) => !ok);
 
   return (
@@ -81,18 +81,10 @@ export function Hoy() {
         {citas?.map((c) => <TarjetaCita c={c} equipo={equipo} zona={negocio.zona} abrir={() => setAbierta(c)} />)}
       </section>
 
-      <section class="tarjeta columna" id="mi-pagina" style={{ justifyItems: 'start' }}>
+      <section class="tarjeta columna" id="mi-pagina">
         <h3>{admin ? 'Tu página de reservas' : 'Tu agenda personal'}</h3>
         <p class="tenue chico" style={{ margin: 0 }}>{admin ? 'Compártela en Instagram, WhatsApp o imprime el QR para tu mostrador.' : 'Compártela con tus clientes frecuentes: verán solo tus horarios, y si estás lleno, a tus compañeros.'}</p>
-        <div class="url-copiar">
-          <span>{url.replace(/^https?:\/\//, '')}</span>
-          <button class="boton texto" onClick={() => navigator.clipboard?.writeText(url).then(() => { localStorage.setItem('compartido', '1'); avisar('Enlace copiado'); })}><Icono n="content_copy" /> Copiar</button>
-        </div>
-        <div class="fila">
-          <button class="boton tocable" onClick={compartirPagina}><Icono n="share" /> Compartir</button>
-          <a class="boton tonal" href={url} target="_blank">Abrir</a>
-        </div>
-        <Qr texto={url} />
+        <TarjetaQr url={url} titulo={admin ? negocio.nombre : miembro.nombre} nombre={admin ? negocio.nombre : miembro.nombre} logo={admin ? negocio.logo : null} />
       </section>
 
       {admin && <p class="chico tenue">Plan {plan.nombre}{negocio.demo ? ' (demo)' : negocio.pagado_hasta && Date.parse(negocio.pagado_hasta) > Date.now() ? ` · pagado hasta el ${new Date(negocio.pagado_hasta).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}` : negocio.prueba_hasta ? ` · ${negocio.cortesia ? 'cortesía' : 'prueba gratis'} hasta el ${new Date(negocio.prueba_hasta).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}` : ''} · <a href="/panel/ajustes#plan">Cambiar</a></p>}
