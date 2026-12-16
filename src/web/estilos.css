@@ -672,3 +672,15 @@ dialog { background: var(--superficie); }
   .nav a:hover { background: var(--superficie-2); color: var(--texto); }
   .nav a[aria-current='page'] { background: var(--superficie-2); }
 }
+/* Tablet horizontal o vertical grande: columnas también sin riel */
+@media (min-width: 760px) and (max-width: 899px) {
+  .pagina { padding-inline: 24px; }
+  .hoy-rejilla { display: grid; grid-template-columns: minmax(0, 1fr) 280px; column-gap: 24px; row-gap: 16px; align-items: start; grid-auto-flow: row dense; }
+  .hoy-rejilla > * { grid-column: 2; min-width: 0; }
+  .hoy-rejilla > .hoy-agenda { grid-column: 1; grid-row: 1 / span 12; }
+  .hoy-rejilla > p { margin: 0; }
+  .secciones { display: block; columns: 2; column-gap: 28px; }
+  .secciones > * { break-inside: avoid; margin-bottom: 20px; }
+  .secciones > .boton { display: flex; width: 100%; }
+  .lista.rejilla-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+}
