@@ -54,10 +54,10 @@ export function Ajustes() {
         <h2>Tu negocio</h2>
         <label class="campo">Nombre<input value={n.nombre} onInput={set('nombre')} /></label>
         <label class="campo">Giro<select value={n.giro} onChange={set('giro')}>{GIROS.map((g) => <option value={g.id}>{g.nombre}</option>)}</select></label>
-        <label class="campo">Descripción corta <small>(se ve en tu página)</small><textarea value={n.descripcion ?? ''} onInput={set('descripcion')} maxLength={400} /></label>
-        <label class="campo">Dirección<input value={n.direccion ?? ''} onInput={set('direccion')} autocomplete="street-address" /></label>
+        <label class="campo">Descripción<textarea placeholder="Una línea que se ve en tu página" value={n.descripcion ?? ''} onInput={set('descripcion')} maxLength={400} /></label>
+        <label class="campo">Dirección<input placeholder="Calle, número, colonia" value={n.direccion ?? ''} onInput={set('direccion')} autocomplete="street-address" /></label>
         <div class="fila" style={{ flexWrap: 'nowrap' }}>
-          <label class="campo crece">WhatsApp<input type="tel" value={n.whatsapp ?? ''} onInput={set('whatsapp')} /></label>
+          <label class="campo crece">Teléfono<input type="tel" inputMode="tel" placeholder="10 dígitos" value={n.whatsapp ?? ''} onInput={set('whatsapp')} /></label>
           <label class="campo crece">Correo de contacto<input type="email" value={n.correo ?? ''} onInput={set('correo')} /></label>
         </div>
         <button class="boton" disabled={guardando} onClick={() => guardar({ nombre: n.nombre, giro: n.giro, descripcion: n.descripcion, direccion: n.direccion, whatsapp: n.whatsapp?.replace(/\D/g, '').slice(-10) ?? null, telefono: n.whatsapp, correo: n.correo })}>Guardar</button>

@@ -95,13 +95,13 @@ function EditarMiembro({ m, servicios, alCerrar, alGuardar }: { m: MiembroConSer
       <label class="campo">Nombre<input value={f.nombre} onInput={set('nombre')} /></label>
       <div class="fila" style={{ flexWrap: 'nowrap' }}>
         <label class="campo crece">Correo<input type="email" value={f.correo ?? ''} onInput={set('correo')} /></label>
-        <label class="campo crece">WhatsApp<input type="tel" value={f.telefono ?? ''} onInput={set('telefono')} /></label>
+        <label class="campo crece">Teléfono<input type="tel" inputMode="tel" placeholder="10 dígitos" value={f.telefono ?? ''} onInput={set('telefono')} /></label>
       </div>
       <div class="fila" style={{ flexWrap: 'nowrap' }}>
-        <label class="campo crece">Su enlace personal<input value={f.slug ?? ''} onInput={set('slug')} /><small>{url}</small></label>
+        <label class="campo crece">Su enlace personal<input value={f.slug ?? ''} onInput={set('slug')} placeholder={url} /></label>
         <label class="campo">Color<input type="color" value={f.color} onInput={set('color')} /></label>
       </div>
-      <label class="campo">Presentación <small>(se ve en su enlace)</small><textarea value={f.bio ?? ''} onInput={set('bio')} maxLength={300} /></label>
+      <label class="campo">Presentación<textarea placeholder="Se ve en su enlace personal" value={f.bio ?? ''} onInput={set('bio')} maxLength={300} /></label>
       {!esYo && (
         <div class="fila">
           <label class="fila"><input type="radio" checked={f.rol === 'profesional'} onChange={() => setF({ ...f, rol: 'profesional' })} /> Profesional (ve su agenda)</label>
@@ -181,12 +181,12 @@ function EditarServicio({ s, equipo, alCerrar, alGuardar }: { s: Partial<Servici
     <Dialogo abierto={!!s} alCerrar={alCerrar} titulo={nuevo ? 'Nuevo servicio' : 'Editar servicio'}>
       <form class="columna" onSubmit={guardar}>
         <label class="campo">Nombre<input value={f.nombre ?? ''} onInput={set('nombre')} required /></label>
-        <label class="campo">Categoría <small>(Cabello, Uñas, Consultas…)</small><input value={f.categoria ?? ''} onInput={set('categoria')} list="categorias" /></label>
+        <label class="campo">Categoría<input placeholder="Cabello, Uñas, Consultas…" value={f.categoria ?? ''} onInput={set('categoria')} list="categorias" /></label>
         <div class="fila" style={{ flexWrap: 'nowrap' }}>
           <label class="campo crece">Duración (min)<input type="number" min="5" max="600" step="5" value={f.duracion ?? 30} onInput={set('duracion')} required /></label>
           <label class="campo crece">Precio<input type="number" min="0" inputMode="decimal" value={f.precio ?? 0} onInput={set('precio')} required /></label>
         </div>
-        <label class="campo">Descripción <small>(opcional)</small><textarea value={f.descripcion ?? ''} onInput={set('descripcion')} maxLength={300} /></label>
+        <label class="campo">Descripción<textarea placeholder="Opcional" value={f.descripcion ?? ''} onInput={set('descripcion')} maxLength={300} /></label>
         <label class="fila"><Interruptor checked={f.activo !== false} onChange={(v) => setF({ ...f, activo: v })} etiqueta="Visible para reservar" /> Visible para reservar</label>
         {!nuevo && <p class="chico tenue" style={{ margin: 0 }}>Lo hacen: {quienes.join(', ') || 'nadie todavía'} (se cambia en cada persona del equipo).</p>}
         <div class="dialogo-acciones">

@@ -34,7 +34,7 @@ export function MiPerfil() {
         <label class="campo">Enlace<input value={f.slug ?? ''} onInput={set('slug')} /></label>
         <label class="campo">Presentación<textarea value={f.bio ?? ''} onInput={set('bio')} maxLength={300} /></label>
         <div class="fila" style={{ flexWrap: 'nowrap' }}>
-          <label class="campo crece">WhatsApp<input type="tel" value={f.telefono ?? ''} onInput={set('telefono')} /></label>
+          <label class="campo crece">Teléfono<input type="tel" inputMode="tel" placeholder="10 dígitos" value={f.telefono ?? ''} onInput={set('telefono')} /></label>
           <label class="campo crece">Correo para avisos<input type="email" value={f.correo ?? ''} onInput={set('correo')} /></label>
         </div>
       </section>

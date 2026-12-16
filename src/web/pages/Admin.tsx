@@ -56,8 +56,8 @@ function Acceso({ alEntrar }: { alEntrar: () => void }) {
       <div class="mt"><AccesoRapido destinoGoogle="/admin" alEntrar={alEntrar} /></div>
       <form class="columna" onSubmit={enviar}>
         <label class="campo">Correo<input type="email" autocomplete="username" value={f.correo} onInput={set('correo')} required /></label>
-        <label class="campo">Contraseña{modo === 'alta' && <small>mínimo 10 caracteres</small>}<input type="password" autocomplete={modo === 'alta' ? 'new-password' : 'current-password'} value={f.password} onInput={set('password')} required /></label>
-        {modo === 'alta' && <label class="campo">Código de administrador <small>(el secreto ADMIN_CODIGO del Worker)</small><input value={f.codigo} onInput={set('codigo')} required autocomplete="off" /></label>}
+        <label class="campo">Contraseña<input type="password" placeholder={modo === 'alta' ? 'Mínimo 10 caracteres' : undefined} autocomplete={modo === 'alta' ? 'new-password' : 'current-password'} value={f.password} onInput={set('password')} required /></label>
+        {modo === 'alta' && <label class="campo">Código de administrador<input placeholder="El secreto ADMIN_CODIGO" value={f.codigo} onInput={set('codigo')} required autocomplete="off" /></label>}
         {error && <p class="error" role="alert">{error}</p>}
         <button class="boton grande">{modo === 'alta' ? 'Crear mi acceso' : 'Entrar'}</button>
         <button type="button" class="boton texto" onClick={() => setModo(modo === 'alta' ? 'entrar' : 'alta')}>{modo === 'alta' ? 'Ya tengo acceso' : 'Primera vez: crear acceso con código'}</button>
@@ -128,7 +128,7 @@ function FichaNegocio({ n, alCerrar, alCambiar }: { n: NegocioA | null; alCerrar
             <input type="date" value={f.prueba_hasta?.slice(0, 10) ?? ''} onChange={(e) => guardar({ prueba_hasta: (e.target as HTMLInputElement).value || null }, 'Fecha actualizada')} />
           </label>
           <Cortesia alDar={async (dias) => { await api(`/api/admin/negocios/${f.id}`, { method: 'PUT', json: { cortesia_dias: dias } }); setF({ ...f, cortesia: true, prueba_hasta: new Date(Date.now() + dias * 864e5).toISOString() }); avisar(`Cortesía de ${dias} días`); alCambiar(); }} />
-          <label class="campo">Pagado hasta <small>(mientras no hay cobro automático, márcalo aquí cuando te paguen)</small>
+          <label class="campo">Pagado hasta
             <input type="date" value={f.pagado_hasta?.slice(0, 10) ?? ''} onChange={(e) => guardar({ pagado_hasta: (e.target as HTMLInputElement).value || null }, 'Pago registrado')} />
           </label>
           <p class="chico tenue" style={{ margin: 0 }}>Al pasar ambas fechas, el negocio no se borra: su panel le pide elegir plan y pagar. Su página de reservas sigue funcionando.</p>

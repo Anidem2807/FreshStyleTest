@@ -267,8 +267,8 @@ export function Registro() {
               <h1 tabIndex={-1}>Todo listo</h1>
               <p class="tenue">Vamos a crear <b>{negocio}</b> con tus colores, tus servicios y un equipo de ejemplo con citas de esta semana. Podrás ver la agenda, agendar desde la página pública, revisar qué avisos llegarían y jugar con las finanzas.</p>
               <label class="campo">
-                ¿Cómo te llamas? <small>(opcional, para saludarte en el panel)</small>
-                <input value={cuenta.nombre} onInput={(e) => setCuenta({ ...cuenta, nombre: (e.target as HTMLInputElement).value })} autocomplete="name" />
+                ¿Cómo te llamas?
+                <input placeholder="Opcional" value={cuenta.nombre} onInput={(e) => setCuenta({ ...cuenta, nombre: (e.target as HTMLInputElement).value })} autocomplete="name" />
               </label>
             </>
           )}
@@ -293,13 +293,13 @@ export function Registro() {
               </label>
               </>}
               <label class="campo">
-                WhatsApp del negocio <small>(opcional, para que tus clientes te escriban)</small>
-                <input type="tel" inputMode="tel" value={cuenta.telefono} onInput={(e) => setCuenta({ ...cuenta, telefono: (e.target as HTMLInputElement).value })} autocomplete="tel-national" placeholder="33 1234 5678" />
+                Teléfono del negocio
+                <input type="tel" inputMode="tel" value={cuenta.telefono} onInput={(e) => setCuenta({ ...cuenta, telefono: (e.target as HTMLInputElement).value })} autocomplete="tel-national" placeholder="Opcional, 10 dígitos" />
               </label>
               {!conCuenta && <label class="campo">
-                Contraseña <small>(mínimo 8 caracteres)</small>
+                Contraseña
                 <div class="fila" style={{ flexWrap: 'nowrap' }}>
-                  <input type={verPass ? 'text' : 'password'} value={cuenta.password} onInput={(e) => setCuenta({ ...cuenta, password: (e.target as HTMLInputElement).value })} autocomplete="new-password" minLength={8} required />
+                  <input placeholder="Mínimo 8 caracteres" type={verPass ? 'text' : 'password'} value={cuenta.password} onInput={(e) => setCuenta({ ...cuenta, password: (e.target as HTMLInputElement).value })} autocomplete="new-password" minLength={8} required />
                   <button type="button" class="boton-icono" onClick={() => setVerPass(!verPass)} aria-label={verPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}><Icono n={verPass ? 'visibility_off' : 'visibility'} /></button>
                 </div>
               </label>}

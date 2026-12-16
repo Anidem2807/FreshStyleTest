@@ -555,3 +555,46 @@ input, select, textarea { min-width: 0; }
 @keyframes entrar { from { opacity: 0; transform: translateX(12px); } }
 .pasos-dialogo { display: grid; gap: 8px; margin-top: -4px; }
 .google-oficial { display: flex; justify-content: center; min-height: 44px; } .google-oficial[hidden] { display: none; }
+
+/* ---------- Rediseño limpio (referencia: otter.io): una sola capa, aire, líneas finas ---------- */
+:root { --superficie: color-mix(in oklab, var(--fondo) 35%, #fff); --borde: color-mix(in oklab, var(--primario) 12%, var(--fondo)); }
+body { background: var(--superficie); }
+.barra-sup { background: var(--superficie); }
+/* Tarjetas: sin caja; solo separación por espacio y una línea arriba */
+.tarjeta, .tarjeta.plana { background: none; border: 0; border-radius: 0; padding: 20px 0 0; border-top: 1px solid var(--borde); box-shadow: none; }
+.tarjeta.tonal { background: var(--fondo); border: 0; border-radius: 12px; padding: 14px 16px; }
+.tarjeta h2, .tarjeta h3 { font-size: 1.05rem; letter-spacing: -.01em; }
+.kpis { gap: 0; border-top: 1px solid var(--borde); border-bottom: 1px solid var(--borde); }
+.kpi { border: 0; border-radius: 0; background: none; padding: 14px 4px; }
+.kpi + .kpi { border-left: 1px solid var(--borde); padding-left: 16px; }
+@media (max-width: 600px) { .kpi:nth-child(odd) { border-left: 0; padding-left: 4px; } .kpi:nth-child(n+3) { border-top: 1px solid var(--borde); } }
+.lista { border: 0; border-radius: 0; background: none; gap: 0; }
+.lista > * { background: none; padding: 14px 2px; border-bottom: 1px solid var(--borde); }
+.item:hover { background: var(--fondo); }
+/* Campos: relleno suave, sin borde hasta enfocar */
+input:not([type='checkbox'], [type='radio'], [type='color'], [type='file']), select, textarea { background: var(--fondo); border: 1px solid transparent; border-radius: 10px; }
+input::placeholder, textarea::placeholder { color: color-mix(in oklab, var(--texto-2) 70%, transparent); }
+label.campo { font-weight: 500; font-size: .85rem; color: var(--texto-2); gap: 6px; }
+label.campo > input, label.campo > textarea, label.campo > select { color: var(--texto); font-weight: 400; }
+/* Opciones y citas: filas planas */
+.opcion { border: 0; border-bottom: 1px solid var(--borde); border-radius: 0; background: none; padding: 16px 2px; }
+.opcion:has(input:checked), .opcion[aria-pressed='true'] { box-shadow: none; background: var(--fondo); border-radius: 10px; border-bottom-color: transparent; }
+.cita { border: 0; border-bottom: 1px solid var(--borde); border-radius: 0; background: none; padding: 12px 2px; }
+.cita:hover { background: var(--fondo); }
+.chip, .resumen-chip, .hora, .dia, .cal-dia, .profesional, .chip-servicio, .segmentado { border-color: transparent; background: var(--fondo); }
+.chip[aria-pressed='true'], .hora[aria-pressed='true'], .dia[aria-pressed='true'], .cal-dia[aria-pressed='true'] { background: var(--primario); color: var(--sobre-primario); }
+.chip[aria-pressed='true'] .tenue { color: inherit; }
+.profesional[aria-pressed='true'], .chip-servicio[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--primario); background: var(--superficie); }
+.cal-dia:disabled { background: none; }
+.boton { border-radius: 999px; }
+.boton.contorno { background: none; border: 1px solid var(--borde); }
+.boton.tonal { background: var(--fondo); color: var(--texto); }
+.boton-icono, .fab { border-radius: 999px; }
+.pasos-cabeza { background: var(--superficie); border-bottom: 0; }
+.barra-confirmar { background: var(--superficie); }
+.rejilla-agenda { background: var(--superficie); }
+.primera-hora { border-bottom: 0; background: var(--fondo); border-radius: 10px; }
+dialog { background: var(--superficie); }
+.nav { background: var(--superficie); }
+.aviso { background: var(--fondo); color: var(--texto); }
+.franja-titulo { text-transform: none; font-size: .85rem; letter-spacing: 0; }

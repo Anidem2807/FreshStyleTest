@@ -187,7 +187,9 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
               {serv && <button class="resumen-chip" onClick={() => ir('servicio')}><Icono n="content_cut" /><span>{serv.nombre}</span></button>}
               {conProfesional && orden.indexOf(paso) > 1 && <button class="resumen-chip" onClick={() => ir('profesional')}><Icono n="person" /><span>{miembro ? nombreDe(miembro) : 'Con quien tenga lugar'}</span></button>}
               {dia && orden.indexOf(paso) > orden.indexOf('dia') && <button class="resumen-chip" onClick={() => ir('dia')}><Icono n="calendar_today" /><span>{fechaCorta(dia)}</span></button>}
-              {inicio && paso === 'datos' && <button class="resumen-chip" onClick={() => ir('hora')}><Icono n="schedule" /><span>{hora(inicio.iso, neg.zona)}{!miembro || miembro !== inicio.miembro ? ` · ${nombreDe(inicio.miembro)}` : ''}</span></button>}
+              {inicio && paso === 'datos' && <button class="resumen-chip" onClick={() => ir('hora')}><Icono n="schedule" /><span>{hora(inicio.iso, neg.zona)}</span></button>}
+              {inicio && paso === 'datos' && (!miembro || miembro !== inicio.miembro) && <button class="resumen-chip" onClick={() => ir('hora')}><Icono n="person" /><span>{nombreDe(inicio.miembro)}</span></button>}
+              {serv && paso === 'datos' && <span class="resumen-chip"><Icono n="payments" /><span>{serv.precio ? dinero(serv.precio) : 'Gratis'} · {duracion(serv.duracion)}</span></span>}
             </div>
           </div>
         )}
@@ -272,15 +274,10 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
 
           {paso === 'datos' && serv && inicio && (
             <form class="columna" onSubmit={reservar}>
-              <div class="tarjeta tonal">
-                <b>{fechaLarga(dia!)}</b><br />
-                {hora(inicio.iso, neg.zona)} · {serv.nombre} · {duracion(serv.duracion)}<br />
-                con {nombreDe(inicio.miembro)} · {serv.precio ? `${dinero(serv.precio)}, se paga en el lugar` : 'Gratis'}
-              </div>
               <label class="campo">Nombre<input autocomplete="name" value={form.cliente} onInput={(e) => setForm({ ...form, cliente: (e.target as HTMLInputElement).value })} required minLength={2} /></label>
-              <label class="campo">WhatsApp <small>(10 dígitos)</small><input type="tel" inputMode="tel" autocomplete="tel-national" placeholder="33 1234 5678" value={form.telefono} onInput={(e) => setForm({ ...form, telefono: (e.target as HTMLInputElement).value })} required /></label>
-              <label class="campo">Correo <small>(para mandarte la confirmación)</small><input type="email" autocomplete="email" value={form.correo} onInput={(e) => setForm({ ...form, correo: (e.target as HTMLInputElement).value })} /></label>
-              <label class="campo">Algo que debamos saber <small>(opcional)</small><textarea value={form.notas} onInput={(e) => setForm({ ...form, notas: (e.target as HTMLTextAreaElement).value })} maxLength={300} /></label>
+              <label class="campo">Teléfono<input type="tel" inputMode="tel" autocomplete="tel-national" placeholder="10 dígitos" value={form.telefono} onInput={(e) => setForm({ ...form, telefono: (e.target as HTMLInputElement).value })} required /></label>
+              <label class="campo">Correo<input type="email" autocomplete="email" placeholder="Para mandarte la confirmación" value={form.correo} onInput={(e) => setForm({ ...form, correo: (e.target as HTMLInputElement).value })} /></label>
+              <label class="campo">Notas<textarea placeholder="Algo que debamos saber (opcional)" value={form.notas} onInput={(e) => setForm({ ...form, notas: (e.target as HTMLTextAreaElement).value })} maxLength={300} /></label>
               <p class="chico tenue" style={{ margin: 0 }}>Te mandamos la confirmación y un recordatorio antes de tu cita. Usamos tus datos solo para eso. <a href="/privacidad" target="_blank">Aviso de privacidad</a>.</p>
               {error && <p class="error" role="alert">{error}</p>}
               <div class="barra-confirmar">
