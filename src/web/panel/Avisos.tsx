@@ -19,7 +19,7 @@ export function Avisos() {
       </p>
       {!avisos && <Cargando />}
       {avisos && !avisos.length && <div class="vacio">Aún no hay avisos. Aparecen cuando alguien agenda, confirma o cancela.</div>}
-      <div class="lista">
+      <div class="lista rejilla-items">
         {avisos?.map((a) => (
           <button class="item tocable" style={{ display: 'grid', gap: 6 }} onClick={() => setAbierto(abierto === a.id ? null : a.id)} aria-expanded={abierto === a.id}>
             <span class="fila">

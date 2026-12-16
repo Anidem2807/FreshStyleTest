@@ -22,6 +22,7 @@ export function MiPerfil() {
   return (
     <div class="columna">
       <h1 tabIndex={-1}>Mi perfil</h1>
+      <div class="secciones">
       <section class="tarjeta columna" style={{ justifyItems: 'start' }} data-tour="mi-enlace">
         <h3>Mi enlace personal</h3>
         <p class="tenue chico" style={{ margin: 0 }}>Tus clientes ven solo tus horarios. Si estás lleno, les mostramos a tus compañeros con lugar.</p>
@@ -43,6 +44,7 @@ export function MiPerfil() {
         <PreferenciasAvisos valor={f.avisos} alCambiar={(a) => setF({ ...f, avisos: a })} />
       </section>
       <button class="boton grande" onClick={guardar}>Guardar</button>
+      </div>
       <section class="tarjeta columna">
         <BotonPasskey />
         <BotonInstalar />

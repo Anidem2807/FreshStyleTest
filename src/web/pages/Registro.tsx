@@ -132,7 +132,7 @@ export function Registro() {
         <span class="chico tenue">{demo ? 'Demo · ' : ''}Paso {paso + 1} de {PASOS.length}</span>
       </header>
       {demo && <div class="cinta-demo">Demostración: elige como si fuera tu negocio. Al final entras al panel con citas de ejemplo; todo se borra en 1 hora.</div>}
-      <main class="pagina angosta">
+      <main class="pagina angosta registro">
         <div class="progreso mb" role="progressbar" aria-valuemin={1} aria-valuemax={PASOS.length} aria-valuenow={paso + 1} aria-label="Avance del registro">
           <div style={{ width: `${((paso + 1) / PASOS.length) * 100}%` }} />
         </div>
@@ -141,6 +141,7 @@ export function Registro() {
             <>
               <h1 tabIndex={-1}>Elige tu plan</h1>
               <p class="tenue">Los primeros {DIAS_PRUEBA} días son gratis y sin tarjeta. Puedes cambiar de plan cuando quieras.</p>
+              <div class="rejilla-opciones planes-reg">
               {PLANES.map((p) => (
                 <label class="opcion">
                   <input type="radio" name="plan" checked={plan === p.id} onChange={() => setPlan(p.id)} />
@@ -151,6 +152,7 @@ export function Registro() {
                   </span>
                 </label>
               ))}
+              </div>
             </>
           )}
 
@@ -159,7 +161,7 @@ export function Registro() {
               <h1 tabIndex={-1}>¿A qué se dedica tu negocio?</h1>
               <p class="tenue">Con esto te sugerimos servicios, precios y colores. Todo se puede cambiar después.</p>
               {(['Belleza', 'Bienestar', 'Salud', 'Otros'] as const).map((grupo) => (
-                <fieldset style={{ border: 0, padding: 0, margin: 0 }} class="columna">
+                <fieldset style={{ border: 0, padding: 0, margin: 0 }} class="columna rejilla-opciones">
                   <legend class="tenue chico" style={{ fontWeight: 700, marginBottom: 8 }}>{grupo}</legend>
                   {GIROS.filter((x) => x.grupo === grupo).map((x) => (
                     <label class="opcion">

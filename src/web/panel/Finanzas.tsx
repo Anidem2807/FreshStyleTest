@@ -73,8 +73,9 @@ export function Finanzas() {
             </div>
             <button class="boton texto" data-tour="exportar" onClick={exportar}><Icono n="download" /> Excel / Sheets</button>
           </div>
+          <div class="fin-rejilla">
           {porMiembro.size > 0 && (
-            <section class="tarjeta columna">
+            <section class="tarjeta columna fin-lado">
               <h3>Ingresos por profesional</h3>
               {[...porMiembro.entries()].sort((a, b) => b[1] - a[1]).map(([id, t]) => (
                 <div class="columna" style={{ gap: 4 }}>
@@ -85,7 +86,7 @@ export function Finanzas() {
               <p class="chico tenue" style={{ margin: 0 }}>Por método: {[...porMetodo.entries()].map(([k, v]) => `${k} ${dinero(v)}`).join(' · ')}</p>
             </section>
           )}
-          <section class="columna">
+          <section class="columna fin-movs">
             <h3 data-tour="movs">Movimientos</h3>
             {!movs.length && <div class="vacio">Sin movimientos este mes. Cada cita que marques como atendida entra aquí sola.</div>}
             {[...porDia.entries()].map(([fecha, lista], i) => {
@@ -107,6 +108,7 @@ export function Finanzas() {
               );
             })}
           </section>
+          </div>
         </>
       )}
       <Dialogo abierto={!!porBorrar} alCerrar={() => setPorBorrar(null)} titulo="¿Borrar movimiento?">

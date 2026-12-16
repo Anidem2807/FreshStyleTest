@@ -612,3 +612,63 @@ dialog { background: var(--superficie); }
 .tarjeta.plan.destacado { border: 0; border-radius: 16px; padding: 22px 20px; background: var(--fondo); outline: 1.5px solid var(--primario); outline-offset: -1.5px; margin-block: 8px; }
 .plan li { align-items: baseline; }
 .plan li::before { margin-top: 0; transform: translateY(-2px); }
+
+/* ---------- Responsivo completo: tablet y computadora ---------- */
+.solo-escritorio { display: none !important; }
+.hoy-rejilla, .fin-rejilla, .secciones { display: contents; }
+.portada-nombre { font-family: var(--fuente-titulos); font-size: 1.35rem; font-weight: 700; margin: 0; letter-spacing: -.02em; }
+.media { max-width: 880px; }
+@media (min-width: 720px) {
+  .rejilla-items:not(.lista) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .rejilla-opciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .rejilla-opciones > legend { grid-column: 1 / -1; }
+  .registro { max-width: 760px; }
+  .calendario { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 32px; }
+}
+@media (min-width: 900px) {
+  .solo-escritorio { display: revert !important; }
+  .solo-movil { display: none !important; }
+  .pagina { max-width: 1200px; padding-inline: 32px; padding-top: 24px; }
+  .angosta { max-width: 600px; }
+  .media { max-width: 960px; }
+  .registro { max-width: 860px; }
+  .planes-reg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .planes-reg .opcion { align-items: flex-start; height: 100%; }
+  /* Listas como rejilla de dos columnas */
+  .lista.rejilla-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  /* Hoy: agenda a la izquierda, accesos a la derecha */
+  .hoy-rejilla { display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 40px; row-gap: 20px; align-items: start; grid-auto-flow: row dense; }
+  .hoy-rejilla > * { grid-column: 2; min-width: 0; }
+  .hoy-rejilla > .hoy-agenda { grid-column: 1; grid-row: 1 / span 12; }
+  .hoy-rejilla > p { margin: 0; }
+  /* Finanzas: movimientos y resumen lado a lado */
+  .fin-rejilla { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); column-gap: 40px; align-items: start; }
+  .fin-rejilla > .fin-movs { grid-column: 1; grid-row: 1; }
+  .fin-rejilla > .fin-lado { grid-column: 2; grid-row: 1; position: sticky; top: 80px; }
+  .fin-rejilla > :only-child { grid-column: 1 / -1; }
+  /* Ajustes y Mi perfil: secciones en dos columnas */
+  .secciones { display: block; columns: 2; column-gap: 48px; }
+  .secciones > * { break-inside: avoid; margin-bottom: 24px; }
+  .secciones > .boton { display: flex; width: 100%; }
+  /* Reserva pública: datos del negocio fijos a la izquierda, pasos a la derecha */
+  .reserva { display: grid; grid-template-columns: 320px minmax(0, 1fr); column-gap: 64px; align-items: start; }
+  .reserva-lado { position: sticky; top: 24px; display: grid; gap: 12px; }
+  .reserva-lado .portada-negocio { text-align: left; justify-items: start; align-items: start; }
+  .reserva-lado .portada-negocio .fila { justify-content: flex-start !important; }
+  .reserva-flujo { min-width: 0; }
+  .reserva-flujo .pasos-cabeza { margin: 0; padding-inline: 0; top: 0; }
+  .reserva-flujo > .paso-anim:first-child { margin-top: 0; }
+  .reserva .barra-confirmar { margin-inline: 0; border-radius: var(--r); }
+  .horas { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  /* Barra superior alineada con el contenido */
+  .barra-sup { padding-inline: max(32px, calc((100% - 1200px) / 2 + 32px)); }
+}
+/* Riel lateral ancho en pantallas grandes: icono y texto en renglón */
+@media (min-width: 1100px) {
+  .con-riel { padding-left: 232px; }
+  .nav { width: 232px; padding: 76px 12px 16px; gap: 2px; align-items: stretch; }
+  .nav a { display: flex; align-items: center; gap: 12px; padding: 10px 12px !important; border-radius: 10px; font-size: .92rem; box-shadow: none !important; justify-items: start; }
+  .nav a .pastilla { width: 24px; height: 24px; }
+  .nav a:hover { background: var(--superficie-2); color: var(--texto); }
+  .nav a[aria-current='page'] { background: var(--superficie-2); }
+}

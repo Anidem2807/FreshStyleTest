@@ -6,7 +6,7 @@ import { giroPorId } from '../../shared/giros';
 import { planPorId } from '../../shared/planes';
 import { api, cargarYo, yo } from '../api';
 import { dinero, duracion } from '../formato';
-import { Cargando, Dialogo, Icono, Interruptor, Qr, avisar, compartir } from '../components/ui';
+import { Cargando, Dialogo, Icono, Interruptor, Qr, avisar, compartir, enlaceAcceso } from '../components/ui';
 import { Avatar, olvidarEquipo, useEquipo, type MiembroConServicios } from './Agenda';
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -136,7 +136,8 @@ function EditarMiembro({ m, servicios, alCerrar, alGuardar }: { m: MiembroConSer
             <span>Entra en {location.origin}/entrar</span>
             <span>Correo: <code>{acceso.correo}</code></span>
             <span>Contraseña: <code>{acceso.password}</code></span>
-            <button class="boton tonal" onClick={() => compartir(`Entra a ${neg.nombre} en ${location.origin}/entrar\nCorreo: ${acceso.correo}\nContraseña: ${acceso.password}`, 'Acceso')}>Compartir</button>
+            <button class="boton tonal" onClick={() => compartir(enlaceAcceso(acceso.correo, acceso.password), `Acceso a ${neg.nombre}`, `${f.nombre}, este es tu acceso a ${neg.nombre}. Toca el enlace para entrar (correo ${acceso.correo}, contraseña ${acceso.password}):`)}><Icono n="share" /> Compartir enlace de acceso</button>
+            <small class="tenue">El enlace entra directo con su cuenta. Si quieres probarlo tú, ábrelo en otro celular o en una ventana de incógnito para no cerrar tu sesión.</small>
           </div>
         ) : (
           <>
@@ -229,7 +230,10 @@ export function EquipoPagina() {
   const categorias = [...new Set((servicios ?? []).map((s) => s.categoria))];
   return (
     <div class="columna">
-      <h1 tabIndex={-1}>Equipo y servicios</h1>
+      <div class="fila entre">
+        <h1 tabIndex={-1} style={{ margin: 0 }}>Equipo y servicios</h1>
+        {tab === 'equipo' ? <button class="boton solo-escritorio" onClick={() => setAlta(true)}><Icono n="person_add" /> Agregar</button> : <button class="boton solo-escritorio" onClick={() => setEditS({ categoria: categorias[0] ?? 'General', duracion: 30, precio: 0, activo: true })}><Icono n="add" /> Servicio</button>}
+      </div>
       <div class="chips" role="tablist" data-tour="tabs">
         <button class="chip" role="tab" aria-selected={tab === 'equipo'} aria-pressed={tab === 'equipo'} onClick={() => setTab('equipo')}>Equipo</button>
         <button class="chip" role="tab" aria-selected={tab === 'servicios'} aria-pressed={tab === 'servicios'} onClick={() => setTab('servicios')}>Servicios</button>
@@ -237,7 +241,7 @@ export function EquipoPagina() {
       {tab === 'equipo' && (
         <>
           {!equipo ? <Cargando /> : (
-            <div class="lista" data-tour="miembros">
+            <div class="lista rejilla-items" data-tour="miembros">
               {equipo.map((m) => (
                 <button class="item tocable" onClick={() => setEditM(m)} style={{ opacity: m.activo ? 1 : 0.5 }}>
                   <Avatar m={m} />
@@ -251,7 +255,7 @@ export function EquipoPagina() {
             </div>
           )}
           <p class="chico tenue">Tu plan permite {planPorId(neg.plan).limites.profesionales >= 999 ? 'profesionales ilimitados' : `${planPorId(neg.plan).limites.profesionales} profesionales`}.</p>
-          <button class="boton fab tocable" onClick={() => setAlta(true)}><Icono n="person_add" /> Agregar</button>
+          <button class="boton fab tocable solo-movil" onClick={() => setAlta(true)}><Icono n="person_add" /> Agregar</button>
           <Dialogo abierto={alta} alCerrar={() => setAlta(false)} titulo={`Nuevo ${g.profesional.toLowerCase()}`}>
             <form class="columna" onSubmit={agregar}>
               <label class="campo">Nombre<input value={nombreNuevo} onInput={(e) => setNombreNuevo((e.target as HTMLInputElement).value)} required autoFocus /></label>
@@ -265,7 +269,7 @@ export function EquipoPagina() {
           {!servicios ? <Cargando /> : categorias.map((cat) => (
             <section class="columna">
               <h3 style={{ margin: '8px 0 0' }}>{cat}</h3>
-              <div class="lista">
+              <div class="lista rejilla-items">
                 {servicios.filter((s) => s.categoria === cat).map((s) => (
                   <button class="item tocable" onClick={() => setEditS(s)} style={{ opacity: s.activo ? 1 : 0.5 }}>
                     <span class="crece"><b>{s.nombre}</b><br /><small class="tenue">{duracion(s.duracion)} · {(equipo ?? []).filter((m) => m.servicios.includes(s.id)).length} lo hacen{s.activo ? '' : ' · oculto'}</small></span>
@@ -276,7 +280,7 @@ export function EquipoPagina() {
             </section>
           ))}
           <datalist id="categorias">{categorias.map((c) => <option value={c} />)}</datalist>
-          <button class="boton fab tocable" onClick={() => setEditS({ categoria: categorias[0] ?? 'General', duracion: 30, precio: 0, activo: true })}><Icono n="add" /> Servicio</button>
+          <button class="boton fab tocable solo-movil" onClick={() => setEditS({ categoria: categorias[0] ?? 'General', duracion: 30, precio: 0, activo: true })}><Icono n="add" /> Servicio</button>
         </>
       )}
       <EditarMiembro m={editM} servicios={servicios ?? []} alCerrar={() => setEditM(null)} alGuardar={recargar} />

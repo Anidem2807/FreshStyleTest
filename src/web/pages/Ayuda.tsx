@@ -32,18 +32,20 @@ export function Ayuda() {
   return (
     <>
       <BarraPublica />
-      <main class="pagina angosta">
+      <main class="pagina media">
         <h1 tabIndex={-1}>Ayuda</h1>
         <p class="tenue">Guía de inicio rápido, preguntas frecuentes y cómo contactarnos.</p>
 
         <section class="columna mt">
           <h2>Inicio rápido (5 minutos)</h2>
+          <div class="rejilla-items guia">
           {GUIA.map(([i, t, d], n) => (
             <div class="tarjeta plana fila" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
               <span class="paso-num">{n + 1}</span>
               <div class="crece"><h3><Icono n={i} /> {t}</h3><p class="tenue" style={{ margin: 0 }}>{d}</p></div>
             </div>
           ))}
+          </div>
           <a class="boton contorno" href="/registro?demo=1"><Icono n="play_circle" /> Practicar en una demostración</a>
           <button class="boton texto" disabled={cargando} onClick={() => iniciar()}>O entrar directo a una demo ya armada</button>
         </section>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { cargarYo, entrar, iniciarSesion, salir, sesion, supabase, yo } from '../api';
-import { MarcaSoft, avisar } from '../components/ui';
+import { MarcaSoft, avisar, leerEnlaceAcceso } from '../components/ui';
 import { AccesoRapido } from '../components/AccesoRapido';
 
 export function Entrar() {
@@ -11,10 +11,42 @@ export function Entrar() {
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
   const [sinNegocio, setSinNegocio] = useState<string | null>(null);
+  // Enlace de acceso compartido desde Equipo: /entrar#acceso=…
+  const [enlace] = useState(leerEnlaceAcceso);
+  const [otraSesion, setOtraSesion] = useState<string | null>(null);
+
+  const entrarConEnlace = async () => {
+    if (!enlace) return;
+    setCargando(true);
+    setError('');
+    try {
+      if (sesion.value) await salir();
+      await entrar(enlace.c, enlace.p);
+      history.replaceState(null, '', '/entrar');
+      route('/panel', true);
+    } catch (err) {
+      setCorreo(enlace.c);
+      setPassword(enlace.p);
+      setOtraSesion(null);
+      setError((err as Error).message);
+      history.replaceState(null, '', '/entrar');
+    } finally {
+      setCargando(false);
+    }
+  };
 
   // Al volver de Google (o si ya hay sesión): al panel, o a crear negocio si la cuenta no tiene uno.
   useEffect(() => {
     iniciarSesion().then(async () => {
+      if (enlace) {
+        const actual = sesion.value?.user.email;
+        if (actual && actual.toLowerCase() !== enlace.c.toLowerCase()) {
+          if (!yo.value) await cargarYo();
+          setOtraSesion(yo.value?.miembro.nombre ?? actual);
+        } else if (actual) route('/panel', true);
+        else entrarConEnlace();
+        return;
+      }
       if (!sesion.value) return;
       if (!yo.value) await cargarYo();
       if (yo.value) route('/panel', true);
@@ -42,6 +74,20 @@ export function Entrar() {
     await sb.auth.resetPasswordForEmail(correo.trim(), { redirectTo: `${location.origin}/panel/ajustes` });
     avisar('Si el correo existe, te llegará un enlace para entrar y cambiar tu contraseña');
   };
+
+  if (otraSesion && enlace)
+    return (
+      <>
+        <header class="barra-sup"><MarcaSoft /></header>
+        <main class="pagina angosta columna">
+          <h1 tabIndex={-1}>Ya tienes una sesión abierta</h1>
+          <p class="tenue">En este navegador entraste como <b>{otraSesion}</b>. Si sigues con el enlace, esa sesión se cierra y entras con la cuenta del enlace.</p>
+          <button class="boton grande" disabled={cargando} onClick={entrarConEnlace}>{cargando ? 'Entrando…' : 'Entrar con el enlace'}</button>
+          <button class="boton texto" onClick={() => { history.replaceState(null, '', '/entrar'); route('/panel', true); }}>Seguir como {otraSesion}</button>
+          <p class="chico tenue">Tip: para probar el acceso de alguien de tu equipo sin perder tu sesión, abre el enlace en una ventana de incógnito.</p>
+        </main>
+      </>
+    );
 
   if (sinNegocio)
     return (

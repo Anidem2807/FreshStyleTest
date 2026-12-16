@@ -79,17 +79,34 @@ export const MarcaSoft = () => (
   </a>
 );
 
-export async function compartir(url: string, titulo: string) {
+export async function compartir(url: string, titulo: string, texto?: string) {
   if (navigator.share) {
     try {
-      await navigator.share({ url, title: titulo });
+      await navigator.share(texto ? { url, title: titulo, text: texto } : { url, title: titulo });
       return;
-    } catch {
-      /* cancelado */
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
     }
   }
-  await navigator.clipboard?.writeText(url);
-  avisar('Enlace copiado');
+  await navigator.clipboard?.writeText(texto ? `${texto}\n${url}` : url);
+  avisar(texto ? 'Copiado' : 'Enlace copiado');
+}
+
+/** Enlace de un toque para entrar con un acceso recién creado. Los datos van después de #, así que nunca llegan al servidor. */
+export function enlaceAcceso(correo: string, password: string) {
+  const datos = btoa(unescape(encodeURIComponent(JSON.stringify({ c: correo, p: password })))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  return `${location.origin}/entrar#acceso=${datos}`;
+}
+
+export function leerEnlaceAcceso(): { c: string; p: string } | null {
+  const m = location.hash.match(/acceso=([\w-]+)/);
+  if (!m) return null;
+  try {
+    const v = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+    return typeof v?.c === 'string' && typeof v?.p === 'string' ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 export const Interruptor = ({ checked, onChange, etiqueta }: { checked: boolean; onChange: (v: boolean) => void; etiqueta: string }) => (

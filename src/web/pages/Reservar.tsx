@@ -159,11 +159,11 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
   return (
     <>
       {neg.demo && <div class="cinta-demo">Página de demostración: las citas no son reales.</div>}
-      <main class="pagina angosta">
-        {paso === 'servicio' ? (
+      <main class="pagina reserva">
+        <aside class={`reserva-lado${paso === 'servicio' ? '' : ' solo-escritorio'}`}>
           <header class="portada-negocio">
             <Logo src={neg.logo} nombre={neg.nombre} clase="logo" />
-            <h1 tabIndex={-1}>{perfil ? perfil.nombre.replace(/\s*\(.*?\)/g, '') : neg.nombre}</h1>
+            {paso === 'servicio' ? <h1 tabIndex={-1}>{perfil ? perfil.nombre.replace(/\s*\(.*?\)/g, '') : neg.nombre}</h1> : <p class="portada-nombre">{perfil ? perfil.nombre.replace(/\s*\(.*?\)/g, '') : neg.nombre}</p>}
             {perfil ? <p class="tenue">{perfil.bio ?? `${giro.profesional} en ${neg.nombre}`}</p> : neg.descripcion && <p class="tenue">{neg.descripcion}</p>}
             <button class="boton-icono compartir-esquina" onClick={() => setVerQr(true)} aria-label="Compartir esta página"><Icono n="ios_share" /></button>
             {(() => { const e = estadoHoy(neg.horario, neg.zona); return <p class={`estado-hoy ${e.abierto ? 'abierto' : ''}`}><i aria-hidden="true" /> {e.texto}</p>; })()}
@@ -175,7 +175,10 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
             </div>
             {perfil && <a class="chip" href={`/n/${neg.slug}`}><Icono n="groups" /> Ver a todo el equipo</a>}
           </header>
-        ) : (
+          <p class="centro chico tenue solo-escritorio">Reservas con <a href="/">Soft Service</a> · No necesitas cuenta</p>
+        </aside>
+        <div class="reserva-flujo">
+        {paso !== 'servicio' && (
           <div class="pasos-cabeza">
             <div class="fila">
               <button class="boton-icono" onClick={() => history.back()} aria-label="Paso anterior"><Icono n="arrow_back" /></button>
@@ -294,7 +297,8 @@ export function Reservar({ slugFijo }: { slugFijo?: string }) {
             <button class="boton tonal" onClick={() => compartir(urlPagina, neg.nombre)}><Icono n="share" /> Compartir enlace</button>
           </div>
         </Dialogo>
-        {paso === 'servicio' && <p class="centro chico tenue mt">Reservas con <a href="/">Soft Service</a> · No necesitas cuenta</p>}
+        {paso === 'servicio' && <p class="centro chico tenue mt solo-movil">Reservas con <a href="/">Soft Service</a> · No necesitas cuenta</p>}
+        </div>
       </main>
     </>
   );

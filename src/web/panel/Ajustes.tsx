@@ -49,6 +49,7 @@ export function Ajustes() {
   return (
     <div class="columna">
       <h1 tabIndex={-1}>Ajustes</h1>
+      <div class="secciones">
 
       <section class="tarjeta columna" data-tour="negocio">
         <h2>Tu negocio</h2>
@@ -130,6 +131,7 @@ export function Ajustes() {
         <button class="boton tonal" onClick={cambiarPassword}>Cambiar contraseña</button>
         <a class="boton texto" href="/ayuda"><Icono n="help" /> Ayuda, guía rápida y contacto</a>
       </section>
+      </div>
     </div>
   );
 }

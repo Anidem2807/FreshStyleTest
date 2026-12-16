@@ -45,7 +45,7 @@ export function CitaCliente() {
   const ev = { titulo: `${c.servicio} · ${c.negocio.nombre}`, inicio: c.inicio, fin: c.fin, lugar: c.negocio.direccion, detalle: location.href };
   const activa = c.estado === 'pendiente' || c.estado === 'confirmada';
   return (
-    <main class="pagina angosta">
+    <main class="pagina angosta cita-cliente">
       <div class="portada-negocio">
         <Logo src={c.negocio.logo} nombre={c.negocio.nombre} clase="logo" />
         <p class="tenue" style={{ margin: 0 }}>{c.negocio.nombre}</p>
