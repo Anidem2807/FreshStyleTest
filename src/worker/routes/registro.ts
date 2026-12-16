@@ -5,7 +5,7 @@ import { supabaseAdmin } from '../lib/supabase';
 import { maxDemos } from './admin';
 import { correoValido, sumarDias } from '../../shared/agenda';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
-import { giroPorId } from '../../shared/giros';
+import { PALETAS as PALETAS_BASE, giroPorId } from '../../shared/giros';
 import { PLANES, planPorId } from '../../shared/planes';
 import { aSlug, slugValido, type Colores } from '../../shared/tipos';
 
@@ -43,7 +43,7 @@ async function crearNegocio(
     .from('negocios')
     .insert({
       slug: p.slug, nombre: p.nombre, giro: giro.id, plan: PLANES.some((x) => x.id === p.plan) ? p.plan : 'basico',
-      colores: limpiarColores(p.colores, giro.colores), logo: logoValido(p.logo) ? p.logo : null,
+      colores: limpiarColores(p.colores, PALETAS_BASE[0].colores), logo: logoValido(p.logo) ? p.logo : null,
       correo: p.correo, telefono: p.telefono ?? null, whatsapp: p.telefono ?? null,
       demo: !!p.demo, expira_en: p.demo ? new Date(Date.now() + 3600e3).toISOString() : null,
       prueba_hasta: p.demo ? null : new Date(Date.now() + 14 * 864e5).toISOString(),

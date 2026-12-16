@@ -79,12 +79,18 @@ export function Portada() {
 
         <section class="seccion">
           <h2>¿Qué negocio tienes?</h2>
-          <div class="chips giros-chips" role="group" aria-label="Giro para la demo">
-            {GIROS.filter((g) => g.id !== 'otro').map((g) => (
-              <button class="chip" aria-pressed={giroDemo === g.id} onClick={() => setGiroDemo(g.id)}><Icono n={g.icono} /> {g.nombre}</button>
-            ))}
+          <div class="selector-giro">
+            <label class="selector">
+              <Icono n={GIROS.find((g) => g.id === giroDemo)?.icono ?? 'storefront'} />
+              <select aria-label="Tu giro" value={giroDemo} onChange={(e) => setGiroDemo((e.target as HTMLSelectElement).value)}>
+                {[...new Set(GIROS.filter((g) => g.id !== 'otro').map((g) => g.grupo))].map((gr) => (
+                  <optgroup label={gr}>{GIROS.filter((g) => g.grupo === gr && g.id !== 'otro').map((g) => <option value={g.id}>{g.nombre}</option>)}</optgroup>
+                ))}
+              </select>
+            </label>
+            <a class="boton grande" href={`/registro?demo=1&giro=${giroDemo}`}>Ver la demo</a>
           </div>
-          <p class="chico tenue">La demo se arma con los servicios de tu giro. <a href={`/registro?demo=1&giro=${giroDemo}`}>Ver la demo de {GIROS.find((g) => g.id === giroDemo)?.nombre.toLowerCase()}</a></p>
+          <p class="chico tenue">La demo se arma con los servicios y el vocabulario de tu giro.</p>
         </section>
 
         <section class="seccion tres">

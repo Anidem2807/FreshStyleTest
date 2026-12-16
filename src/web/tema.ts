@@ -3,7 +3,7 @@ import type { Colores } from '../shared/tipos';
 // Tema por negocio: tres colores (primario, fondo, acento) se vuelven variables CSS.
 // El resto de tonos (superficies, bordes, texto) se derivan en estilos.css con color-mix().
 
-export const COLORES_BASE: Colores = { primario: '#8a5a3b', fondo: '#f6efe6', acento: '#c08a5b' };
+export const COLORES_BASE: Colores = { primario: '#1c1c1a', fondo: '#f3f2ef', acento: '#8b8a85' };
 
 function rgb(hex: string) {
   const n = parseInt(hex.slice(1), 16);

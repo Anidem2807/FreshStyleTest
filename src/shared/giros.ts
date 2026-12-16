@@ -154,6 +154,8 @@ export const giroPorId = (id: string) => GIROS.find((g) => g.id === id) ?? GIROS
 
 /** Paletas listas (clara y rústica por defecto). */
 export const PALETAS = [
+  { nombre: 'Neutro', colores: { primario: '#1c1c1a', fondo: '#f3f2ef', acento: '#8b8a85' } },
+  { nombre: 'Piedra', colores: { primario: '#3d3b38', fondo: '#efede9', acento: '#a39e95' } },
   { nombre: 'Café tierra', colores: tierra },
   { nombre: 'Arena', colores: { primario: '#7d6a50', fondo: '#f5f0e6', acento: '#c2aa82' } },
   { nombre: 'Barro', colores: { primario: '#9a5b3f', fondo: '#f7eee7', acento: '#d39a76' } },

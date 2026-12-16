@@ -55,7 +55,6 @@ export function Registro() {
   useEffect(() => {
     if (!g) return;
     setServicios(g.servicios.map((_, i) => i));
-    if (!logo) setColores(g.colores);
   }, [giro]);
 
   useEffect(() => {

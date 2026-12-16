@@ -599,3 +599,16 @@ dialog { background: var(--superficie); }
 .aviso { background: var(--fondo); color: var(--texto); }
 .franja-titulo { text-transform: none; font-size: .85rem; letter-spacing: 0; }
 @media (hover: none) { .cita:hover, .item:hover, .ra-col:hover { background: none; } }
+
+/* ---------- Colorimetría base neutra (ref. mattelsa.net) ---------- */
+:root:not([style*='--primario']) { --primario: #1c1c1a; --fondo: #f3f2ef; --acento: #8b8a85; }
+:root { --texto: color-mix(in oklab, var(--primario) 10%, #161615); --superficie: color-mix(in oklab, var(--fondo) 25%, #fff); --borde: color-mix(in oklab, var(--texto) 11%, var(--fondo)); }
+/* Selector de giro en la portada */
+.selector-giro { display: flex; gap: 8px; flex-wrap: wrap; }
+.selector { position: relative; flex: 1 1 260px; display: flex; align-items: center; }
+.selector .icono { position: absolute; left: 14px; color: var(--texto-2); pointer-events: none; }
+.selector select { padding-left: 46px !important; min-height: 48px !important; font-weight: 500; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--texto-2) 50%), linear-gradient(135deg, var(--texto-2) 50%, transparent 50%); background-position: calc(100% - 20px) 52%, calc(100% - 15px) 52%; background-size: 5px 5px; background-repeat: no-repeat; }
+/* Plan recomendado: caja con aire, no un borde cuadrado */
+.tarjeta.plan.destacado { border: 0; border-radius: 16px; padding: 22px 20px; background: var(--fondo); outline: 1.5px solid var(--primario); outline-offset: -1.5px; margin-block: 8px; }
+.plan li { align-items: baseline; }
+.plan li::before { margin-top: 0; transform: translateY(-2px); }
