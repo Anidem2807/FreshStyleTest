@@ -85,7 +85,7 @@ async function cartelPng(p: { url: string; titulo: string; nombre: string; logo?
 export function TarjetaQr({ url, titulo, nombre, logo, llamado = 'Escanea para agendar tu cita' }: { url: string; titulo: string; nombre: string; logo?: string | null; llamado?: string }) {
   const svg = useMemo(() => svgQr(url, { color: colorQr(), letra: nombre.trim().charAt(0).toUpperCase(), logo }), [url, nombre, logo]);
   const [ocupado, setOcupado] = useState(false);
-  const archivo = `qr-${titulo.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'reservas'}.png`;
+  const archivo = `qr-${titulo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'reservas'}.png`;
 
   const conCartel = async (fn: (b: Blob) => Promise<void>) => {
     setOcupado(true);
