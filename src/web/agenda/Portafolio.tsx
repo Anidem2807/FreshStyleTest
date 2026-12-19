@@ -68,7 +68,7 @@ export function Portafolio() {
   if (editar) {
     return (
       <div class="form">
-        <img class="foto-editar" src={editar.imagen} alt={editar.descripcion || 'Trabajo de Snoop'} />
+        <img class="foto-editar" src={editar.imagen} alt={editar.descripcion || 'Foto de tu trabajo'} />
         <div class="campo">
           <span>Servicio</span>
           <div class="chips envolver">

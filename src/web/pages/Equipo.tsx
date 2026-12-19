@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, perfil, salir } from '../api';
+import { api, ErrorApi, perfil, salir } from '../api';
 import { Barra } from '../components/Barra';
 import { Icono } from '../components/Icono';
 import { Compartir } from '../components/Compartir';
@@ -116,35 +116,51 @@ function DatosDemo() {
 /** Conecta la cuenta de WhatsApp del número a la app de Meta para recibir los toques de Confirmar / Cancelar. */
 function ConectarWhatsApp() {
   const [ocupado, setOcupado] = useState(false);
-  const [res, setRes] = useState<string | null>(null);
+  const [res, setRes] = useState<{ ok?: boolean; error?: string; pasos?: unknown } | null>(null);
   const [waba, setWaba] = useState('');
   async function conectar() {
     setOcupado(true);
     try {
-      const r = await api<{ ok: boolean; pasos: unknown }>('/api/whatsapp/conectar', { method: 'POST', json: { waba } });
-      setRes(JSON.stringify(r, null, 2));
-      toast(r.ok ? 'WhatsApp conectado' : 'No se pudo conectar; mira el detalle');
+      const r = await api<{ ok: boolean; error?: string; pasos: unknown }>('/api/whatsapp/conectar', { method: 'POST', json: { waba } });
+      setRes(r);
+      toast(r.ok ? 'Listo: ya llegan las respuestas de WhatsApp' : 'No se pudo conectar');
     } catch (e) {
-      setRes((e as Error).message);
+      setRes({ error: (e as Error).message });
     } finally {
       setOcupado(false);
     }
   }
+  const pedirId = (res && !res.ok) || waba;
   return (
     <section class="datos-demo">
       <span>
-        <b>WhatsApp</b>
-        <small>Conecta el número a la app de Meta para que lleguen los toques de Confirmar y Cancelar.</small>
+        <b>Respuestas de WhatsApp</b>
+        <small>Si tus clientes tocan Confirmar o Cancelar en WhatsApp y la cita no cambia, toca Revisar conexión.</small>
       </span>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
-        <label class="campo" style="flex:1;min-width:200px">
-          <span>ID de la cuenta de WhatsApp (opcional)</span>
-          <input inputMode="numeric" autocomplete="off" value={waba} onInput={(e) => setWaba(e.currentTarget.value.replace(/\D/g, ''))} />
-        </label>
-        <button type="button" class="btn tonal tocable" disabled={ocupado} onClick={conectar}>{ocupado ? 'Un momento…' : 'Conectar webhook'}</button>
+        {pedirId && (
+          <label class="campo" style="flex:1;min-width:200px">
+            <span>ID de tu cuenta de WhatsApp Business (opcional)</span>
+            <input inputMode="numeric" autocomplete="off" value={waba} onInput={(e) => setWaba(e.currentTarget.value.replace(/\D/g, ''))} />
+          </label>
+        )}
+        <button type="button" class="btn tonal tocable" disabled={ocupado} onClick={conectar}>{ocupado ? 'Un momento…' : 'Revisar conexión'}</button>
       </div>
-      {res && <pre style="white-space:pre-wrap;font-size:12px;margin:0;max-height:240px;overflow:auto">{res}</pre>}
+      {res?.ok && <small>Listo: ya llegan las respuestas.</small>}
+      {res && !res.ok && <small>{res.error ?? 'No se pudo conectar. Intenta de nuevo o avísale a soporte.'}</small>}
+      <DetalleSoporte datos={res?.pasos} />
     </section>
+  );
+}
+
+/** Detalle técnico plegado: solo le sirve a soporte cuando algo falla. */
+function DetalleSoporte({ datos }: { datos: unknown }) {
+  if (datos === undefined) return null;
+  return (
+    <details>
+      <summary><small>Detalle para soporte</small></summary>
+      <pre style="white-space:pre-wrap;font-size:12px;margin:0;max-height:240px;overflow:auto">{JSON.stringify(datos, null, 2)}</pre>
+    </details>
   );
 }
 
@@ -158,7 +174,7 @@ function cargarSdk(appId: string, version: string): Promise<FBSdk> {
   return new Promise((ok, falla) => {
     w.fbAsyncInit = () => { w.FB!.init({ appId, autoLogAppEvents: true, xfbml: false, version }); ok(w.FB!); };
     const s = Object.assign(document.createElement('script'), { src: 'https://connect.facebook.net/es_LA/sdk.js', async: true, defer: true, crossOrigin: 'anonymous' });
-    s.onerror = () => falla(new Error('No cargó Facebook. Revisa tu señal o desactiva el bloqueador.'));
+    s.onerror = () => falla(new Error('No cargó Facebook. Revisa tu señal o desactiva el bloqueador de anuncios.'));
     document.head.append(s);
   });
 }
@@ -188,15 +204,15 @@ function AltaWhatsApp() {
             const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
             if (d?.type !== 'WA_EMBEDDED_SIGNUP') return;
             if (d.event === 'FINISH' || d.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') { ids = d.data ?? {}; revisar(); }
-            else if (d.event === 'CANCEL') cancelar(new Error('Se cerró el alta antes de terminar.'));
+            else if (d.event === 'CANCEL') cancelar(new Error('Cerraste la ventana de Meta antes de terminar.'));
             else if (d.event === 'ERROR') cancelar(new Error(d.data?.error_message ?? 'Meta reportó un error.'));
           } catch { /* otros mensajes de Facebook */ }
         };
         window.addEventListener('message', oir);
         FB.login((r) => {
           code = r.authResponse?.code ?? null;
-          if (!code) cancelar(new Error('No se completó el alta (falta tocar Finalizar).'));
-          else { setTimeout(() => (ids ? revisar() : cancelar(new Error('Meta no devolvió la cuenta.'))), 3000); revisar(); }
+          if (!code) cancelar(new Error('No terminaste los pasos en Meta. Vuelve a intentar y toca Finalizar al final.'));
+          else { setTimeout(() => (ids ? revisar() : cancelar(new Error('Meta no confirmó la conexión. Intenta de nuevo.'))), 3000); revisar(); }
         }, {
           config_id: cfg!.configId,
           response_type: 'code',
@@ -208,9 +224,9 @@ function AltaWhatsApp() {
       try { await fin; } finally { quitar(); }
       const r = await api<NonNullable<typeof res>>('/api/whatsapp/alta', { method: 'POST', json: { code, ...(ids as { waba_id?: string; phone_number_id?: string } | null) } });
       setRes(r);
-      toast(r.ok ? 'Número conectado. Deja abierta la app de WhatsApp unos minutos.' : 'El alta quedó a medias; mira el detalle');
+      toast(r.ok ? 'Número conectado. Deja abierta la app de WhatsApp unos minutos.' : 'La conexión quedó a medias. Intenta de nuevo o avísale a soporte.');
     } catch (e) {
-      setRes({ error: (e as Error).message });
+      setRes({ error: (e as Error).message, pasos: (e as ErrorApi).datos?.pasos });
     } finally {
       setOcupado(false);
     }
@@ -219,14 +235,14 @@ function AltaWhatsApp() {
   return (
     <section class="datos-demo">
       <span>
-        <b>Dar de alta el número de la barbería</b>
-        <small>Snoop conserva su app WhatsApp Business. Ten su teléfono a la mano: Meta le manda un código y le pide tocar Conectar.</small>
+        <b>Conecta el WhatsApp del negocio</b>
+        <small>Sigues usando tu app de WhatsApp Business como siempre. Ten tu teléfono a la mano: Meta te manda un código y te pide tocar Conectar.</small>
       </span>
       <button type="button" class="btn tonal tocable" disabled={ocupado} onClick={iniciar}>{ocupado ? 'En Meta…' : 'Conectar con Meta'}</button>
-      {cfg.ultima && !res && <small>Último alta: {new Date(cfg.ultima.en).toLocaleString('es-MX')}{cfg.ultima.phoneId && cfg.ultima.phoneId !== cfg.phoneIdActual ? ` · falta poner WHATSAPP_PHONE_ID = ${cfg.ultima.phoneId} en Cloudflare` : ''}</small>}
+      {cfg.ultima && !res && <small>Conectado el {new Date(cfg.ultima.en).toLocaleString('es-MX')}{cfg.ultima.phoneId && cfg.ultima.phoneId !== cfg.phoneIdActual ? ' · falta un último ajuste: avísale a soporte' : ''}</small>}
       {res?.error && <small>{res.error}</small>}
-      {res?.cambiarPhoneId && <small><b>Último paso:</b> en Cloudflare cambia el secreto WHATSAPP_PHONE_ID a <b>{res.phoneId}</b>.</small>}
-      {res?.pasos !== undefined && <pre style="white-space:pre-wrap;font-size:12px;margin:0;max-height:240px;overflow:auto">{JSON.stringify(res.pasos, null, 2)}</pre>}
+      {res?.cambiarPhoneId && <small><b>Falta un último ajuste</b> para que los avisos salgan desde este número. Avísale a soporte.</small>}
+      <DetalleSoporte datos={res?.pasos === undefined ? undefined : { phoneId: res.phoneId, ...(res.pasos as object) }} />
     </section>
   );
 }

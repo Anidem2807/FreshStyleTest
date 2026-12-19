@@ -282,7 +282,7 @@ async function barberoDelPanel(sb: SupabaseClient, perfil: { id: string; rol: st
   if (perfil.rol === 'barbero' || perfil.permisos?.includes('barbero')) return perfil.id;
   return (await barberoPrincipal(sb))?.id ?? null;
 }
-const SIN_BARBERO = { error: 'Aún no hay barbero. Crea la cuenta de Snoop con el rol Barbero en Equipo.' };
+const SIN_BARBERO = { error: 'Aún nadie atiende citas. En Equipo, abre la cuenta de quien da los cortes y activa “Atiende citas”.' };
 
 // Citas y bloqueos de un rango (por defecto, un día).
 agenda.get('/agenda/panel', panel, async (c) => {
@@ -383,7 +383,7 @@ agenda.post('/agenda/citas/:id/recordatorio', panel, async (c) => {
   if (!ACTIVAS.includes(cita.estado) || Date.parse(cita.inicio) < Date.now()) return c.json({ error: 'Solo se recuerdan citas activas que aún no pasan' }, 409);
   const d = datosDe(cita, await direccion(sb));
   const canal = (await avisarRecordatorioCanal(c.env, d, Boolean(cita.clientes.email)));
-  if (!canal) return c.json({ error: 'No se pudo enviar. Revisa que WhatsApp o el correo estén configurados.' }, 502);
+  if (!canal) return c.json({ error: 'No se pudo enviar el recordatorio. Intenta más tarde o escríbele directo.' }, 502);
   await sb.from('citas').update({ recordatorio_en: new Date().toISOString() }).eq('id', cita.id);
   return c.json({ canal });
 });

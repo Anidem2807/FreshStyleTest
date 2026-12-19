@@ -81,7 +81,7 @@ function Protegida({ roles, permiso, children }: { roles?: Rol[]; permiso?: stri
   if (s === undefined || (s && !p)) return <Cargando />;
   if (!s || !p) return null;
   const porPermiso = !!permiso && !!p.permisos?.includes(permiso);
-  if (roles && !roles.includes(p.rol) && p.rol !== 'admin' && !porPermiso) return <Pronto titulo="Sin acceso" fase="cuenta de otro rol" atras="/equipo" />;
+  if (roles && !roles.includes(p.rol) && p.rol !== 'admin' && !porPermiso) return <Pronto titulo="Sin acceso" aviso="Esta sección no es para tu cuenta" texto="Si la necesitas, pídele acceso al administrador." atras="/equipo" />;
   return (
     <>
       {children}
@@ -102,7 +102,7 @@ const RClientes = equipo(['barbero'], () => <Clientes />);
 const RInventario = () => <Protegida roles={['admin']} permiso="inventario"><Inventario /></Protegida>;
 const RFinanzas = equipo(['admin'], () => <Finanzas />);
 const RSupervision = equipo(['admin'], () => <Supervision />);
-const RNoEncontrada = () => <Pronto titulo="Página no encontrada" fase="—" />;
+const RNoEncontrada = () => <Pronto titulo="Página no encontrada" aviso="No encontramos esta página" texto="Revisa el enlace o vuelve al inicio." />;
 
 function App() {
   return (

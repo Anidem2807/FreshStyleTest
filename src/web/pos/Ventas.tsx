@@ -126,7 +126,7 @@ export function Ventas() {
         )}>
         {abierta && (
           <>
-            {abierta.rechazo && <p class="aviso error">El servidor rechazó esta venta: {abierta.rechazo}</p>}
+            {abierta.rechazo && <p class="aviso error">No se pudo guardar esta venta: {abierta.rechazo}</p>}
             <div class="lista">
               {abierta.items.map((i, n) => (
                 <div class="item" key={n}>
