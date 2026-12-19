@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { api } from '../api';
+import { api, perfil } from '../api';
 import { Barra, Cargando } from '../components/Barra';
 import { Confirmar, Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
@@ -8,12 +8,12 @@ import { dinero } from '../formato';
 import { DIAS_AGENDA, diaSemana, separacionTurnos, sumarDias, turnosDeFecha, turnosDelDia, type HorarioFecha } from '../../shared/agenda';
 import { diaEn } from '../../shared/fechas';
 import { formatoTelefono, telefonoWhatsApp } from '../../shared/telefono';
-import type { Servicio } from '../../shared/tipos';
+import { listaNombres, type Servicio } from '../../shared/tipos';
 import { Portafolio } from './Portafolio';
 import { TarjetaLealtad, type Lealtad } from './Lealtad';
 import { ZONA, diaCorto, diaLargo, diaLargoDe, duracionTxt, hora24, horaCita, instante, numDia } from './util';
 
-// Agenda de Snoop: hoy + 50 días, citas, apartar horario (comida, vacaciones), horario semanal y servicios.
+// Agenda de cada barbero: hoy + 50 días, citas, apartar horario (comida, vacaciones), horario semanal y servicios.
 interface CitaPanel {
   id: string; token: string; inicio: string; fin: string; estado: string; precio: number; notas: string; origen: string; cliente_id: string;
   servicios: { nombre: string; duracion_min: number }; clientes: { nombre: string; telefono: string; email: string | null };
@@ -25,8 +25,18 @@ const ANTICIPO: Record<string, string> = { aprobado: 'Anticipo pagado', pendient
 interface Bloqueo { id: string; inicio: string; fin: string; motivo: string }
 interface HorarioFila { dia: number; abre: string; cierra: string }
 interface EnEspera { id: string; estado: 'activa' | 'avisada'; servicios: { nombre: string }; clientes: { nombre: string; telefono: string } }
-interface DatosPanel { citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; fechas?: HorarioFecha[]; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[]; turnos?: Record<number, string[]> }
-interface ServicioPanel extends Servicio { activo: boolean }
+interface BarberoPanel { id: string; nombre: string }
+interface DatosPanel {
+  citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; fechas?: HorarioFecha[]; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[]; turnos?: Record<number, string[]>;
+  barbero?: string; barberos?: BarberoPanel[];
+}
+interface ServicioPanel extends Servicio { activo: boolean; barberos?: string[] | null }
+
+// Barbero cuya agenda está abierta. Cada barbero solo ve la suya (lo decide el servidor); el administrador
+// cambia de barbero arriba. Todo lo que se guarda desde el panel va a la agenda de ese barbero.
+let barberoAbierto = '';
+const conBarbero = (url: string) => (barberoAbierto ? `${url}${url.includes('?') ? '&' : '?'}barbero=${barberoAbierto}` : url);
+const primerNombre = (n: string) => n.trim().split(/\s+/)[0] || n;
 
 const ESTADO: Record<string, string> = { pendiente: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', completada: 'Atendida', no_asistio: 'No vino' };
 const SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -60,12 +70,22 @@ export function AgendaPanel() {
   // En laptop o tablet, Snoop puede ver la semana completa.
   const [vista, setVista] = useState<'dia' | 'semana'>(() => (matchMedia('(min-width: 1024px)').matches ? 'semana' : 'dia'));
   const [recarga, setRecarga] = useState(0);
+  const [barbero, setBarbero] = useState(barberoAbierto);
+  barberoAbierto = barbero;
 
   const cargar = () => {
     setRecarga((n) => n + 1);
-    return api<DatosPanel>(`/api/agenda/panel?desde=${dia}`).then((d) => { setDatos(d); setError(''); }).catch((e) => setError(e.message));
+    return api<DatosPanel>(conBarbero(`/api/agenda/panel?desde=${dia}`)).then((d) => {
+      // El servidor dice de quién es la agenda que mandó (él mismo, o el elegido por el administrador).
+      if (d.barbero && d.barbero !== barberoAbierto) { barberoAbierto = d.barbero; setBarbero(d.barbero); }
+      setDatos(d);
+      setError('');
+    }).catch((e) => setError(e.message));
   };
-  useEffect(() => { cargar(); }, [dia]);
+  useEffect(() => { cargar(); }, [dia, barbero]);
+  const varios = (datos?.barberos?.length ?? 0) > 1;
+  const nombreAbierto = datos?.barberos?.find((b) => b.id === datos.barbero)?.nombre ?? '';
+  const esAdmin = perfil.value?.rol === 'admin';
 
   const dias = useMemo(() => Array.from({ length: DIAS_AGENDA }, (_, i) => sumarDias(hoy, i)), [hoy]);
   const abierto = horarioDelDia(datos, dia);
@@ -105,7 +125,7 @@ export function AgendaPanel() {
 
   async function borrarBloqueo(b: Bloqueo) {
     try {
-      await api(`/api/agenda/bloqueos/${b.id}`, { method: 'DELETE' });
+      await api(conBarbero(`/api/agenda/bloqueos/${b.id}`), { method: 'DELETE' });
       toast('Horario liberado');
       cargar();
     } catch (err) {
@@ -123,7 +143,7 @@ export function AgendaPanel() {
 
   return (
     <main class="pantalla">
-      <Barra titulo="Agenda">
+      <Barra titulo={varios && nombreAbierto ? `Agenda de ${primerNombre(nombreAbierto)}` : 'Agenda'}>
         <button type="button" class="icon-btn tocable" aria-label="Portafolio de trabajos" onClick={() => setPortafolio(true)}>
           <Icono n="camara" />
         </button>
@@ -138,12 +158,21 @@ export function AgendaPanel() {
         </button>
       </Barra>
       <div class={`contenido ${vista === 'semana' ? 'con-semana' : ''}`}>
+        {varios && (
+          <div class="chips selector-barbero" role="group" aria-label="Agenda de">
+            {datos!.barberos!.map((b) => (
+              <button key={b.id} type="button" class="chip tocable" aria-pressed={datos!.barbero === b.id} onClick={() => { if (b.id !== barbero) { setDatos(null); setBarbero(b.id); } }}>
+                {datos!.barbero === b.id && <Icono n="check" />}{primerNombre(b.nombre)}
+              </button>
+            ))}
+          </div>
+        )}
         <div class="segmentado compacto selector-vista" role="group" aria-label="Vista">
           <button type="button" class="tocable" aria-pressed={vista === 'dia'} onClick={() => setVista('dia')}><Icono n="check" class="check" />Día</button>
           <button type="button" class="tocable" aria-pressed={vista === 'semana'} onClick={() => setVista('semana')}><Icono n="check" class="check" />Semana</button>
         </div>
         {vista === 'semana' && (
-          <Semana dia={dia} hoy={hoy} recarga={recarga} onCita={setCita} onDia={(d) => { setDia(d); setVista('dia'); }}
+          <Semana dia={dia} hoy={hoy} recarga={recarga} barbero={barbero} onCita={setCita} onDia={(d) => { setDia(d); setVista('dia'); }}
             onNueva={(d) => { setDia(d); setNuevo('cita'); }} onCambiarDia={setDia} />
         )}
         <div class="vista-dia" hidden={vista === 'semana'}>
@@ -290,7 +319,7 @@ export function AgendaPanel() {
         {nuevo === 'apartar' && <Apartar dia={dia} abierto={abierto} onListo={() => { setNuevo(null); cargar(); }} />}
       </Hoja>
 
-      <Hoja abierta={horarioAbierto} onCerrar={() => setHorarioAbierto(false)} titulo="Horario semanal">
+      <Hoja abierta={horarioAbierto} onCerrar={() => setHorarioAbierto(false)} titulo={varios && nombreAbierto ? `Horario de ${primerNombre(nombreAbierto)}` : 'Horario semanal'}>
         {horarioAbierto && datos && <Horario actual={datos.horario} turnos={datos.turnos ?? {}} fechas={(datos.fechas ?? []).filter((f) => f.fecha >= hoy)} onIrA={(f) => { setHorarioAbierto(false); setDia(f); setVista('dia'); setHorarioDia(true); }} onListo={() => { setHorarioAbierto(false); cargar(); }} />}
       </Hoja>
 
@@ -299,7 +328,7 @@ export function AgendaPanel() {
       </Hoja>
 
       <Hoja abierta={serviciosAbierto} onCerrar={() => setServiciosAbierto(false)} titulo="Servicios y precios">
-        {serviciosAbierto && <Servicios />}
+        {serviciosAbierto && <Servicios barberos={datos?.barberos ?? []} esAdmin={esAdmin} />}
       </Hoja>
 
       <Hoja abierta={portafolio} onCerrar={() => setPortafolio(false)} titulo="Portafolio">
@@ -327,7 +356,7 @@ function NuevaCita({ dia, onListo }: { dia: string; onListo: () => void }) {
   useEffect(() => { api<Servicio[]>('/api/servicios').then((s) => { setServicios(s); setServicio(s[0]?.id ?? ''); }); }, []);
   useEffect(() => {
     if (!servicio) return;
-    api<{ horarios: string[] }>(`/api/agenda/horarios?servicio=${servicio}&dia=${dia}`).then((r) => setLibres(r.horarios)).catch(() => setLibres([]));
+    api<{ horarios: string[] }>(conBarbero(`/api/agenda/horarios?servicio=${servicio}&dia=${dia}`)).then((r) => setLibres(r.horarios)).catch(() => setLibres([]));
   }, [servicio, dia]);
 
   async function guardar(e: Event) {
@@ -339,7 +368,7 @@ function NuevaCita({ dia, onListo }: { dia: string; onListo: () => void }) {
     try {
       await api('/api/agenda/citas', {
         method: 'POST',
-        json: { servicio_id: servicio, inicio: instante(dia, String(f.get('hora'))), nombre: f.get('nombre'), telefono: f.get('tel'), email: f.get('email'), notas: f.get('notas') },
+        json: { servicio_id: servicio, barbero_id: barberoAbierto || null, inicio: instante(dia, String(f.get('hora'))), nombre: f.get('nombre'), telefono: f.get('tel'), email: f.get('email'), notas: f.get('notas') },
       });
       toast('Cita agendada');
       onListo();
@@ -396,7 +425,7 @@ function Apartar({ dia, abierto, onListo }: { dia: string; abierto?: HorarioFila
     if (fin <= inicio) return toast('El final debe ser después del inicio');
     setGuardando(true);
     try {
-      const r = await api<{ citasDentro: number }>('/api/agenda/bloqueos', { method: 'POST', json: { inicio, fin, motivo } });
+      const r = await api<{ citasDentro: number }>(conBarbero('/api/agenda/bloqueos'), { method: 'POST', json: { inicio, fin, motivo } });
       toast(r.citasDentro ? `Apartado. Ojo: ${r.citasDentro} ${r.citasDentro === 1 ? 'cita queda' : 'citas quedan'} dentro; cancélalas si no vas a atender.` : 'Horario apartado');
       onListo();
     } catch (err) {
@@ -474,7 +503,7 @@ function Horario({ actual, turnos, fechas, onIrA, onListo }: { actual: HorarioFi
     if (vacio) return toast(`${SEMANA[vacio.dia]} no tiene horas de inicio`);
     setGuardando(true);
     try {
-      await api('/api/agenda/horario', { method: 'PUT', json: { dias: dias.filter((d) => d.abierto).map((d) => ({ dia: d.dia, abre: d.abre, cierra: d.cierra, turnos: dentro(d) })) } });
+      await api(conBarbero('/api/agenda/horario'), { method: 'PUT', json: { dias: dias.filter((d) => d.abierto).map((d) => ({ dia: d.dia, abre: d.abre, cierra: d.cierra, turnos: dentro(d) })) } });
       toast('Horario guardado');
       onListo();
     } catch (err) {
@@ -577,7 +606,7 @@ function HorarioDeUnDia({ dia, especial, semanal, turnos, onListo }: {
     if (modo === 'otro' && !lista.length) return toast('Deja al menos una hora para reservar');
     setGuardando(true);
     try {
-      const r = await api<{ citasFuera: number }>(`/api/agenda/fechas/${dia}`, {
+      const r = await api<{ citasFuera: number }>(conBarbero(`/api/agenda/fechas/${dia}`), {
         method: 'PUT', json: modo === 'cerrado' ? { cerrado: true, motivo } : { abre, cierra, turnos: horas.length ? lista : undefined, motivo },
       });
       toast(r.citasFuera
@@ -594,7 +623,7 @@ function HorarioDeUnDia({ dia, especial, semanal, turnos, onListo }: {
   async function volverANormal() {
     setGuardando(true);
     try {
-      await api(`/api/agenda/fechas/${dia}`, { method: 'DELETE' });
+      await api(conBarbero(`/api/agenda/fechas/${dia}`), { method: 'DELETE' });
       toast('Este día vuelve a su horario normal');
       onListo();
     } catch (err) {
@@ -652,7 +681,7 @@ function HorarioDeUnDia({ dia, especial, semanal, turnos, onListo }: {
   );
 }
 
-function Servicios() {
+function Servicios({ barberos, esAdmin }: { barberos: BarberoPanel[]; esAdmin: boolean }) {
   const [lista, setLista] = useState<ServicioPanel[] | null>(null);
   const [editar, setEditar] = useState<ServicioPanel | 'nuevo' | null>(null);
   const cargar = () => api<ServicioPanel[]>('/api/agenda/servicios').then(setLista).catch((e) => toast(e.message));
@@ -663,7 +692,13 @@ function Servicios() {
     const form = e.currentTarget as HTMLFormElement;
     if (!form.reportValidity()) return;
     const f = new FormData(form);
-    const datos = { nombre: f.get('nombre'), precio: Number(f.get('precio')), duracion_min: Number(f.get('duracion')), descripcion: f.get('descripcion'), activo: f.get('activo') === 'on' };
+    // Quién lo hace: todos marcados = lo hacen todos (también los barberos que entren después).
+    const quienes = barberos.filter((b) => f.get(`hace-${b.id}`) === 'on').map((b) => b.id);
+    if (barberos.length > 1 && !quienes.length) return toast('Marca al menos a un barbero');
+    const datos = {
+      nombre: f.get('nombre'), precio: Number(f.get('precio')), duracion_min: Number(f.get('duracion')), descripcion: f.get('descripcion'), activo: f.get('activo') === 'on',
+      ...(barberos.length > 1 ? { barberos: quienes.length === barberos.length ? null : quienes } : {}),
+    };
     try {
       if (editar === 'nuevo') await api('/api/agenda/servicios', { method: 'POST', json: datos });
       else await api(`/api/agenda/servicios/${editar!.id}`, { method: 'PATCH', json: datos });
@@ -689,6 +724,17 @@ function Servicios() {
           <span class="switch"><input type="checkbox" role="switch" name="activo" defaultChecked={s ? s.activo : true} /><span class="pista" /></span>
           <span>Se puede reservar</span>
         </label>
+        {barberos.length > 1 && (
+          <fieldset class="campo" style="border:0;padding:0;margin:0">
+            <legend class="label-l muted" style="margin-bottom:8px">Quién lo hace</legend>
+            {barberos.map((b) => (
+              <label key={b.id} class="relleno">
+                <span class="switch"><input type="checkbox" role="switch" name={`hace-${b.id}`} defaultChecked={!s?.barberos?.length || s.barberos.includes(b.id)} /><span class="pista" /></span>
+                <span>{b.nombre}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <button type="button" class="btn tonal tocable" onClick={() => setEditar(null)}>Volver</button>
           <button class="btn filled tocable">Guardar</button>
@@ -702,15 +748,19 @@ function Servicios() {
       {!lista && <Cargando />}
       <div class="lista">
         {lista?.map((s) => (
-          <button key={s.id} type="button" class={`item tocable ${s.activo ? '' : 'cancelada'}`} onClick={() => setEditar(s)}>
-            <span class="txt"><b>{s.nombre}</b><small>{duracionTxt(s.duracion_min)}{s.activo ? '' : ' · No se ofrece'}</small></span>
+          <button key={s.id} type="button" class={`item tocable ${s.activo ? '' : 'cancelada'}`} disabled={!esAdmin} onClick={() => setEditar(s)}>
+            <span class="txt"><b>{s.nombre}</b><small>{duracionTxt(s.duracion_min)}{s.activo ? '' : ' · No se ofrece'}{barberos.length > 1 && s.barberos?.length ? ` · Solo ${listaNombres(barberos.filter((b) => s.barberos!.includes(b.id)).map((b) => primerNombre(b.nombre)))}` : ''}</small></span>
             <b class="num">{dinero(Number(s.precio))}</b>
           </button>
         ))}
       </div>
-      <button type="button" class="btn tonal ancho tocable" onClick={() => setEditar('nuevo')}><Icono n="mas" /> Agregar servicio</button>
-      <AjustesLealtad />
-      <AjustesAnticipo />
+      {esAdmin ? (
+        <>
+          <button type="button" class="btn tonal ancho tocable" onClick={() => setEditar('nuevo')}><Icono n="mas" /> Agregar servicio</button>
+          <AjustesLealtad />
+          <AjustesAnticipo />
+        </>
+      ) : <p class="muted" style="margin:0;font-size:.875rem">Los precios y servicios los cambia el administrador.</p>}
     </>
   );
 }
@@ -947,8 +997,8 @@ const minutos = (hhmmTxt: string) => { const [h, m] = hhmmTxt.split(':').map(Num
 const ALTO_HORA = 56; // px por hora
 
 /** Semana de lunes a domingo en rejilla de horas. ← y → cambian de semana; clic en un hueco agenda ahí. */
-function Semana({ dia, hoy, recarga, onCita, onDia, onNueva, onCambiarDia }: {
-  dia: string; hoy: string; recarga: number;
+function Semana({ dia, hoy, recarga, barbero, onCita, onDia, onNueva, onCambiarDia }: {
+  dia: string; hoy: string; recarga: number; barbero: string;
   onCita: (c: CitaPanel) => void; onDia: (d: string) => void; onNueva: (d: string) => void; onCambiarDia: (d: string) => void;
 }) {
   const lunes = sumarDias(dia, -((diaSemana(dia) + 6) % 7));
@@ -956,8 +1006,8 @@ function Semana({ dia, hoy, recarga, onCita, onDia, onNueva, onCambiarDia }: {
   const [d, setD] = useState<DatosPanel | null>(null);
   useEffect(() => {
     setD(null);
-    api<DatosPanel>(`/api/agenda/panel?desde=${lunes}&hasta=${dias[6]}`).then(setD).catch((e) => toast(e.message));
-  }, [lunes, recarga]);
+    api<DatosPanel>(conBarbero(`/api/agenda/panel?desde=${lunes}&hasta=${dias[6]}`)).then(setD).catch((e) => toast(e.message));
+  }, [lunes, recarga, barbero]);
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {

@@ -63,7 +63,7 @@ export function Usuarios() {
                     <small class="correo">{u.email ?? 'Sin correo'}</small>
                     <span class="insignias">
                       <span class="insignia">{nombreRol(u.rol)}</span>
-                      {u.rol === 'admin' && atiende(u) && <span class="insignia">Atiende citas</span>}
+                      {u.rol !== 'barbero' && atiende(u) && <span class="insignia">Atiende citas</span>}
                       {u.rol !== 'admin' && u.permisos.includes('inventario') && <span class="insignia">Inventario</span>}
                       {!u.activo && <span class="insignia alerta">Pausado</span>}
                     </span>
@@ -185,7 +185,7 @@ function EditarPersona({ u, alCambiar, alBorrar }: { u: Usuario; alCambiar: () =
           ))}
         </div>
         {yo && <p class="muted nota">No puedes quitarte tu propio rol de administrador.</p>}
-        {u.rol === 'admin' && (
+        {u.rol !== 'barbero' && (
           <label class="relleno">
             <span class="switch"><input type="checkbox" role="switch" checked={atiende(u)} disabled={!!ocupado} onChange={() => alternarPermiso('barbero')} /><span class="pista" /></span>
             <span>Atiende citas<small>Tiene horario y aparece al reservar</small></span>

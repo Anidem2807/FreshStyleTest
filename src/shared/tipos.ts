@@ -40,3 +40,13 @@ export const PERMISOS: Record<Rol, string[]> = {
   barbero: ['agenda'],
   vendedor: ['pos'],
 };
+
+/** ¿Recibe citas? Rol barbero, o cualquier cuenta con el permiso extra 'barbero' (Snoop admin, Aarón vendedor). */
+export const atiendeCitas = (p: Pick<Perfil, 'rol' | 'permisos'>) => p.rol === 'barbero' || !!p.permisos?.includes('barbero');
+
+/** Módulos que puede abrir una cuenta: los de su rol, sus permisos extra y la agenda si atiende citas. */
+export const permisosDe = (p: Pick<Perfil, 'rol' | 'permisos'>) =>
+  [...new Set([...PERMISOS[p.rol], ...(p.rol === 'admin' ? ['inventario'] : p.permisos ?? []), ...(atiendeCitas(p) ? ['agenda'] : [])])];
+
+/** "Snoop", "Snoop y Aarón", "Snoop, Aarón y Beto". */
+export const listaNombres = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} y ${l.at(-1)}`);

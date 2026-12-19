@@ -23,7 +23,7 @@ export function Tablero({ permitidos, bajos }: { permitidos: string[]; bajos: nu
 
   useEffect(() => {
     if (pos) api<Venta[]>('/api/ventas').then(setVentas).catch(() => setVentas([]));
-    if (agenda) api<{ citas: Cita[] }>('/api/agenda/panel').then((r) => setCitas(r.citas ?? [])).catch(() => setCitas([]));
+    if (agenda) api<{ citas: Cita[] }>(admin ? '/api/agenda/panel?barbero=todos' : '/api/agenda/panel').then((r) => setCitas(r.citas ?? [])).catch(() => setCitas([]));
     if (admin) api<Fin>('/api/finanzas').then(setFin).catch(() => {});
   }, []);
 

@@ -30,7 +30,7 @@ import { Supervision } from './pages/Supervision';
 import { Vender } from './pos/Vender';
 import { Ventas } from './pos/Ventas';
 import { iniciarSincronizacion } from './pos/cola';
-import type { Rol } from '../shared/tipos';
+import { atiendeCitas, type Rol } from '../shared/tipos';
 
 activarRipple();
 activarPistasDeDesborde();
@@ -80,7 +80,7 @@ function Protegida({ roles, permiso, children }: { roles?: Rol[]; permiso?: stri
   }, [s]);
   if (s === undefined || (s && !p)) return <Cargando />;
   if (!s || !p) return null;
-  const porPermiso = !!permiso && !!p.permisos?.includes(permiso);
+  const porPermiso = (!!permiso && !!p.permisos?.includes(permiso)) || (!!roles?.includes('barbero') && atiendeCitas(p));
   if (roles && !roles.includes(p.rol) && p.rol !== 'admin' && !porPermiso) return <Pronto titulo="Sin acceso" aviso="Esta sección no es para tu cuenta" texto="Si la necesitas, pídele acceso al administrador." atras="/equipo" />;
   return (
     <>

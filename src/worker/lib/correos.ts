@@ -13,7 +13,11 @@ export interface DatosCita {
   servicio: string;
   precio: number;
   direccion: string;
+  barbero?: string | null; // quién atiende
 }
+
+/** "Corte clásico con Aarón" (o solo el servicio si no se sabe quién atiende). */
+export const servicioCon = (d: Pick<DatosCita, 'servicio' | 'barbero'>) => (d.barbero ? `${d.servicio} con ${d.barbero.trim().split(' ')[0]}` : d.servicio);
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -50,7 +54,7 @@ function plantilla(env: Env, d: DatosCita, titulo: string, intro: string, conCon
   <p style="margin:0 0 20px">${esc(intro)}</p>
   <div style="background:#eceef4;border-radius:16px;padding:18px 20px;margin-bottom:20px">
     <p style="margin:0;font-size:20px;font-weight:700">${esc(fecha)}, ${esc(hora)}</p>
-    <p style="margin:6px 0 0">${esc(d.servicio)} · $${d.precio.toFixed(0)}</p>
+    <p style="margin:6px 0 0">${esc(servicioCon(d))} · $${d.precio.toFixed(0)}</p>
     <p style="margin:6px 0 0;color:#414750">${esc(d.direccion)}</p>
   </div>
   ${conConfirmar ? boton(`${url}?accion=confirmar`, 'Confirmar asistencia', true) : ''}
@@ -58,7 +62,7 @@ function plantilla(env: Env, d: DatosCita, titulo: string, intro: string, conCon
   ${boton(`${url}?accion=cancelar`, 'Cancelar cita', false)}
   <p style="margin:24px 0 0;color:#5b616b;font-size:13px">Si no puedes llegar, cancela con tiempo para que otra persona aproveche el horario.</p>
 </div></body></html>`;
-  const text = `${titulo}\n\n${intro}\n\n${fecha}, ${hora}\n${d.servicio} · $${d.precio.toFixed(0)}\n${d.direccion}\n\n${
+  const text = `${titulo}\n\n${intro}\n\n${fecha}, ${hora}\n${servicioCon(d)} · $${d.precio.toFixed(0)}\n${d.direccion}\n\n${
     conConfirmar ? `Confirmar: ${url}?accion=confirmar\n` : ''
   }Cancelar: ${url}?accion=cancelar\n`;
   return { html, text };
@@ -135,8 +139,8 @@ export function correoCancelacion(env: Env, d: DatosCita) {
 }
 
 /** Lista de espera: se liberó lugar el día que pidió. El primero que reserve se lo queda. */
-export function correoEspera(env: Env, p: { nombre: string; email: string; dia: string; servicio: string; servicio_id: string; token: string; primera: string }) {
-  const url = `${env.APP_URL}/reservar?servicio=${p.servicio_id}&dia=${p.dia}`;
+export function correoEspera(env: Env, p: { nombre: string; email: string; dia: string; servicio: string; servicio_id: string; token: string; primera: string; barbero_id?: string | null }) {
+  const url = `${env.APP_URL}/reservar?servicio=${p.servicio_id}&dia=${p.dia}${p.barbero_id ? `&barbero=${p.barbero_id}` : ''}`;
   const salir = `${env.APP_URL}/reservar?espera=${p.token}`;
   const { fecha, hora } = fechaLarga(p.primera, env.ZONA_HORARIA);
   const html = `<!doctype html><html lang="es"><body style="margin:0;background:#f8f9ff;color:#191c20;font:16px/1.5 Arial,sans-serif">

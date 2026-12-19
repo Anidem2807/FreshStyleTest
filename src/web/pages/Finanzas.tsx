@@ -14,6 +14,7 @@ interface Resumen {
   perfumeria: number; barberia: number; ingresos: number; gastos: number; balance: number; ventas: number; cortes: number; canceladas: number;
   porMetodo: Record<string, number>; gastosPorNegocio: Record<string, number>;
   barberiaPorMetodo?: Record<string, number>; propinas?: number;
+  porBarbero?: { nombre: string; cortes: number; cobrado: number; propinas: number }[];
 }
 interface Gasto { id: string; fecha: string; concepto: string; monto: number; metodo: string; negocio: string; categoria: string | null; registro: string | null }
 interface Datos { mes: string; desde: string; hasta: string; resumen: Resumen; tendencia: { mes: string; perfumeria: number; barberia: number; gastos: number; balance: number }[]; gastos: Gasto[]; categorias: string[] }
@@ -108,6 +109,19 @@ export function Finanzas() {
                 Barbería por método: {Object.entries(r.barberiaPorMetodo).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${dinero(v)}`).join(' · ')}
                 {r.propinas ? ` · incluye ${dinero(r.propinas)} de propinas` : ''}
               </p>
+            )}
+            {(r.porBarbero?.length ?? 0) > 0 && (
+              <section style="display:grid;gap:8px" aria-labelledby="por-barbero-t">
+                <h2 id="por-barbero-t" class="title-s" style="margin:0">Barbería por barbero</h2>
+                <div class="lista">
+                  {r.porBarbero!.map((b) => (
+                    <div key={b.nombre} class="item">
+                      <span class="txt"><b>{b.nombre}</b><small>{b.cortes} {b.cortes === 1 ? 'corte' : 'cortes'}{b.propinas ? ` · ${dinero(b.propinas)} de propinas` : ''}</small></span>
+                      <b class="num">{dinero(b.cobrado + b.propinas)}</b>
+                    </div>
+                  ))}
+                </div>
+              </section>
             )}
             {r.canceladas > 0 && <p class="muted" style="margin:0;font-size:.875rem">{r.canceladas} {r.canceladas === 1 ? 'venta cancelada' : 'ventas canceladas'} (no cuentan). Revísalas en Supervisión.</p>}
 

@@ -121,7 +121,7 @@ pagos.get('/agenda/anticipo', panel, async (c) => {
   });
 });
 
-pagos.put('/agenda/anticipo', panel, async (c) => {
+pagos.put('/agenda/anticipo', requiere('admin'), async (c) => {
   const b = await c.req.json<Partial<AjusteAnticipo>>().catch(() => ({}) as Partial<AjusteAnticipo>);
   const tipo = b.tipo === 'monto' ? 'monto' : 'porcentaje';
   const valor = Number(b.valor);
@@ -183,14 +183,14 @@ export async function aplicarPago(env: Env, sb: SupabaseClient, mpId: string) {
   if (estado === 'aprobado' && pago.estado !== 'aprobado' && pago.cita_id) {
     // Confirma la cita. Si se había liberado por tiempo y el hueco sigue libre, la recupera.
     const { data: cita } = await sb.from('citas')
-      .select('id, token, inicio, fin, estado, precio, correo_confirmacion_en, servicios(nombre), clientes(nombre, email, telefono)').eq('id', pago.cita_id).maybeSingle();
+      .select('id, token, inicio, fin, estado, precio, correo_confirmacion_en, servicios(nombre), clientes(nombre, email, telefono), barbero:perfiles!citas_barbero_id_fkey(nombre)').eq('id', pago.cita_id).maybeSingle();
     if (cita && ['pendiente', 'cancelada'].includes(cita.estado)) {
       const { error } = await sb.from('citas').update({ estado: 'confirmada', cancelada_por: null }).eq('id', cita.id);
       if (!error && !cita.correo_confirmacion_en) {
         const s = cita.servicios as unknown as { nombre: string };
         const cl = cita.clientes as unknown as { nombre: string; email: string | null; telefono: string };
         const { data: suc } = await sb.from('sucursales').select('direccion').limit(1).maybeSingle();
-        const { alguno: ok } = await avisarConfirmacion(env, { confirmada: true, token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cl.nombre, email: cl.email, telefono: cl.telefono, servicio: s.nombre, precio: Number(cita.precio), direccion: suc?.direccion ?? 'Renew Style' });
+        const { alguno: ok } = await avisarConfirmacion(env, { confirmada: true, token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cl.nombre, email: cl.email, telefono: cl.telefono, servicio: s.nombre, precio: Number(cita.precio), direccion: suc?.direccion ?? 'Renew Style', barbero: (cita.barbero as unknown as { nombre: string } | null)?.nombre ?? null });
         if (ok) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', cita.id);
       }
     }

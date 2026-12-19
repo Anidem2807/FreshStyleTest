@@ -25,7 +25,9 @@ const FRANJA_ICONO: Record<string, string> = { Mañana: 'manana', Tarde: 'tarde'
 const TITULOS = ['Elige el servicio', 'Elige el día', 'Elige la hora', 'Tus datos'];
 const SEMANA_CORTA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-interface Pronto { dia: string; inicio: string }
+interface Pronto { dia: string; inicio: string; quien?: string }
+interface BarberoOpcion { id: string; nombre: string }
+const primerNombre = (n: string) => n.trim().split(/\s+/)[0] || n;
 
 /** "Hoy", "Mañana" o "Vie 26" para el atajo de lo más pronto. */
 function cuandoTxt(dia: string) {
@@ -71,6 +73,10 @@ export function Reservar() {
   const [qr, setQr] = useState(false);
   const [anticipo, setAnticipo] = useState<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number; para?: 'todos' | 'reglas'; nuevos?: boolean; faltas?: number } | null>(null);
   const [prontos, setProntos] = useState<Pronto[] | null>(null);
+  const [barberos, setBarberos] = useState<BarberoOpcion[]>([]);
+  const [quien, setQuien] = useState<Record<string, string>>({});
+  // Barbero elegido ('' = el primero con lugar). Va en la URL para que sobreviva al regresar.
+  const barbero = query.barbero ?? '';
   const atajo = useRef(''); // hora elegida desde "lo más pronto": sobrevive al cambio de día
   const guardado = useMemo(leerCliente, []);
 
@@ -78,8 +84,8 @@ export function Reservar() {
   const pedido = Math.min(4, Math.max(1, Number(query.paso) || 1)) as Paso;
   const paso: Paso = !servicio ? 1 : pedido >= 3 && !dia ? 2 : pedido >= 4 && !inicio ? 3 : pedido;
 
-  const ir = (n: Paso) => {
-    const q = new URLSearchParams({ ...(query.servicio ? { servicio: query.servicio } : {}), paso: String(n) });
+  const ir = (n: Paso, conBarbero = barbero) => {
+    const q = new URLSearchParams({ ...(query.servicio ? { servicio: query.servicio } : {}), ...(conBarbero ? { barbero: conBarbero } : {}), paso: String(n) });
     conTransicion(() => route(`/reservar?${q}`), n > paso ? 'adelante' : 'atras');
   };
   const atras = () => (paso > 1 ? conTransicion(() => history.back(), 'atras') : route('/'));
@@ -92,7 +98,7 @@ export function Reservar() {
         const previo = l.find((s) => s.id === query.servicio);
         if (previo) {
           setServicio(previo);
-          if (!query.paso) route(`/reservar?servicio=${previo.id}&paso=2`, true);
+          if (!query.paso) route(`/reservar?servicio=${previo.id}${query.barbero ? `&barbero=${query.barbero}` : ''}&paso=2`, true);
         }
       })
       .catch((e) => setError(e.message));
@@ -106,19 +112,23 @@ export function Reservar() {
     if (!servicio) return;
     setDias(null);
     setProntos(null);
-    api<{ dias: Dia[]; barbero: string | null }>(`/api/agenda/dias?servicio=${servicio.id}`)
+    api<{ dias: Dia[]; barbero: string | null; barberos?: BarberoOpcion[] }>(`/api/agenda/dias?servicio=${servicio.id}${barbero ? `&barbero=${barbero}` : ''}`)
       .then((r) => {
-        setCerrada(!r.barbero);
+        const lista = r.barberos ?? [];
+        setBarberos(lista);
+        // Si el barbero de la URL no hace este servicio, se vuelve a "el primero con lugar".
+        if (barbero && !lista.some((b) => b.id === barbero)) return ir(2, '');
+        setCerrada(!lista.length);
         setDias(r.dias);
         // El correo de lista de espera trae el día: se elige y se pasa directo a la hora.
         const delCorreo = r.dias.find((d) => d.dia === query.dia && d.libres > 0);
         if (delCorreo && !dia) {
           setDia(delCorreo.dia);
-          route(`/reservar?servicio=${servicio.id}&paso=3`, true);
+          route(`/reservar?servicio=${servicio.id}${barbero ? `&barbero=${barbero}` : ''}&paso=3`, true);
         } else if (dia && !r.dias.find((d) => d.dia === dia && (d.libres > 0 || d.lleno))) setDia('');
       })
       .catch((e) => toast(e.message));
-  }, [servicio?.id]);
+  }, [servicio?.id, barbero]);
 
   // Lo más pronto: el primer horario del primer día con lugar y el primero del siguiente día con lugar
   // (si solo hay un día, sus dos primeros). El servidor ya aplica duración, bloqueos y anticipación.
@@ -128,14 +138,15 @@ export function Reservar() {
     if (!conLugar.length) return setProntos([]);
     let vigente = true;
     Promise.all(conLugar.map((d) =>
-      api<{ horarios: string[] }>(`/api/agenda/horarios?servicio=${servicio.id}&dia=${d.dia}`).then((r) => ({ dia: d.dia, horarios: r.horarios })),
+      api<{ horarios: string[]; quien?: Record<string, string> }>(`/api/agenda/horarios?servicio=${servicio.id}&dia=${d.dia}${barbero ? `&barbero=${barbero}` : ''}`)
+        .then((r) => ({ dia: d.dia, horarios: r.horarios, quien: r.quien ?? {} })),
     ))
       .then((l) => {
         if (!vigente) return;
         const conHoras = l.filter((x) => x.horarios.length);
         const res: Pronto[] = conHoras.length > 1
-          ? conHoras.slice(0, 2).map((x) => ({ dia: x.dia, inicio: x.horarios[0] }))
-          : (conHoras[0]?.horarios.slice(0, 2) ?? []).map((h) => ({ dia: conHoras[0].dia, inicio: h }));
+          ? conHoras.slice(0, 2).map((x) => ({ dia: x.dia, inicio: x.horarios[0], quien: x.quien[x.horarios[0]] }))
+          : (conHoras[0]?.horarios.slice(0, 2) ?? []).map((h) => ({ dia: conHoras[0].dia, inicio: h, quien: conHoras[0].quien[h] }));
         setProntos(res);
       })
       .catch(() => vigente && setProntos([]));
@@ -162,6 +173,16 @@ export function Reservar() {
     : 'Si tienes faltas previas';
 
   const diaLleno = !!dias?.find((d) => d.dia === dia)?.lleno;
+  const nombreBarbero = barberos.find((b) => b.id === barbero)?.nombre ?? '';
+  // Quién te atendería a la hora elegida ("el primero con lugar" lo decide al reservar).
+  const atiende = nombreBarbero || (inicio ? quien[inicio] ?? '' : '');
+  const elegirBarbero = (id: string) => {
+    if (id === barbero) return;
+    vibrar(10);
+    setDia('');
+    setInicio('');
+    route(`/reservar?${new URLSearchParams({ servicio: servicio!.id, ...(id ? { barbero: id } : {}), paso: '2' })}`, true);
+  };
 
   useEffect(() => {
     if (!servicio || !dia) return setHoras(null);
@@ -170,8 +191,8 @@ export function Reservar() {
     atajo.current = '';
     setAnotado('');
     if (dias?.find((d) => d.dia === dia)?.lleno) return setHoras([]);
-    api<{ horarios: string[] }>(`/api/agenda/horarios?servicio=${servicio.id}&dia=${dia}`)
-      .then((r) => setHoras(r.horarios))
+    api<{ horarios: string[]; quien?: Record<string, string> }>(`/api/agenda/horarios?servicio=${servicio.id}&dia=${dia}${barbero ? `&barbero=${barbero}` : ''}`)
+      .then((r) => { setHoras(r.horarios); setQuien(r.quien ?? {}); })
       .catch((e) => toast(e.message));
   }, [servicio?.id, dia, recarga, dias]);
 
@@ -216,7 +237,7 @@ export function Reservar() {
       const res = await api<{ token: string; pago_url?: string }>('/api/citas', {
         method: 'POST',
         headers: await cabeceraCaptcha(),
-        json: { servicio_id: servicio.id, inicio, ...r.datos, notas: String(r.f.get('notas') ?? ''), sitio: String(r.f.get('sitio') ?? '') },
+        json: { servicio_id: servicio.id, barbero_id: barbero || null, inicio, ...r.datos, notas: String(r.f.get('notas') ?? ''), sitio: String(r.f.get('sitio') ?? '') },
       });
       recordar(r.datos);
       vibrar(30);
@@ -239,7 +260,7 @@ export function Reservar() {
     if (!r || !servicio) return;
     setEnviando(true);
     try {
-      await api('/api/lista-espera', { method: 'POST', headers: await cabeceraCaptcha(), json: { servicio_id: servicio.id, dia, ...r.datos, sitio: String(r.f.get('sitio') ?? '') } });
+      await api('/api/lista-espera', { method: 'POST', headers: await cabeceraCaptcha(), json: { servicio_id: servicio.id, barbero_id: barbero || null, dia, ...r.datos, sitio: String(r.f.get('sitio') ?? '') } });
       recordar(r.datos);
       setAnotado(dia);
       vibrar(30);
@@ -288,6 +309,11 @@ export function Reservar() {
         {paso > 1 && servicio && (
           <div class="eleccion">
             <button type="button" class="chip tocable" onClick={() => ir(1)} aria-label={`Servicio: ${servicio.nombre}. Cambiar`}><Icono n="tijeras" />{servicio.nombre}</button>
+            {paso > 2 && barberos.length > 1 && (
+              <button type="button" class="chip tocable" onClick={() => ir(2)} aria-label={`Barbero: ${nombreBarbero || 'el primero con lugar'}. Cambiar`}>
+                <Icono n="clientes" />{nombreBarbero ? primerNombre(nombreBarbero) : 'Cualquiera'}
+              </button>
+            )}
             {paso > 2 && dia && <button type="button" class="chip tocable" onClick={() => ir(2)} aria-label={`Día: ${diaLargo(dia)}. Cambiar`}><Icono n="calendario" />{capital(diaCorto(dia))} {numDia(dia)}</button>}
             {paso > 3 && inicio && <button type="button" class="chip tocable" onClick={() => ir(3)} aria-label={`Hora: ${horaCita(inicio)}. Cambiar`}><Icono n="reloj" />{horaCita(inicio)}</button>}
           </div>
@@ -300,6 +326,18 @@ export function Reservar() {
         {paso === 2 && (
           <>
             {cerrada && <p class="aviso info">La agenda en línea abre muy pronto. Mientras, escríbenos por WhatsApp.</p>}
+            {barberos.length > 1 && (
+              <section class="con-quien" aria-labelledby="con-quien-t">
+                <h2 id="con-quien-t" class="title-s">¿Con quién?</h2>
+                <div class="chips con-quien-lista" role="group" aria-labelledby="con-quien-t">
+                  {[{ id: '', nombre: 'El primero con lugar' }, ...barberos].map((b) => (
+                    <button key={b.id || 'cualquiera'} type="button" class="chip tocable" aria-pressed={barbero === b.id} onClick={() => elegirBarbero(b.id)}>
+                      {barbero === b.id && <Icono n="check" />}{b.id ? primerNombre(b.nombre) : b.nombre}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
             {!cerrada && (prontos === null ? dias?.some((d) => d.libres) : prontos.length > 0) && (
               <section class="prontos" aria-labelledby="prontos-t">
                 <h2 id="prontos-t" class="title-s"><Icono n="reloj" />Lo más pronto</h2>
@@ -308,9 +346,10 @@ export function Reservar() {
                     ? [0, 1].map((i) => <div key={i} class="esqueleto" style="min-height:56px" />)
                     : prontos.map((p) => (
                       <button key={p.inicio} type="button" class="pronto tocable" onClick={() => elegirPronto(p)}
-                        aria-label={`${diaLargo(p.dia)}, ${horaCita(p.inicio)}. Apartar este horario`}>
+                        aria-label={`${diaLargo(p.dia)}, ${horaCita(p.inicio)}${!barbero && p.quien && barberos.length > 1 ? ` con ${primerNombre(p.quien)}` : ''}. Apartar este horario`}>
                         <small>{cuandoTxt(p.dia)}</small>
                         <b>{horaCita(p.inicio)}</b>
+                        {!barbero && p.quien && barberos.length > 1 && <small>con {primerNombre(p.quien)}</small>}
                       </button>
                     ))}
                 </div>
@@ -389,6 +428,7 @@ export function Reservar() {
             <div class="boleto">
               <span class="title-m">{diaLargo(dia)}</span>
               <span>{horaCita(inicio)} · {servicio.nombre} · {duracionTxt(servicio.duracion_min)}</span>
+              {barberos.length > 1 && <span>{atiende ? `Te atiende ${primerNombre(atiende)}` : 'Te atiende el primero con lugar'}</span>}
               <span class="muted">{dinero(Number(servicio.precio))} · {montoAnticipo ? `anticipo de ${dinero(montoAnticipo)} ahora, el resto en la barbería` : 'se paga en la barbería'}</span>
             </div>
             {camposCliente}
@@ -411,7 +451,7 @@ export function Reservar() {
         <div class="resumen-cita">
           <div class="txt">
             <b>{capital(diaCorto(dia))} {numDia(dia)} · {horaCita(inicio)}</b>
-            <small>{servicio.nombre} · {dinero(Number(servicio.precio))}{montoAnticipo ? ` · anticipo ${dinero(montoAnticipo)}` : ''}</small>
+            <small>{servicio.nombre}{barberos.length > 1 && atiende ? ` con ${primerNombre(atiende)}` : ''} · {dinero(Number(servicio.precio))}{montoAnticipo ? ` · anticipo ${dinero(montoAnticipo)}` : ''}</small>
           </div>
           <button type="submit" form="reserva" class="btn filled grande tocable" disabled={enviando}>
             {enviando ? (montoAnticipo ? 'Abriendo pago…' : 'Reservando…') : montoAnticipo ? `Pagar ${dinero(montoAnticipo)}` : 'Reservar'}

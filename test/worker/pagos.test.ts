@@ -92,7 +92,7 @@ describe('Mercado Pago', () => {
       if (tabla === 'perfiles') return Response.json({ id: 'b1', nombre: 'Snoop', rol: 'barbero', sucursal_id: null, punto_venta: 'Sucursal', activo: true, permisos: [] });
       if (tabla === 'cobros' && metodo === 'POST') { insertados.push(...JSON.parse(String(init?.body ?? (req ? await req.text() : '[]')))); return new Response(null, { status: 201 }); }
       if (metodo !== 'GET') return new Response(null, { status: 204 });
-      if (tabla === 'citas') return Response.json({ id: citaId, token: 't', inicio: '2026-12-02T17:00:00Z', fin: '2026-12-02T17:45:00Z', estado: 'confirmada', precio: 150, notas: '', origen: 'web', servicio_id: 's1', cliente_id: 'c1', servicios: { nombre: 'Corte', duracion_min: 45 }, clientes: { nombre: 'Luis', telefono: '3312345678', email: null, sin_correos: false } });
+      if (tabla === 'citas') return Response.json({ id: citaId, token: 't', inicio: '2026-12-02T17:00:00Z', fin: '2026-12-02T17:45:00Z', estado: 'confirmada', precio: 150, notas: '', origen: 'web', servicio_id: 's1', cliente_id: 'c1', barbero_id: 'b1', servicios: { nombre: 'Corte', duracion_min: 45 }, clientes: { nombre: 'Luis', telefono: '3312345678', email: null, sin_correos: false } });
       if (tabla === 'pagos') return Response.json({ monto: '75.00' });
       return Response.json([]);
     });

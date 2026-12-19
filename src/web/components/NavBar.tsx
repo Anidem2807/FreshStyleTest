@@ -5,7 +5,7 @@ import { Hoja } from './Hoja';
 import { Marca } from './Marca';
 import { pendientes } from '../pos/cola';
 import { perfil } from '../api';
-import { PERMISOS } from '../../shared/tipos';
+import { permisosDe } from '../../shared/tipos';
 
 interface Destino { href: string; icono: string; texto: string; tecla: string; badge?: number; extra?: boolean }
 
@@ -17,7 +17,7 @@ export function NavBar() {
   const { path, route } = useLocation();
   const [ayuda, setAyuda] = useState(false);
   const p = perfil.value;
-  const puede = p ? [...PERMISOS[p.rol], ...(p.rol === 'admin' ? ['inventario'] : p.permisos ?? [])] : [];
+  const puede = p ? permisosDe(p) : [];
   const n = pendientes.value;
   const destinos = ([
     { href: '/equipo', icono: 'inicio', texto: 'Inicio', tecla: 'h' },

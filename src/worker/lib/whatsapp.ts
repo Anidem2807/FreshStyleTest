@@ -1,5 +1,5 @@
 import type { Env } from '../env';
-import { fechaLarga, type DatosCita } from './correos';
+import { fechaLarga, servicioCon, type DatosCita } from './correos';
 import { normalizarTelefono, telefonoWhatsApp } from '../../shared/telefono';
 
 // WhatsApp Cloud API (Meta, sin intermediario). Sin WHATSAPP_TOKEN y WHATSAPP_PHONE_ID no se envía nada:
@@ -58,14 +58,14 @@ const primerNombre = (n: string) => n.trim().split(/\s+/)[0] || n;
 
 export function waConfirmacion(env: Env, d: DatosCita) {
   const { fecha, hora } = fechaLarga(d.inicio, env.ZONA_HORARIA);
-  return enviarPlantilla(env, d.telefono, PLANTILLAS.confirmacion, [primerNombre(d.cliente), fecha, hora, d.servicio, d.direccion], [
+  return enviarPlantilla(env, d.telefono, PLANTILLAS.confirmacion, [primerNombre(d.cliente), fecha, hora, servicioCon(d), d.direccion], [
     { tipo: 'url', indice: 0, valor: d.token },
   ]);
 }
 
 export function waRecordatorio(env: Env, d: DatosCita) {
   const { hora } = fechaLarga(d.inicio, env.ZONA_HORARIA);
-  return enviarPlantilla(env, d.telefono, PLANTILLAS.recordatorio, [primerNombre(d.cliente), hora, d.servicio], [
+  return enviarPlantilla(env, d.telefono, PLANTILLAS.recordatorio, [primerNombre(d.cliente), hora, servicioCon(d)], [
     { tipo: 'respuesta', indice: 0, valor: `confirmar:${d.token}` },
     { tipo: 'respuesta', indice: 1, valor: `cancelar:${d.token}` },
   ]);
