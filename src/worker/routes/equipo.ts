@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import { requiere } from '../lib/auth';
 import { supabaseAdmin } from '../lib/supabase';
+import { fallo } from '../lib/fallo';
 import { anotar } from '../lib/bitacora';
 import type { Rol } from '../../shared/tipos';
 
@@ -17,7 +18,7 @@ const PERMISOS_EXTRA = ['inventario', 'barbero'];
 equipo.get('/usuarios', requiere('admin'), async (c) => {
   const sb = supabaseAdmin(c.env);
   const { data, error } = await sb.from('perfiles').select('*').order('creado');
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return fallo(c, error);
   const { data: auth } = await sb.auth.admin.listUsers({ perPage: 200 });
   const correos = new Map(auth?.users.map((u) => [u.id, u.email]) ?? []);
   return c.json(data.map((p) => ({ id: p.id, nombre: p.nombre, rol: p.rol, punto_venta: p.punto_venta, activo: p.activo, creado: p.creado, permisos: p.permisos ?? [], email: correos.get(p.id) ?? null })));
@@ -71,7 +72,7 @@ equipo.patch('/usuarios/:id', requiere('admin'), async (c) => {
     cambios.permisos = [...new Set([...base, 'barbero'])];
   }
   const { error } = await sb.from('perfiles').update(cambios).eq('id', c.req.param('id'));
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return fallo(c, error);
   if (cambios.rol) await sb.auth.admin.updateUserById(c.req.param('id'), { app_metadata: { rol: cambios.rol } });
   // Si ahora atiende citas y aún no tiene horario, recibe el horario inicial.
   if ((cambios.permisos as string[] | undefined)?.includes('barbero') || cambios.rol === 'barbero') {

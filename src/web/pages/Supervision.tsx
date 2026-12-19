@@ -24,6 +24,7 @@ const ml = (n: number) => `${Math.round(Number(n))} ml`;
 function describir(a: string, d: Record<string, unknown>) {
   const s = (k: string) => String(d[k] ?? '');
   switch (a) {
+    case 'venta.revisar': return `Revisar venta ${s('folio')}: ${Array.isArray(d.motivos) ? (d.motivos as string[]).join('; ') : ''}`;
     case 'venta.cancelar': return `Canceló la venta ${s('folio')} de ${s('vendedor')} (${dinero(Number(d.total))})`;
     case 'inventario.conteo': return `Contó ${s('perfume_id')}: ${ml(Number(d.contado_ml))}${Number(d.diferencia_ml) ? ` (${Number(d.diferencia_ml) > 0 ? '+' : ''}${ml(Number(d.diferencia_ml))}${d.motivo ? `, ${s('motivo')}` : ''})` : ', cuadró'}`;
     case 'inventario.entrada': return `Entrada de ${ml(Number(d.ml))} de ${s('perfume_id')}${d.nota ? ` · ${s('nota')}` : ''}`;

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { secureHeaders } from 'hono/secure-headers';
 import type { AppEnv, Env } from './env';
 import { publico } from './routes/publico';
 import { equipo } from './routes/equipo';
@@ -14,6 +15,14 @@ import { pagos } from './routes/pagos';
 import { whatsapp } from './routes/whatsapp';
 
 export const app = new Hono<AppEnv>().basePath('/api');
+
+// Encabezados de seguridad en la API (los de la app están en public/_headers).
+app.use('*', secureHeaders({
+  strictTransportSecurity: 'max-age=31536000; includeSubDomains',
+  xFrameOptions: 'DENY',
+  referrerPolicy: 'strict-origin-when-cross-origin',
+  contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+}));
 
 app.route('/', publico);
 app.route('/', equipo);
