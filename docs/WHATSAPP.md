@@ -89,3 +89,50 @@ Workers & Pages → `freshstyletest` → **Settings → Variables and Secrets �
 - `https://somosstyle.com/api/salud` debe mostrar `"whatsapp":{"envio":true,"webhook":true}`.
 - Reserva una cita con tu número: llega el WhatsApp de confirmación y el correo.
 - Para el recordatorio, reserva con más de 3 horas de anticipación para una cita del mismo día; el cron lo manda cuando falten 3 horas o menos.
+
+## Número de Snoop en coexistencia (app WhatsApp Business + API)
+
+Meta solo deja conectar un número que ya usa la app WhatsApp Business con **Embedded Signup**, y eso pide que la app
+de Meta (la de JEPDigital) sea **Tech Provider**. Es gratis: se siguen pagando solo los mensajes de plantilla.
+
+### 1. Mientras Meta revisa (lo hace Cheke)
+
+1. **Snoop:** instala WhatsApp Business con el chip nuevo (versión 2.24.17 o mayor), nombre `Renew Style`, foto y horario,
+   y úsalo con normalidad. Meta rechaza números recién creados; cuenta con unos 7 días de uso antes del alta.
+2. **Verificar JEPDigital:** business.facebook.com → Configuración del negocio → Centro de seguridad → Iniciar verificación.
+   Pide razón social, dirección, teléfono, sitio web con el mismo nombre y a veces un documento (constancia del SAT, comprobante de domicilio).
+3. **Tech Provider:** developers.facebook.com → tu app → WhatsApp → *Become a Tech Provider*. Sigue los pasos hasta App Review.
+4. **App Review:** en *Revisión de la app → Permisos y funciones* pide **acceso avanzado** a `whatsapp_business_messaging`
+   y `whatsapp_business_management`. Usa los dos videos de abajo. Ícono: `snoopstyle/icono-meta-1024.png`; política: `https://somosstyle.com/privacidad.html`.
+5. **Facebook Login for Business → Configuraciones → Crear**: plantilla *WhatsApp Embedded Signup*, tipo de token
+   *System-user access token*, activos *WhatsApp accounts*, permisos los dos de arriba. Copia el **ID de configuración**.
+6. **App → WhatsApp → Configuración → Campos del webhook:** además de `messages`, suscribe `account_update`, `history`,
+   `smb_app_state_sync` y `smb_message_echoes` (el Worker los acepta y no los guarda).
+7. **Cloudflare → freshstyletest → Settings → Variables and Secrets**, ambos como *Secret*:
+   `META_APP_ID` (ID de la app) y `WHATSAPP_CONFIG_ID` (ID de configuración del paso 5).
+
+### 2. Videos para App Review
+
+Graba la pantalla de la computadora, sin audio, con subtítulos o notas en inglés si Meta los pide.
+
+- **Video 1, `whatsapp_business_messaging`:** entra a `https://somosstyle.com/reservar`, aparta una cita con tu número,
+  y muestra en tu teléfono el mensaje `cita_agendada` que llega. Luego, en Equipo → Agenda → la cita → **Enviar recordatorio**,
+  muestra que llega y toca **Confirmar**: la cita cambia a confirmada y llega la respuesta.
+- **Video 2, `whatsapp_business_management`:** en WhatsApp Manager crea una plantilla de Utilidad (por ejemplo `cita_prueba`),
+  envíala a revisión y muestra que queda en la lista. Después, en Equipo, toca **Conectar con Meta** y recorre el
+  flujo de alta hasta la pantalla de elegir cuenta (puedes cerrar ahí).
+
+### 3. El alta (cuando Meta apruebe)
+
+1. Con el teléfono de Snoop a la mano y la app WhatsApp Business abierta, entra como admin a **Equipo → Dar de alta el número
+   de la barbería → Conectar con Meta**.
+2. En la ventana de Meta: elige el portafolio, escribe el número del chip. WhatsApp le manda a Snoop un mensaje de Facebook
+   Business: tocar **Conectar**, **Conectar a la plataforma**, **Confirmar** (compartir historial) y pegar el código en la ventana.
+3. Al terminar, el Worker cambia el código por un token, suscribe la cuenta a la app y arranca la sincronización de
+   contactos e historial (Meta da 24 h para hacerlo; por eso es automático). Deja la app abierta unos minutos.
+4. La pantalla dice el nuevo **WHATSAPP_PHONE_ID**: cámbialo en Cloudflare (Secret).
+5. En business.facebook.com → Usuarios del sistema → tu usuario → **Asignar activos** → la cuenta de WhatsApp nueva con control total,
+   para que `WHATSAPP_TOKEN` pueda enviar desde ella. Luego toca **Conectar webhook** en Equipo.
+6. Las plantillas viven en cada cuenta: si la cuenta es nueva, crea otra vez `cita_agendada`, `cita_recordatorio` y `cita_cancelada`
+   (sección de arriba) y espera la aprobación antes de apagar el número temporal.
+7. Agrega un método de pago a la cuenta nueva en WhatsApp Manager (como Tech Provider no se comparte línea de crédito).
