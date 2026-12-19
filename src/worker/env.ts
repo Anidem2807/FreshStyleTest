@@ -18,6 +18,9 @@ export interface Env {
   WHATSAPP_PHONE_ID?: string; // identificador del número de teléfono (no el número)
   WHATSAPP_APP_SECRET?: string; // clave secreta de la app: valida que los avisos vengan de Meta
   WHATSAPP_VERIFY_TOKEN?: string; // palabra que inventas y pegas igual en Meta al registrar el webhook
+  // Cloudflare Turnstile (captcha). Con las dos, reservar y lista de espera piden el token; sin ellas, nada cambia.
+  TURNSTILE_SITE_KEY?: string; // llave del sitio (pública, va en vars)
+  TURNSTILE_SECRET_KEY?: string; // llave secreta (secreto del Worker)
 }
 
 export type AppEnv = { Bindings: Env; Variables: { perfil: Perfil } };
