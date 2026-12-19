@@ -60,3 +60,13 @@ describe('respaldo diario', () => {
     expect(json.usuarios[0]).toMatchObject({ id: 'u1', email: 'a@b.mx' });
   });
 });
+
+describe('hora del respaldo', () => {
+  it('solo la vuelta de las 9:00 UTC respalda', async () => {
+    const { esHoraDeRespaldo } = await import('../../src/worker/index');
+    expect(esHoraDeRespaldo(Date.parse('2026-12-20T09:00:00Z'))).toBe(true);
+    expect(esHoraDeRespaldo(Date.parse('2026-12-20T09:00:03Z'))).toBe(true);
+    expect(esHoraDeRespaldo(Date.parse('2026-12-20T09:15:00Z'))).toBe(false);
+    expect(esHoraDeRespaldo(Date.parse('2026-12-20T08:45:00Z'))).toBe(false);
+  });
+});

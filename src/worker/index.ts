@@ -16,7 +16,9 @@ import { whatsapp } from './routes/whatsapp';
 import { respaldo } from './routes/respaldo';
 import { respaldar } from './lib/respaldo';
 
-export const CRON_RESPALDO = '0 9 * * *';
+// El respaldo usa el mismo cron de cada 15 min (el plan gratis permite pocos crons por cuenta): la vuelta de las
+// 9:00 UTC (3:00 CDMX) solo respalda, para tener sus 50 peticiones para él; los recordatorios siguen a las 9:15.
+export const esHoraDeRespaldo = (ms: number) => { const d = new Date(ms); return d.getUTCHours() === 9 && d.getUTCMinutes() < 15; };
 
 export const app = new Hono<AppEnv>().basePath('/api');
 
@@ -50,9 +52,9 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
-  // Cron cada 15 min: recordatorios, encuestas y "ya te toca tu corte". Cron diario 9:00 UTC (3:00 CDMX): respaldo a R2.
+  // Cron cada 15 min: recordatorios, encuestas y "ya te toca tu corte". A las 9:00 UTC (3:00 CDMX): respaldo a R2.
   async scheduled(e: ScheduledController, env: Env, ctx: ExecutionContext) {
-    if (e.cron === CRON_RESPALDO) {
+    if (esHoraDeRespaldo(e.scheduledTime)) {
       ctx.waitUntil(respaldar(env).then((r) => console.log('Respaldo', JSON.stringify(r)), (err) => console.error('Respaldo falló', err)));
       return;
     }
