@@ -70,7 +70,7 @@ Las tres: categoría **Utilidad**, idioma **Español (MEX)**, nombre exacto como
 3. **Generar token** → la app → caducidad **Nunca** → permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
 
 ### 4. Secretos en Cloudflare
-Workers & Pages → `freshstyletest` → **Settings → Variables and Secrets → Add** (tipo **Secret**, no en Build):
+Workers & Pages → `somosstyle` → **Settings → Variables and Secrets → Add** (tipo **Secret**, no en Build):
 
 | Nombre | De dónde sale |
 | --- | --- |
@@ -108,7 +108,7 @@ de Meta (la de JEPDigital) sea **Tech Provider**. Es gratis: se siguen pagando s
    *System-user access token*, activos *WhatsApp accounts*, permisos los dos de arriba. Copia el **ID de configuración**.
 6. **App → WhatsApp → Configuración → Campos del webhook:** además de `messages`, suscribe `account_update`, `history`,
    `smb_app_state_sync` y `smb_message_echoes` (el Worker los acepta y no los guarda).
-7. **Cloudflare → freshstyletest → Settings → Variables and Secrets**, ambos como *Secret*:
+7. **Cloudflare → somosstyle → Settings → Variables and Secrets**, ambos como *Secret*:
    `META_APP_ID` (ID de la app) y `WHATSAPP_CONFIG_ID` (ID de configuración del paso 5).
 
 ### 2. Videos para App Review

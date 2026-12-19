@@ -23,14 +23,14 @@ npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npm run deploy
 ```
 
-`wrangler deploy` crea el Worker `snoopstyle` y, por la sección `routes` de `wrangler.jsonc`, el dominio
+`wrangler deploy` crea el Worker `somosstyle` y, por la sección `routes` de `wrangler.jsonc`, el dominio
 `somosstyle.com` (y el viejo `snoopstyle.jep.digital`) con su registro DNS y certificado. No hay que crear el DNS a mano.
 
 Comprobación: `https://somosstyle.com/api/salud` responde `{"ok":true}` y `/catalogo` muestra los perfumes.
 
 ### Publicación automática (Workers Builds)
 
-El Worker `snoopstyle` está conectado al repositorio en Cloudflare (Workers & Pages → snoopstyle → Settings → Build):
+El Worker `somosstyle` está conectado al repositorio en Cloudflare (Workers & Pages → somosstyle → Settings → Build):
 rama de producción `snoopstyle`, build `npm run build`, deploy `npx wrangler deploy`. Cada push a esa rama se publica solo.
 Cambiar la rama en el panel no lanza un build; hace falta un push nuevo o **Retry deployment**.
 
