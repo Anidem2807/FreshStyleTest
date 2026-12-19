@@ -401,7 +401,7 @@ export function Reservar() {
             )}
             <label class="campo">
               <span>Notas (opcional)</span>
-              <input name="notas" maxLength={300} autocomplete="off" enterKeyHint="send" placeholder="Algo que Snoop deba saber" />
+              <input name="notas" maxLength={300} autocomplete="off" enterKeyHint="send" placeholder="Algo que debamos saber" />
             </label>
           </form>
         )}
@@ -419,10 +419,10 @@ export function Reservar() {
         </div>
       )}
 
-      <Hoja abierta={!!verFoto} onCerrar={() => setVerFoto(null)} titulo={verFoto?.descripcion || 'Trabajo de Snoop'}>
+      <Hoja abierta={!!verFoto} onCerrar={() => setVerFoto(null)} titulo={verFoto?.descripcion || 'Trabajo de la barbería'}>
         {verFoto && (
           <div class="visor">
-            <img src={verFoto.imagen} alt={verFoto.descripcion || 'Corte hecho por Snoop'} />
+            <img src={verFoto.imagen} alt={verFoto.descripcion || 'Corte hecho en la barbería'} />
             {(() => {
               const s = servicios?.find((x) => x.id === verFoto.servicio_id);
               return s && (

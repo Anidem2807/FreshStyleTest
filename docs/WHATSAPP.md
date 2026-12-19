@@ -124,15 +124,15 @@ Graba la pantalla de la computadora, sin audio, con subtítulos o notas en ingl�
 
 ### 3. El alta (cuando Meta apruebe)
 
-1. Con el teléfono de Snoop a la mano y la app WhatsApp Business abierta, entra como admin a **Equipo → Dar de alta el número
-   de la barbería → Conectar con Meta**.
+1. Con el teléfono de Snoop a la mano y la app WhatsApp Business abierta, entra como admin a **Inicio (Más en el celular) → Conecta el WhatsApp
+   del negocio → Conectar con Meta**.
 2. En la ventana de Meta: elige el portafolio, escribe el número del chip. WhatsApp le manda a Snoop un mensaje de Facebook
    Business: tocar **Conectar**, **Conectar a la plataforma**, **Confirmar** (compartir historial) y pegar el código en la ventana.
 3. Al terminar, el Worker cambia el código por un token, suscribe la cuenta a la app y arranca la sincronización de
    contactos e historial (Meta da 24 h para hacerlo; por eso es automático). Deja la app abierta unos minutos.
-4. La pantalla dice el nuevo **WHATSAPP_PHONE_ID**: cámbialo en Cloudflare (Secret).
+4. Si la tarjeta dice "Falta un último ajuste", abre **Detalle para soporte**, copia `phoneId` y ponlo como `WHATSAPP_PHONE_ID` en Cloudflare (Secret).
 5. En business.facebook.com → Usuarios del sistema → tu usuario → **Asignar activos** → la cuenta de WhatsApp nueva con control total,
-   para que `WHATSAPP_TOKEN` pueda enviar desde ella. Luego toca **Conectar webhook** en Equipo.
+   para que `WHATSAPP_TOKEN` pueda enviar desde ella. Luego toca **Revisar conexión** (tarjeta "Respuestas de WhatsApp") en Inicio (Más en el celular).
 6. Las plantillas viven en cada cuenta: si la cuenta es nueva, crea otra vez `cita_agendada`, `cita_recordatorio` y `cita_cancelada`
    (sección de arriba) y espera la aprobación antes de apagar el número temporal.
 7. Agrega un método de pago a la cuenta nueva en WhatsApp Manager (como Tech Provider no se comparte línea de crédito).
