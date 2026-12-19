@@ -57,6 +57,10 @@ el negocio no pueda perder ni unas horas de movimientos.
 
 ## Montaje (una sola vez)
 
+Hecho el 19 dic 2026: bucket creado y migración aplicada en el proyecto `snoopstyle` (Supabase la registra como `respaldo`).
+Los pasos quedan por si se monta en otra cuenta o proyecto.
+
+
 1. Cloudflare → R2 → **Create bucket** `somosstyle-respaldos` (privado; sin acceso público). Debe existir **antes** de publicar
    este cambio: el despliegue falla si `wrangler.jsonc` liga un bucket que no existe.
 2. En Supabase, aplica la migración `supabase/migrations/20261219010000_respaldo.sql` (crea `respaldo_tablas()`, que solo la
