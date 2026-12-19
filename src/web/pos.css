@@ -182,3 +182,9 @@ button.fila-perfume { width: 100%; padding: 8px 16px 8px 12px; gap: 12px; text-a
 @media (max-width: 839px) {
   body:has(.vender.compacta input:focus) .nav-bar, body:has(.vender.compacta input:focus) .barra-carrito { display: none; }
 }
+
+/* Vista previa de la importación del catálogo */
+.vista-importar { display: grid; gap: 12px; }
+.vista-importar details > summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.vista-importar details.aviso ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.vista-importar .item small { white-space: normal; }

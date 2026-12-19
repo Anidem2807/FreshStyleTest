@@ -11,6 +11,7 @@ import { precioEn } from '../../shared/precios';
 import { cargarCatalogo, presentaciones, tabla } from '../pos/cola';
 import { EtiquetaCatalogo } from '../pos/Etiquetas';
 import { imprimirEtiquetas, soportaEtiquetas } from '../pos/etiquetas';
+import { CatalogoArchivo } from './CatalogoArchivo';
 
 // Catálogo de perfumes para el administrador: agregar, editar todo, foto desde el celular y quitar de la venta.
 interface PerfumeAdmin {
@@ -31,6 +32,7 @@ export function CatalogoAdmin() {
   const [filtro, setFiltro] = useState<Filtro>('venta');
   const [editando, setEditando] = useState<PerfumeAdmin | 'nuevo' | null>(null);
   const [error, setError] = useState('');
+  const [archivo, setArchivo] = useState(false);
 
   const cargar = () =>
     api<{ perfumes: PerfumeAdmin[]; familias: string[] }>('/api/admin/perfumes')
@@ -62,7 +64,9 @@ export function CatalogoAdmin() {
 
   return (
     <main class="pantalla">
-      <Barra titulo="Catálogo" atras="/equipo" />
+      <Barra titulo="Catálogo" atras="/equipo">
+        <button type="button" class="icon-btn tocable" aria-label="Importar o exportar catálogo" title="Importar o exportar" onClick={() => setArchivo(true)}><Icono n="sync" /></button>
+      </Barra>
       <div class="contenido">
         <div class="cabecera-pos" style="top:calc(64px + var(--safe-t));padding-top:8px">
           <search>
@@ -107,6 +111,10 @@ export function CatalogoAdmin() {
       <button type="button" class="fab primario fab-fijo tocable" onClick={() => setEditando('nuevo')}>
         <Icono n="mas" /> Agregar perfume
       </button>
+
+      <Hoja abierta={archivo} onCerrar={() => setArchivo(false)} titulo="Importar o exportar">
+        {archivo && <CatalogoArchivo onListo={() => { setArchivo(false); cargar(); void cargarCatalogo(); }} />}
+      </Hoja>
 
       <Hoja abierta={!!editando} onCerrar={() => setEditando(null)} titulo={editando === 'nuevo' ? 'Nuevo perfume' : editando ? `#${editando.codigo} ${editando.nombre}` : ''}>
         {editando && (

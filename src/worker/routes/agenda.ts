@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { captcha } from '../lib/turnstile';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv, Env } from '../env';
 import { requiere } from '../lib/auth';
@@ -173,7 +174,7 @@ export async function direccion(sb: SupabaseClient) {
   return data?.direccion ?? 'Renew Style';
 }
 
-agenda.post('/citas', async (c) => {
+agenda.post('/citas', captcha, async (c) => {
   const b = await c.req.json<Reserva>().catch(() => ({}) as Reserva);
   if (b.sitio) return c.json({ ok: true }); // campo trampa para bots
   const sb = supabaseAdmin(c.env);

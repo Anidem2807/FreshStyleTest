@@ -4,12 +4,21 @@ import type { Perfil } from '../shared/tipos';
 
 let cliente: Promise<SupabaseClient> | null = null;
 
+export interface ConfigPublica { supabaseUrl: string; supabaseAnonKey: string; captchaSitio?: string | null; captchaEntrar?: string | null }
+let configCache: Promise<ConfigPublica> | null = null;
+
+/** /api/config una sola vez por carga (Supabase y captcha). */
+export function configPublica(): Promise<ConfigPublica> {
+  configCache ??= fetch('/api/config').then((r) => r.json() as Promise<ConfigPublica>).catch((e) => { configCache = null; throw e; });
+  return configCache;
+}
+
 /** Cliente de Supabase del navegador: solo para iniciar sesión. Los datos van por /api. */
 export function supabase(): Promise<SupabaseClient> {
   // Se carga aparte para que las páginas públicas (catálogo, reservas) no descarguen Supabase.
   cliente ??= Promise.all([
     import('@supabase/supabase-js'),
-    fetch('/api/config').then((r) => r.json() as Promise<{ supabaseUrl: string; supabaseAnonKey: string }>),
+    configPublica(),
   ]).then(([{ createClient }, { supabaseUrl, supabaseAnonKey }]) => {
     if (!supabaseUrl || !supabaseAnonKey) throw new Error('El servidor no tiene configurado Supabase');
     return createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });

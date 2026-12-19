@@ -503,3 +503,6 @@ body.sin-nav .snackbar { bottom: calc(24px + var(--safe-b)); }
 .tema-toggle:hover { color: var(--on-surface); }
 .pie-tema { display: flex; justify-content: center; margin-top: 8px; }
 .pie-tema .tema-toggle { gap: 6px; min-height: 40px; padding: 0 12px; border-radius: var(--shape-full); font-size: 0.8125rem; display: inline-flex; align-items: center; background: none; border: 0; cursor: pointer; }
+
+/* Captcha Turnstile: invisible casi siempre; sin alto no debe dejar hueco en la rejilla del formulario. */
+.captcha:not(.visible) { display: none; }

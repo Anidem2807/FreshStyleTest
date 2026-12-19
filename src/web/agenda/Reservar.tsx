@@ -1,3 +1,4 @@
+import { Captcha, cabeceraCaptcha, reiniciarCaptcha } from '../components/Captcha';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { api } from '../api';
@@ -169,6 +170,7 @@ export function Reservar() {
     try {
       const res = await api<{ token: string; pago_url?: string }>('/api/citas', {
         method: 'POST',
+        headers: await cabeceraCaptcha(),
         json: { servicio_id: servicio.id, inicio, ...r.datos, notas: String(r.f.get('notas') ?? ''), sitio: String(r.f.get('sitio') ?? '') },
       });
       recordar(r.datos);
@@ -178,6 +180,7 @@ export function Reservar() {
       route(`/cita/${res.token}?nueva=1`);
     } catch (err) {
       toast((err as Error).message);
+      reiniciarCaptcha();
       // Si alguien ganó el horario, regresa a elegir hora con la lista al día.
       if ((err as { status?: number }).status === 409) { setRecarga((n) => n + 1); ir(3); }
     } finally {
@@ -191,12 +194,13 @@ export function Reservar() {
     if (!r || !servicio) return;
     setEnviando(true);
     try {
-      await api('/api/lista-espera', { method: 'POST', json: { servicio_id: servicio.id, dia, ...r.datos, sitio: String(r.f.get('sitio') ?? '') } });
+      await api('/api/lista-espera', { method: 'POST', headers: await cabeceraCaptcha(), json: { servicio_id: servicio.id, dia, ...r.datos, sitio: String(r.f.get('sitio') ?? '') } });
       recordar(r.datos);
       setAnotado(dia);
       vibrar(30);
     } catch (err) {
       toast((err as Error).message);
+      reiniciarCaptcha();
     } finally {
       setEnviando(false);
     }
@@ -218,6 +222,7 @@ export function Reservar() {
         <input name="email" type="email" required autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck={false} enterKeyHint="next" defaultValue={guardado.email} />
       </label>
       <label class="trampa" aria-hidden="true">Sitio web <input name="sitio" tabIndex={-1} autocomplete="off" /></label>
+      <Captcha />
     </>
   );
 
