@@ -16,7 +16,7 @@ cada día a las **3:00 (CDMX)** una copia en el bucket privado de R2 **`somossty
 - Tamaño hoy: unos KB por día. R2 da 10 GB gratis al mes, así que el costo es $0.
 
 Respaldo manual (para probar o antes de un cambio grande): con sesión de administrador, `POST /api/admin/respaldo`.
-El resultado del respaldo nocturno queda en el registro del Worker (Workers & Pages → snoopstyle → Logs, busca "Respaldo").
+El resultado del respaldo nocturno queda en el registro del Worker (Workers & Pages → somosstyle → Logs, busca "Respaldo").
 
 ## Qué NO cubre (comparado con Supabase Pro)
 
