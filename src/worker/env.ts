@@ -24,6 +24,8 @@ export interface Env {
   // Cloudflare Turnstile (captcha). Con las dos, reservar y lista de espera piden el token; sin ellas, nada cambia.
   TURNSTILE_SITE_KEY?: string; // llave del sitio (pública, va en vars)
   TURNSTILE_SECRET_KEY?: string; // llave secreta (secreto del Worker)
+  // Bucket R2 del respaldo diario (docs/RESPALDOS.md). Sin él, el respaldo no corre y nada más cambia.
+  RESPALDOS?: R2Bucket;
 }
 
 export type AppEnv = { Bindings: Env; Variables: { perfil: Perfil } };

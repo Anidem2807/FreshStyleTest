@@ -61,3 +61,7 @@ npm run dev                      # app en http://localhost:5173 y API en :8787
 npm test                         # pruebas de precios, búsqueda y API
 ./scripts/probar-sql.sh          # prueba el esquema en un Postgres 16 local (PGHOST, PGPORT, PGUSER)
 ```
+
+## Respaldos
+
+Respaldo diario a Cloudflare R2 (bucket `somosstyle-respaldos`), qué cubre y cómo restaurar: [RESPALDOS.md](RESPALDOS.md).
