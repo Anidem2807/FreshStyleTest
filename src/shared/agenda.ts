@@ -78,3 +78,38 @@ export function turnosDelDia(horario: HorarioDia | null | undefined, fijos?: str
 }
 
 export const HORA_VALIDA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Horario especial de una fecha. abre/cierra null = cerrado ese día. */
+export interface HorarioFecha { fecha: string; abre: string | null; cierra: string | null; turnos?: string[] | null; motivo?: string }
+
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/** Horario de un día: el especial de esa fecha si hay (null si cierra), o el de su día de la semana. */
+export function horarioDeFecha(dia: string, semanal: Map<number, HorarioDia>, especiales?: Map<string, HorarioFecha>): HorarioDia | null {
+  const e = especiales?.get(dia);
+  if (e) return e.abre && e.cierra ? { abre: e.abre, cierra: e.cierra } : null;
+  return semanal.get(diaSemana(dia)) ?? null;
+}
+
+/** Cada cuántos minutos van las horas fijas de un día de la semana (lo que haya entre las dos primeras), o una hora. */
+export function separacionTurnos(fijos?: string[] | null): number {
+  const l = [...(fijos ?? [])].sort();
+  const d = l.length > 1 ? aMinutos(l[1]) - aMinutos(l[0]) : 60;
+  return d >= PASO_MIN ? d : 60;
+}
+
+/**
+ * Horas de inicio de un día. Si la fecha tiene horario especial: sus horas propias o, si no tiene, las mismas
+ * separaciones que su día de la semana empezando cuando abre. Si cierra, ninguna. Si no, las del día de la semana.
+ */
+export function turnosDeFecha(dia: string, semanal: Map<number, HorarioDia>, turnosSemana: Record<number, string[]>, especiales?: Map<string, HorarioFecha>): string[] {
+  const e = especiales?.get(dia);
+  const ds = diaSemana(dia);
+  if (!e) return turnosDelDia(semanal.get(ds), turnosSemana[ds]);
+  if (!e.abre || !e.cierra) return [];
+  if (e.turnos?.length) return [...e.turnos].sort();
+  const cada = separacionTurnos(turnosSemana[ds]);
+  const l: string[] = [];
+  for (let m = aMinutos(e.abre); m < aMinutos(e.cierra); m += cada) l.push(hhmm(m));
+  return l;
+}

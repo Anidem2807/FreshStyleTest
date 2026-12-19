@@ -10,7 +10,7 @@ import { fallo } from '../lib/fallo';
 import { DIAS_AGENDA, correoValido, diaSemana, horariosLibres, sumarDias } from '../../shared/agenda';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { normalizarTelefono } from '../../shared/telefono';
-import { barberoPrincipal, datosAgenda, direccion } from './agenda';
+import { barberoPrincipal, datosAgenda, direccion, leerFechas } from './agenda';
 import { guardarCliente } from './clientes';
 
 // Portafolio de Snoop, tarjeta de lealtad y lista de espera.
@@ -30,11 +30,14 @@ barberia.get('/barberia/resumen', async (c) => {
   const sb = supabaseAdmin(c.env);
   const barbero = await barberoPrincipal(sb);
   const desde = new Date(Date.now() - 30 * 864e5).toISOString();
-  const [dir, h, citas, enc] = await Promise.all([
+  const hoy = diaEn(new Date(), c.env.ZONA_HORARIA);
+  const [dir, h, citas, enc, fechas] = await Promise.all([
     direccion(sb),
     barbero ? sb.from('horario_semanal').select('dia, abre, cierra').eq('barbero_id', barbero.id).order('dia') : Promise.resolve({ data: [] }),
     sb.from('citas').select('servicio_id, clientes(nombre)').in('estado', ['pendiente', 'confirmada', 'completada']).gte('inicio', desde).limit(2000),
     sb.from('encuestas').select('calificacion, comentario, creado, citas(servicios(nombre), clientes(nombre))').order('creado', { ascending: false }).limit(300),
+    // Días con horario especial o cerrados en las próximas dos semanas, para avisarlos en la portada.
+    barbero ? leerFechas(sb, barbero.id, hoy, sumarDias(hoy, 14)) : Promise.resolve([]),
   ]);
   const cuenta = new Map<string, { reservas: number; clientes: string[] }>();
   for (const r of (citas.data ?? []) as unknown as { servicio_id: string; clientes: { nombre: string } | null }[]) {
@@ -46,7 +49,6 @@ barberia.get('/barberia/resumen', async (c) => {
   const populares = [...cuenta].sort((a, z) => z[1].reservas - a[1].reservas).slice(0, 3)
     .map(([servicio_id, x]) => ({ servicio_id, reservas: x.reservas, iniciales: x.clientes }));
   const opiniones = (enc.data ?? []) as unknown as { calificacion: number; comentario: string | null; creado: string; citas: { servicios: { nombre: string } | null; clientes: { nombre: string } | null } | null }[];
-  const hoy = diaEn(new Date(), c.env.ZONA_HORARIA);
   const horario = (h.data ?? []) as { dia: number; abre: string; cierra: string }[];
   c.header('Cache-Control', 'public, max-age=120');
   return c.json({
@@ -54,6 +56,8 @@ barberia.get('/barberia/resumen', async (c) => {
     direccion: dir,
     horario: horario.map((x) => ({ dia: x.dia, abre: x.abre.slice(0, 5), cierra: x.cierra.slice(0, 5) })),
     hoy: diaSemana(hoy),
+    fecha: hoy,
+    especiales: fechas.map((x) => ({ fecha: x.fecha, abre: x.abre, cierra: x.cierra, motivo: x.motivo })),
     populares,
     calificacion: opiniones.length ? { promedio: Math.round((opiniones.reduce((n, o) => n + o.calificacion, 0) / opiniones.length) * 10) / 10, total: opiniones.length } : null,
     resenas: opiniones.filter((o) => o.comentario?.trim() && o.calificacion >= 4).slice(0, 6).map((o) => ({
@@ -219,7 +223,7 @@ export async function avisarEspera(env: Env, dia: string) {
   let avisados = 0;
   for (const f of filas) {
     if (!f.clientes.email) continue;
-    const libres = horariosLibres({ dia, zona: env.ZONA_HORARIA, horario: datos.horario.get(diaSemana(dia)), descansos: datos.descansos, ocupados: datos.ocupados, duracion: f.servicios.duracion_min, turnos: datos.turnosDe(dia) });
+    const libres = horariosLibres({ dia, zona: env.ZONA_HORARIA, horario: datos.horarioDe(dia), descansos: datos.descansos, ocupados: datos.ocupados, duracion: f.servicios.duracion_min, turnos: datos.turnosDe(dia) });
     if (!libres.length) continue;
     const ok = await correoEspera(env, { nombre: f.clientes.nombre, email: f.clientes.email, dia, servicio: f.servicios.nombre, servicio_id: f.servicio_id, token: f.token, primera: libres[0] }).catch(() => false);
     if (ok) {
