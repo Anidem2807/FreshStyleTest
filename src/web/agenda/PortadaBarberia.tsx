@@ -140,7 +140,7 @@ export function PortadaBarberia({ servicios, fotos, elegido, onElegir, onFoto }:
 
           {fotos.length > 0 && (
             <section id="trabajos" class="seccion-portada revela">
-              <h2 class="title-m">Trabajos de {r?.barbero ?? 'Snoop'}</h2>
+              <h2 class="title-m">{r?.barbero ? `Trabajos de ${r.barbero}` : 'Nuestros trabajos'}</h2>
               <div class="trabajos">
                 {fotos.map((f) => (
                   <button key={f.id} type="button" class="tocable" onClick={() => onFoto(f)} aria-label={f.descripcion || 'Ver foto'}>

@@ -158,7 +158,7 @@ export function AgendaPanel() {
           ))}
         </div>
 
-        {datos?.sinBarbero && <p class="aviso info">Aún no hay barbero con agenda. Crea la cuenta de Snoop con el rol Barbero en Más → Equipo.</p>}
+        {datos?.sinBarbero && <p class="aviso info">Aún nadie atiende citas. En Equipo, abre la cuenta de quien da los cortes y activa “Atiende citas”.</p>}
         {error && <p class="aviso error">{error}</p>}
 
         <div class="resumen-dia">
@@ -902,11 +902,11 @@ function AjustesAnticipo() {
     <form class="form card" onSubmit={guardar} style="margin-top:8px">
       <b style="display:flex;gap:8px;align-items:center"><Icono n="candado" /> Anticipo con Mercado Pago</b>
       <small class="muted">Al reservar en línea, el cliente paga una parte para apartar. Si no paga a tiempo, el horario se libera solo.</small>
-      {!a.mercadoPago && <p class="aviso info" style="margin:0">Falta conectar Mercado Pago (las llaves se ponen como secretos del sistema).</p>}
+      {!a.mercadoPago && <p class="aviso info" style="margin:0">Mercado Pago aún no está conectado. Pide a soporte que lo active para cobrar anticipos.</p>}
       {a.mercadoPago && a.cuentaMp && (
-        <small class="muted">Mercado Pago conectado · {a.cuentaMp.nickname}{a.cuentaMp.prueba ? ' · modo PRUEBA (paga con tarjeta de prueba en ventana de incógnito)' : ' · cobros reales'}</small>
+        <small class="muted">Mercado Pago conectado · {a.cuentaMp.nickname}{a.cuentaMp.prueba ? ' · modo de prueba: los pagos no son reales' : ' · cobros reales'}</small>
       )}
-      {a.mercadoPago && !a.cuentaMp && <p class="aviso error" style="margin:0">Mercado Pago no acepta las llaves guardadas. Revisa el Access Token.</p>}
+      {a.mercadoPago && !a.cuentaMp && <p class="aviso error" style="margin:0">Mercado Pago rechazó la conexión. Pide a soporte que la revise.</p>}
       <div class="segmentado compacto" role="group" aria-label="Tipo de anticipo">
         <button type="button" class="tocable" aria-pressed={tipo === 'porcentaje'} onClick={() => setTipo('porcentaje')}><Icono n="check" class="check" />Porcentaje</button>
         <button type="button" class="tocable" aria-pressed={tipo === 'monto'} onClick={() => setTipo('monto')}><Icono n="check" class="check" />Monto fijo</button>

@@ -23,7 +23,11 @@ export function Entrar() {
         password: String(f.get('password')),
         options: { captchaToken },
       });
-      if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos' : error.message);
+      if (error) throw new Error(
+        error.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos'
+          : /captcha/i.test(error.message) ? 'No pudimos confirmar que no eres un robot. Espera un momento e intenta de nuevo.'
+            : /rate limit|too many/i.test(error.message) ? 'Demasiados intentos. Espera unos minutos e intenta de nuevo.'
+              : 'No se pudo entrar. Intenta de nuevo.');
       sesion.value = data.session;
       await cargarPerfil();
       route('/equipo');
