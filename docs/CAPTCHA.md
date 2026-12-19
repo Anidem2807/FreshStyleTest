@@ -10,7 +10,7 @@ Sin llaves, la app funciona igual que antes (no se carga nada). `/api/salud` mue
 Panel de Cloudflare → **Turnstile** → **Add widget**:
 
 - Nombre: `Somos Style`
-- Hostnames: `snoopstyle.jep.digital`, `somosstyle.com`, `www.somosstyle.com` (se pueden poner desde ya, aunque el dominio aún no esté comprado).
+- Hostnames: `snoopstyle.jep.digital`, `somosstyle.com`, `www.somosstyle.com` (el dominio ya está comprado; ver [DOMINIO.md](DOMINIO.md)).
 - Widget mode: **Managed**.
 - Pre-clearance: No.
 

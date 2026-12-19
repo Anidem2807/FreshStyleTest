@@ -45,7 +45,7 @@ Las tres: categoría **Utilidad**, idioma **Español (MEX)**, nombre exacto como
   ```
   Ejemplos: `Ana`, `Lunes, 4 de enero`, `11:00 a.m.`, `Corte clásico`, `Av. Siempre Viva 123`
 - Pie: `Renew Style`
-- Botón **Visitar sitio web** → texto `Ver mi cita`, URL **dinámica** `https://snoopstyle.jep.digital/cita/{{1}}`, ejemplo `0b9f6f3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b`
+- Botón **Visitar sitio web** → texto `Ver mi cita`, URL **dinámica** `https://somosstyle.com/cita/{{1}}`, ejemplo `0b9f6f3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b`
 
 **`cita_recordatorio`**
 - Cuerpo:
@@ -62,7 +62,7 @@ Las tres: categoría **Utilidad**, idioma **Español (MEX)**, nombre exacto como
   Hola {{1}}, la barbería tuvo que cancelar tu cita del {{2}} a las {{3}}. Lamentamos el cambio; puedes reservar otro horario cuando quieras.
   ```
   Ejemplos: `Ana`, `Lunes, 4 de enero`, `11:00 a.m.`
-- Botón **Visitar sitio web** → texto `Reservar otra cita`, URL **estática** `https://snoopstyle.jep.digital/reservar`
+- Botón **Visitar sitio web** → texto `Reservar otra cita`, URL **estática** `https://somosstyle.com/reservar`
 
 ### 3. Token permanente
 1. https://business.facebook.com/settings → **Usuarios del sistema** → **Agregar** (rol Administrador).
@@ -81,11 +81,11 @@ Workers & Pages → `freshstyletest` → **Settings → Variables and Secrets �
 
 ### 5. Webhook (para los botones Confirmar / Cancelar)
 1. App → WhatsApp → **Configuración** → Webhook → **Editar**.
-2. URL de devolución: `https://snoopstyle.jep.digital/api/whatsapp/webhook`; token de verificación: el mismo `WHATSAPP_VERIFY_TOKEN`.
+2. URL de devolución: `https://somosstyle.com/api/whatsapp/webhook`; token de verificación: el mismo `WHATSAPP_VERIFY_TOKEN`.
 3. En **Campos del webhook**, suscribe `messages`.
-4. Configuración de la app → Básica: URL de política de privacidad `https://snoopstyle.jep.digital/privacidad.html`. Luego pon la app en modo **Publicado** (Live): en modo desarrollo Meta no manda los toques de botón de números reales.
+4. Configuración de la app → Básica: URL de política de privacidad `https://somosstyle.com/privacidad.html`. Luego pon la app en modo **Publicado** (Live): en modo desarrollo Meta no manda los toques de botón de números reales.
 
 ### 6. Probar
-- `https://snoopstyle.jep.digital/api/salud` debe mostrar `"whatsapp":{"envio":true,"webhook":true}`.
+- `https://somosstyle.com/api/salud` debe mostrar `"whatsapp":{"envio":true,"webhook":true}`.
 - Reserva una cita con tu número: llega el WhatsApp de confirmación y el correo.
 - Para el recordatorio, reserva con más de 3 horas de anticipación para una cita del mismo día; el cron lo manda cuando falten 3 horas o menos.
