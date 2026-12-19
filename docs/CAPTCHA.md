@@ -22,14 +22,14 @@ Workers & Pages → `freshstyletest` → **Settings → Variables and Secrets** 
 
 | Nombre | Tipo | Valor |
 |---|---|---|
-| `TURNSTILE_SITE_KEY` | Text | Site Key |
+| `TURNSTILE_SITE_KEY` | Secret | Site Key |
 | `TURNSTILE_SECRET_KEY` | Secret | Secret Key |
 
 El Worker exige el captcha solo cuando tiene **las dos**. Si Cloudflare no responde al verificar, deja pasar la reserva
 (nunca se tumba la agenda por una caída de Turnstile).
 
-> Ojo: Workers Builds vuelve a aplicar `wrangler.jsonc` en cada push. Si la variable de texto desaparece después de un
-> despliegue, guárdala también como **Secret** (funciona igual) o agrégala a `vars` en `wrangler.jsonc`.
+> Las dos van como **Secret** aunque la Site Key sea pública: cada push vuelve a aplicar `wrangler.jsonc` y borraría
+> una variable de texto creada en el panel; los secretos se conservan.
 
 ## 3. (Opcional) Acceso del equipo en Supabase
 
