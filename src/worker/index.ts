@@ -13,6 +13,10 @@ import { inventario } from './routes/inventario';
 import { finanzas } from './routes/finanzas';
 import { pagos } from './routes/pagos';
 import { whatsapp } from './routes/whatsapp';
+import { respaldo } from './routes/respaldo';
+import { respaldar } from './lib/respaldo';
+
+export const CRON_RESPALDO = '0 9 * * *';
 
 export const app = new Hono<AppEnv>().basePath('/api');
 
@@ -35,6 +39,7 @@ app.route('/', inventario);
 app.route('/', finanzas);
 app.route('/', pagos);
 app.route('/', whatsapp);
+app.route('/', respaldo);
 app.route('/', demo);
 
 app.notFound((c) => c.json({ error: 'No encontrado' }, 404));
@@ -45,8 +50,12 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
-  // Cron (cada 15 min): recordatorios, encuestas y "ya te toca tu corte".
-  async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) {
+  // Cron cada 15 min: recordatorios, encuestas y "ya te toca tu corte". Cron diario 9:00 UTC (3:00 CDMX): respaldo a R2.
+  async scheduled(e: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (e.cron === CRON_RESPALDO) {
+      ctx.waitUntil(respaldar(env).then((r) => console.log('Respaldo', JSON.stringify(r)), (err) => console.error('Respaldo falló', err)));
+      return;
+    }
     ctx.waitUntil(tareasAgenda(env).then((r) => console.log('Agenda', JSON.stringify(r))));
   },
 } satisfies ExportedHandler<Env>;

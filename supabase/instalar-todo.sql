@@ -716,6 +716,120 @@ create table public.cortes_caja (
 create unique index cortes_uno_abierto on public.cortes_caja (usuario_id, punto_venta) where cerrado is null;
 alter table public.cortes_caja enable row level security;
 
+-- ===== supabase/migrations/20261202000800_pagos.sql
+-- Pagos con Mercado Pago: anticipo al reservar (y, después, pedidos del catálogo).
+-- Las llaves de Mercado Pago viven en secretos del Worker; aquí solo se guarda el estado de cada cobro.
+
+create table public.pagos (
+  id uuid primary key default gen_random_uuid(),
+  tipo text not null check (tipo in ('anticipo', 'pedido')),
+  cita_id uuid references public.citas (id) on delete set null,
+  monto numeric(10, 2) not null check (monto > 0),
+  estado text not null default 'pendiente'
+    check (estado in ('pendiente', 'aprobado', 'rechazado', 'vencido', 'reembolsado', 'cancelado')),
+  vence timestamptz,                       -- si no paga antes, se libera el horario
+  mp_preferencia text,                     -- id de la preferencia de Checkout Pro
+  mp_pago text unique,                     -- id del pago en Mercado Pago (llega por webhook)
+  mp_estado text,                          -- estado tal cual lo manda Mercado Pago (approved, rejected, …)
+  metodo text,                             -- tarjeta, OXXO, saldo, …
+  pagado_en timestamptz,
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+create index pagos_cita_idx on public.pagos (cita_id);
+create index pagos_pendientes_idx on public.pagos (vence) where estado = 'pendiente';
+alter table public.pagos enable row level security;   -- solo el Worker (llave secreta) la lee y escribe
+
+-- Anticipo apagado hasta que Snoop lo active: porcentaje del servicio o monto fijo, y minutos para pagar.
+insert into public.ajustes (clave, valor)
+values ('anticipo', '{"activo": false, "tipo": "porcentaje", "valor": 50, "minutos": 20}')
+on conflict (clave) do nothing;
+
+-- Cancela las citas cuyo anticipo no se pagó a tiempo y libera su horario. Devuelve cuántas liberó.
+create function public.liberar_anticipos_vencidos()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  n integer;
+begin
+  with vencidos as (
+    update pagos set estado = 'vencido', actualizado = now()
+    where estado = 'pendiente' and tipo = 'anticipo' and vence < now()
+    returning cita_id
+  )
+  update citas c set estado = 'cancelada', cancelada_por = 'cliente'
+  from vencidos v
+  where c.id = v.cita_id and c.estado = 'pendiente';
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+revoke execute on function public.liberar_anticipos_vencidos() from public, anon, authenticated;
+grant execute on function public.liberar_anticipos_vencidos() to service_role;
+
+-- ===== supabase/migrations/20261202000900_anticipo_por_cliente.sql
+-- A quién se le pide anticipo: Snoop puede marcar a un cliente para pedirle siempre o nunca.
+-- Sin marca (null) se siguen las reglas del ajuste 'anticipo': clientes nuevos y clientes con faltas.
+alter table public.clientes add column anticipo text check (anticipo in ('siempre', 'nunca'));
+
+-- Reglas por defecto: solo a clientes nuevos y a quien junte 2 faltas (plantones o cancelaciones).
+update public.ajustes
+set valor = valor || '{"para": "reglas", "nuevos": true, "faltas": 2}'::jsonb
+where clave = 'anticipo' and not (valor ? 'para');
+
+-- ===== supabase/migrations/20261202001000_cobros_de_citas.sql
+-- Cobro de cada cita atendida: anticipo (Mercado Pago) + resto en la barbería con su método y propina.
+-- También guarda el anticipo que se queda Snoop cuando el cliente no llega.
+alter table public.cobros drop constraint if exists cobros_metodo_check;
+alter table public.cobros add constraint cobros_metodo_check
+  check (metodo in ('Efectivo', 'Tarjeta', 'Transferencia', 'Mercado Pago'));
+create index if not exists cobros_cita_idx on public.cobros (cita_id);
+create index if not exists cobros_fecha_idx on public.cobros (fecha);
+
+-- ===== supabase/migrations/20261219000000_seguridad.sql
+-- Revisión de seguridad (19 dic 2026).
+-- La extensión http solo se usó para cargar el seed inicial; nada la necesita y permite peticiones salientes.
+drop extension if exists http;
+-- Funciones de trigger con SECURITY DEFINER: nadie debe poder llamarlas por la API. Los triggers siguen
+-- funcionando (Postgres no revisa EXECUTE al dispararlos).
+revoke execute on function public.crear_perfil() from public, anon, authenticated;
+revoke execute on function public.inventario_por_venta() from public, anon, authenticated;
+revoke execute on function public.inventario_por_cancelacion() from public, anon, authenticated;
+
+-- ===== supabase/migrations/20261219010000_respaldo.sql
+-- Respaldo diario a Cloudflare R2 (19 dic 2026).
+-- Devuelve todas las tablas de public como un solo JSON { tabla: [filas] }, para que el Worker las respalde con una
+-- sola petición (el plan gratis de Workers permite 50 peticiones externas por ejecución). Lee las tablas que existan
+-- en ese momento: una tabla nueva entra sola al respaldo. Solo la llave secreta (service_role) puede llamarla.
+create or replace function public.respaldo_tablas()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  t record;
+  filas jsonb;
+  todo jsonb := '{}'::jsonb;
+begin
+  for t in
+    select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p') order by c.relname
+  loop
+    execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', t.relname) into filas;
+    todo := todo || jsonb_build_object(t.relname, filas);
+  end loop;
+  return todo;
+end;
+$$;
+
+revoke execute on function public.respaldo_tablas() from public, anon, authenticated;
+grant execute on function public.respaldo_tablas() to service_role;
+
 -- ===== supabase/seed.sql
 -- Generado por scripts/generar-seed.mjs. No editar a mano.
 begin;
