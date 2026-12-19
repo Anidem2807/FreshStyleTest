@@ -7,10 +7,17 @@ import { toast } from '../components/toast';
 const enteros = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
 
 // Inventario en ml: quién tiene permiso cuenta físicamente; el administrador también registra entradas.
-interface Fila { id: string; codigo: number; nombre: string; imagen: string | null; ml: number | null }
+interface Fila { id: string; codigo: number; nombre: string; imagen: string | null; ml: number | null; contado: string | null }
 interface Conteo { id: string; perfume_id: string; esperado_ml: number | null; contado_ml: number; diferencia_ml: number; motivo: string; usuario_nombre: string; creado: string }
 interface Datos { minimo: number; perfumes: Fila[]; conteos: Conteo[] }
-type Filtro = 'bajos' | 'control' | 'sin' | 'todos';
+type Filtro = 'bajos' | 'ciclo' | 'control' | 'sin' | 'todos';
+
+// Conteo cíclico: cada perfume se cuenta al menos una vez en este periodo; el que lleva más tiempo sin contarse va primero.
+const CICLO_DIAS = 30;
+const DIA_MS = 86_400_000;
+const diasDesde = (iso: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / DIA_MS) : null);
+const tocaContar = (f: Fila) => { const d = diasDesde(f.contado); return d === null || d >= CICLO_DIAS; };
+const haceCuanto = (f: Fila) => { const d = diasDesde(f.contado); return d === null ? 'Nunca contado' : d === 0 ? 'Contado hoy' : d === 1 ? 'Contado ayer' : `Contado hace ${d} días`; };
 
 const MOTIVOS = ['Derrame', 'Muestras o regalos', 'Evaporación', 'Error de captura', 'Compra sin registrar', 'Venta sin registrar'];
 const ml = (n: number) => `${enteros.format(n)} ml`;
@@ -29,15 +36,17 @@ export function Inventario() {
   useEffect(() => { cargar(); }, []);
 
   const bajo = (f: Fila) => f.ml !== null && d !== null && f.ml <= d.minimo;
-  const cuenta = (t: Filtro) => d?.perfumes.filter((f) => (t === 'bajos' ? bajo(f) : t === 'control' ? f.ml !== null : t === 'sin' ? f.ml === null : true)).length ?? 0;
+  const pasa = (f: Fila, t: Filtro) => (t === 'bajos' ? bajo(f) : t === 'ciclo' ? tocaContar(f) : t === 'control' ? f.ml !== null : t === 'sin' ? f.ml === null : true);
+  const cuenta = (t: Filtro) => d?.perfumes.filter((f) => pasa(f, t)).length ?? 0;
   useEffect(() => { if (d && cuenta('bajos')) setFiltro('bajos'); }, [!!d]);
 
   const visibles = useMemo(() => {
     if (!d) return [];
     const t = q.trim().toLowerCase();
     return d.perfumes
-      .filter((f) => (t ? String(f.codigo) === t || f.nombre.toLowerCase().includes(t) : filtro === 'bajos' ? bajo(f) : filtro === 'control' ? f.ml !== null : filtro === 'sin' ? f.ml === null : true))
-      .sort((a, z) => (filtro === 'bajos' || filtro === 'control' ? (a.ml ?? 1e9) - (z.ml ?? 1e9) : a.codigo - z.codigo));
+      .filter((f) => (t ? String(f.codigo) === t || f.nombre.toLowerCase().includes(t) : pasa(f, filtro)))
+      .sort((a, z) => (filtro === 'ciclo' && !t ? (a.contado ?? '').localeCompare(z.contado ?? '') || a.codigo - z.codigo
+        : filtro === 'bajos' || filtro === 'control' ? (a.ml ?? 1e9) - (z.ml ?? 1e9) : a.codigo - z.codigo));
   }, [d, q, filtro]);
 
   return (
@@ -57,7 +66,7 @@ export function Inventario() {
             </form>
           </search>
           <div class="chips" role="group" aria-label="Mostrar">
-            {([['bajos', 'Por agotarse'], ['control', 'Con control'], ['sin', 'Sin contar'], ['todos', 'Todos']] as const).map(([f, t]) => (
+            {([['bajos', 'Por agotarse'], ['ciclo', 'Toca contar'], ['control', 'Con control'], ['sin', 'Sin contar'], ['todos', 'Todos']] as const).map(([f, t]) => (
               <button key={f} type="button" class={`chip tocable ${f === 'bajos' && cuenta('bajos') ? 'alerta' : ''}`} aria-pressed={filtro === f && !q} onClick={() => { setFiltro(f); setQ(''); }}>
                 {filtro === f && !q && <Icono n="check" />}{t}{d ? ` (${cuenta(f)})` : ''}
               </button>
@@ -69,24 +78,36 @@ export function Inventario() {
         {d && filtro === 'sin' && !q && (
           <p class="aviso info">Estos perfumes aún no tienen control: se venden sin descontar ml. Al contarlos por primera vez (o registrar una entrada) empiezan a llevar existencia.</p>
         )}
+        {d && filtro === 'ciclo' && !q && (
+          <p class="aviso info">
+            Conteo cíclico: cuenta unos cuantos cada semana y en {CICLO_DIAS} días habrás revisado todo. Van {d.perfumes.length - cuenta('ciclo')} de {d.perfumes.length} contados.
+            Salen primero los que llevan más tiempo sin contarse y al guardar pasa solo al siguiente.
+          </p>
+        )}
         <div class="lista" style="margin-top:8px">
           {visibles.map((f) => (
             <button key={f.id} type="button" class={`item fila-perfume tocable ${bajo(f) ? 'bajo' : ''}`} onClick={() => setAbierto(f)}>
               <img src={f.imagen || '/icon-192.png'} alt="" loading="lazy" decoding="async" width="48" height="60" />
               <span class="txt">
                 <b>#{f.codigo} {f.nombre}</b>
-                <small>{f.ml === null ? 'Sin contar' : bajo(f) ? `Por agotarse · mínimo ${ml(d!.minimo)}` : 'Existencia'}</small>
+                <small>{f.ml === null ? 'Sin control' : bajo(f) ? `Por agotarse · mínimo ${ml(d!.minimo)}` : 'Existencia'} · {haceCuanto(f)}</small>
               </span>
               <b class="num">{f.ml === null ? '—' : ml(f.ml)}</b>
             </button>
           ))}
         </div>
-        {d && !visibles.length && <p class="vacio">{q ? `Ningún perfume coincide con “${q}”.` : filtro === 'bajos' ? 'Nada por agotarse. 👌' : 'No hay perfumes aquí.'}</p>}
+        {d && !visibles.length && <p class="vacio">{q ? `Ningún perfume coincide con “${q}”.` : filtro === 'bajos' ? 'Nada por agotarse. 👌' : filtro === 'ciclo' ? `Todo está contado en los últimos ${CICLO_DIAS} días. 👌` : 'No hay perfumes aquí.'}</p>}
         {d && esAdmin && <Minimo actual={d.minimo} onListo={cargar} />}
       </div>
 
       <Hoja abierta={!!abierto} onCerrar={() => setAbierto(null)} titulo={abierto ? `#${abierto.codigo} ${abierto.nombre}` : ''}>
-        {abierto && d && <Movimiento key={abierto.id} f={abierto} esAdmin={esAdmin} conteos={d.conteos.filter((k) => k.perfume_id === abierto.id)} onListo={(m) => { toast(m); setAbierto(null); cargar(); }} />}
+        {abierto && d && <Movimiento key={abierto.id} f={abierto} esAdmin={esAdmin} conteos={d.conteos.filter((k) => k.perfume_id === abierto.id)} onListo={(m, conteo) => {
+          toast(m);
+          // En el conteo cíclico abre el siguiente perfume de la lista para seguir contando sin regresar.
+          const i = visibles.findIndex((f) => f.id === abierto.id);
+          setAbierto(conteo && filtro === 'ciclo' && !q ? (visibles[i + 1] ?? null) : null);
+          cargar();
+        }} />}
       </Hoja>
 
       <Hoja abierta={historial} onCerrar={() => setHistorial(false)} titulo="Conteos recientes">
@@ -96,7 +117,7 @@ export function Inventario() {
   );
 }
 
-function Movimiento({ f, esAdmin, conteos, onListo }: { f: Fila; esAdmin: boolean; conteos: Conteo[]; onListo: (m: string) => void }) {
+function Movimiento({ f, esAdmin, conteos, onListo }: { f: Fila; esAdmin: boolean; conteos: Conteo[]; onListo: (m: string, conteo?: boolean) => void }) {
   const [modo, setModo] = useState<'contar' | 'entrada'>('contar');
   const [valor, setValor] = useState('');
   const [motivo, setMotivo] = useState('');
@@ -112,7 +133,7 @@ function Movimiento({ f, esAdmin, conteos, onListo }: { f: Fila; esAdmin: boolea
     try {
       if (modo === 'contar') {
         await api('/api/inventario/conteos', { method: 'POST', json: { perfume_id: f.id, contado_ml: contado, motivo } });
-        onListo(diferencia ? `Conteo guardado. Ajuste de ${diferencia > 0 ? '+' : ''}${ml(diferencia)}` : 'Conteo guardado. Todo cuadra.');
+        onListo(diferencia ? `Conteo guardado. Ajuste de ${diferencia > 0 ? '+' : ''}${ml(diferencia)}` : 'Conteo guardado. Todo cuadra.', true);
       } else {
         await api('/api/inventario/entradas', { method: 'POST', json: { perfume_id: f.id, ml: contado, nota: motivo } });
         onListo(`Entrada de ${ml(contado)} registrada`);
