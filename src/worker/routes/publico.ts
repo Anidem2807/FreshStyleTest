@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import { supabaseAdmin } from '../lib/supabase';
+import { captchaActivo } from '../lib/turnstile';
 
 // Lo que cualquiera puede ver sin cuenta: catálogo de perfumes y servicios de la barbería.
 export const publico = new Hono<AppEnv>();
@@ -19,6 +20,7 @@ publico.get('/salud', (c) =>
         envio: Boolean(c.env.WHATSAPP_TOKEN && c.env.WHATSAPP_PHONE_ID),
         webhook: Boolean(c.env.WHATSAPP_APP_SECRET && c.env.WHATSAPP_VERIFY_TOKEN),
       },
+      captcha: { llaveSitio: Boolean(c.env.TURNSTILE_SITE_KEY), secreta: Boolean(c.env.TURNSTILE_SECRET_KEY) },
       mercadoPago: {
         token: Boolean(c.env.MP_ACCESS_TOKEN),
         llavePublica: Boolean(c.env.MP_PUBLIC_KEY),
@@ -29,7 +31,17 @@ publico.get('/salud', (c) =>
 );
 
 // Datos públicos para que el navegador pueda iniciar sesión con Supabase.
-publico.get('/config', (c) => c.json({ supabaseUrl: c.env.SUPABASE_URL, supabaseAnonKey: c.env.SUPABASE_ANON_KEY }));
+// captchaSitio solo va cuando el Worker puede validar (tiene las dos llaves de Turnstile).
+// captchaEntrar: la llave del sitio para el acceso del equipo; ese token lo valida Supabase Auth, no el Worker
+// (Supabase lo ignora mientras no tenga el captcha activado).
+publico.get('/config', (c) =>
+  c.json({
+    supabaseUrl: c.env.SUPABASE_URL,
+    supabaseAnonKey: c.env.SUPABASE_ANON_KEY,
+    captchaSitio: captchaActivo(c.env) ? c.env.TURNSTILE_SITE_KEY : null,
+    captchaEntrar: c.env.TURNSTILE_SITE_KEY ?? null,
+  }),
+);
 
 publico.get('/catalogo', async (c) => {
   const sb = supabaseAdmin(c.env);

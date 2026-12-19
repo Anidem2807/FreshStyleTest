@@ -3,6 +3,7 @@ import { useLocation } from 'preact-iso';
 import { supabase, cargarPerfil, sesion } from '../api';
 import { Barra } from '../components/Barra';
 import { Marca } from '../components/Marca';
+import { Captcha, reiniciarCaptcha, tokenCaptcha } from '../components/Captcha';
 
 export function Entrar() {
   const { route } = useLocation();
@@ -16,9 +17,11 @@ export function Entrar() {
     setError('');
     try {
       const sb = await supabase();
+      const captchaToken = (await tokenCaptcha()) || undefined;
       const { data, error } = await sb.auth.signInWithPassword({
         email: String(f.get('email')).trim(),
         password: String(f.get('password')),
+        options: { captchaToken },
       });
       if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos' : error.message);
       sesion.value = data.session;
@@ -26,6 +29,7 @@ export function Entrar() {
       route('/equipo');
     } catch (err) {
       setError((err as Error).message || 'No se pudo entrar');
+      reiniciarCaptcha();
       setEnviando(false);
     }
   }
@@ -44,6 +48,7 @@ export function Entrar() {
             <span>Contraseña</span>
             <input name="password" type="password" autocomplete="current-password" enterKeyHint="go" required minLength={8} />
           </label>
+          <Captcha para="entrar" />
           {error && <p id="err" class="aviso error" role="alert">{error}</p>}
           <button class="btn filled grande ancho tocable" disabled={enviando}>
             {enviando ? 'Entrando…' : 'Entrar'}

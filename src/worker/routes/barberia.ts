@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { captcha } from '../lib/turnstile';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv, Env } from '../env';
 import { requiere } from '../lib/auth';
@@ -169,7 +170,7 @@ barberia.post('/agenda/clientes/:id/canjear', panel, async (c) => {
 
 interface Anotarse { servicio_id?: string; dia?: string; nombre?: string; telefono?: string; email?: string; sitio?: string }
 
-barberia.post('/lista-espera', async (c) => {
+barberia.post('/lista-espera', captcha, async (c) => {
   const b = await c.req.json<Anotarse>().catch(() => ({}) as Anotarse);
   if (b.sitio) return c.json({ ok: true }); // trampa para bots
   const nombre = (b.nombre ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
