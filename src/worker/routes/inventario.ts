@@ -24,18 +24,22 @@ export async function porAgotarse(sb: SupabaseClient) {
 
 inventario.get('/inventario', ...contar, async (c) => {
   const sb = supabaseAdmin(c.env);
-  const [p, e, k, m] = await Promise.all([
+  const [p, e, k, m, u] = await Promise.all([
     sb.from('perfumes').select('id, codigo, nombre, imagen').eq('activo', true).order('codigo'),
     sb.from('existencias').select('perfume_id, ml'),
     sb.from('conteos_inventario').select('id, perfume_id, esperado_ml, contado_ml, diferencia_ml, motivo, usuario_nombre, creado').order('creado', { ascending: false }).limit(60),
     minimo(sb),
+    // Último conteo por perfume, para el conteo cíclico (lo más viejo se cuenta primero).
+    sb.from('conteos_inventario').select('perfume_id, creado').order('creado', { ascending: false }).limit(5000),
   ]);
-  const error = p.error || e.error || k.error;
+  const error = p.error || e.error || k.error || u.error;
   if (error) return c.json({ error: error.message }, 500);
   const ml = new Map((e.data ?? []).map((r) => [r.perfume_id, Number(r.ml)]));
+  const ultimo = new Map<string, string>();
+  for (const r of u.data ?? []) if (!ultimo.has(r.perfume_id)) ultimo.set(r.perfume_id, r.creado);
   return c.json({
     minimo: m,
-    perfumes: (p.data ?? []).map((x) => ({ ...x, ml: ml.get(x.id) ?? null })),
+    perfumes: (p.data ?? []).map((x) => ({ ...x, ml: ml.get(x.id) ?? null, contado: ultimo.get(x.id) ?? null })),
     conteos: (k.data ?? []).map((x) => ({ ...x, esperado_ml: x.esperado_ml === null ? null : Number(x.esperado_ml), contado_ml: Number(x.contado_ml), diferencia_ml: Number(x.diferencia_ml) })),
   });
 });
