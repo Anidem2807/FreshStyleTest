@@ -114,3 +114,27 @@ clientes.post('/agenda/clientes', panel, async (c) => {
   await anotar(sb, c.get('perfil'), 'clientes.alta', { id: data.id });
   return c.json({ id: data.id }, 201);
 });
+
+/**
+ * Busca al cliente por teléfono o lo crea. Desde la reserva pública (sobrescribir = false) no se cambian
+ * el nombre ni el correo de un cliente que ya existe: si no, cualquiera que sepa su teléfono podría poner su
+ * propio correo y recibir los recordatorios (con el enlace para cancelar) de las citas de esa persona.
+ * Solo se llena el correo si el cliente aún no tenía. El barbero sí puede corregir datos desde el panel.
+ */
+export async function guardarCliente(sb: SupabaseClient, d: { telefono: string; nombre: string; email: string | null }, sobrescribir: boolean): Promise<{ id: string }> {
+  const ahora = new Date().toISOString();
+  const { data: existe, error: e0 } = await sb.from('clientes').select('id, email').eq('telefono', d.telefono).maybeSingle();
+  if (e0) throw new Error(e0.message);
+  if (existe) {
+    const cambio = sobrescribir ? { nombre: d.nombre, ...(d.email ? { email: d.email } : {}) } : !existe.email && d.email ? { email: d.email } : null;
+    if (cambio) {
+      const { error } = await sb.from('clientes').update({ ...cambio, actualizado: ahora }).eq('id', existe.id);
+      if (error) throw new Error(error.message);
+    }
+    return { id: existe.id };
+  }
+  const { data, error } = await sb.from('clientes').insert({ telefono: d.telefono, nombre: d.nombre, email: d.email, actualizado: ahora }).select('id').single();
+  if (error?.code === '23505') return guardarCliente(sb, d, false); // lo creó otra reserva al mismo tiempo
+  if (error) throw new Error(error.message);
+  return data;
+}

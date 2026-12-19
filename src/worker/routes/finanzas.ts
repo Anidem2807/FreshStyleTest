@@ -4,6 +4,7 @@ import type { AppEnv } from '../env';
 import { requiere } from '../lib/auth';
 import { anotar } from '../lib/bitacora';
 import { supabaseAdmin } from '../lib/supabase';
+import { fallo } from '../lib/fallo';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { aCsv, mesSiguiente } from '../../shared/csv';
 
@@ -139,7 +140,7 @@ finanzas.post('/finanzas/gastos', admin, async (c) => {
   }
   const yo = c.get('perfil');
   const { data, error } = await sb.from('gastos').insert({ fecha, concepto, monto, metodo, negocio, categoria_id, registrado_por: yo.id, sucursal_id: yo.sucursal_id }).select('id').single();
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return fallo(c, error);
   await anotar(sb, yo, 'gasto.agregar', { concepto, monto, negocio, fecha });
   return c.json(data, 201);
 });
@@ -147,7 +148,7 @@ finanzas.post('/finanzas/gastos', admin, async (c) => {
 finanzas.delete('/finanzas/gastos/:id', admin, async (c) => {
   const sb = supabaseAdmin(c.env);
   const { data, error } = await sb.from('gastos').delete().eq('id', c.req.param('id')).select('concepto, monto, fecha').maybeSingle();
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return fallo(c, error);
   if (data) await anotar(sb, c.get('perfil'), 'gasto.borrar', { ...data, monto: Number(data.monto) });
   return c.json({ ok: true });
 });

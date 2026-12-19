@@ -25,8 +25,9 @@ whatsapp.post('/whatsapp/webhook', async (c) => {
   const firmaOk = await firmaMetaValida(secreto, crudo, c.req.header('x-hub-signature-256'));
   let cuerpo: unknown;
   try { cuerpo = JSON.parse(crudo); } catch { cuerpo = null; }
+  // Sin firma válida no se escribe nada: cualquiera puede mandar avisos falsos a esta dirección.
+  if (!firmaOk) { console.log('Webhook WhatsApp: firma inválida'); return c.json({ error: 'Firma inválida' }, 401); }
   const diag = diagnostico(c.env, cuerpo, firmaOk);
-  if (!firmaOk) { await diag; return c.json({ error: 'Firma inválida' }, 401); }
   if (!cuerpo) return c.json({ ok: true });
 
   const trabajo = (async () => {

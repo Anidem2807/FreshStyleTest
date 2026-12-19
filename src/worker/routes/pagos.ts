@@ -6,6 +6,7 @@ import { anotar } from '../lib/bitacora';
 import { avisarConfirmacion } from '../lib/avisos';
 import { crearPreferencia, cuentaMp, firmaValida, leerPago, montoAnticipo, mpConfigurado } from '../lib/mercadopago';
 import { supabaseAdmin } from '../lib/supabase';
+import { fallo } from '../lib/fallo';
 
 // Anticipo con Mercado Pago al reservar. Opcional: Snoop lo prende y elige porcentaje o monto fijo.
 // Flujo: reserva → cita "pendiente" que aparta el horario → Checkout Pro → webhook → cita confirmada.
@@ -134,7 +135,7 @@ pagos.put('/agenda/anticipo', panel, async (c) => {
   if (valorFinal.activo && !mpConfigurado(c.env)) return c.json({ error: 'Primero hay que conectar Mercado Pago' }, 409);
   const sb = supabaseAdmin(c.env);
   const { error } = await sb.from('ajustes').upsert({ clave: 'anticipo', valor: valorFinal, actualizado: new Date().toISOString() });
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return fallo(c, error);
   await anotar(sb, c.get('perfil'), 'anticipo.ajustar', valorFinal);
   return c.json({ ok: true });
 });
@@ -156,7 +157,7 @@ pagos.post('/citas/token/:token/pagar', async (c) => {
     await sb.from('pagos').update({ mp_preferencia: p.id, actualizado: new Date().toISOString() }).eq('id', pago.id);
     return c.json({ url: p.url });
   } catch (e) {
-    return c.json({ error: (e as Error).message }, 502);
+    return fallo(c, e as Error, 502);
   }
 });
 

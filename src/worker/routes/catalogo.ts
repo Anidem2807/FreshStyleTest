@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import { requiere } from '../lib/auth';
 import { supabaseAdmin } from '../lib/supabase';
+import { fallo } from '../lib/fallo';
 import { anotar } from '../lib/bitacora';
 import { ML_BASE, precioEn, type TablaPrecios } from '../../shared/precios';
 
@@ -92,7 +93,7 @@ catalogoAdmin.post('/admin/perfumes', admin, async (c) => {
   let id = base;
   for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
   const { data, error } = await sb.from('perfumes').insert({ id, ...v.campos }).select('id, codigo').single();
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return fallo(c, error);
   await guardarPrecios(sb, id, v.precios!);
   await anotar(sb, c.get('perfil'), 'catalogo.agregar', { perfume_id: id, nombre: v.campos.nombre, precios: v.precios });
   return c.json(data, 201);
@@ -121,9 +122,9 @@ catalogoAdmin.post('/admin/perfumes/:id/foto', admin, async (c) => {
   const sb = supabaseAdmin(c.env);
   const ruta = `${id}-${Date.now()}.${tipo.split('/')[1]}`;
   const { error } = await sb.storage.from('perfumes').upload(ruta, cuerpo, { contentType: tipo, cacheControl: '31536000', upsert: false });
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return fallo(c, error);
   const url = sb.storage.from('perfumes').getPublicUrl(ruta).data.publicUrl;
   const { error: e2 } = await sb.from('perfumes').update({ imagen: url, actualizado: new Date().toISOString() }).eq('id', id);
-  if (e2) return c.json({ error: e2.message }, 500);
+  if (e2) return fallo(c, e2);
   return c.json({ imagen: url });
 });
