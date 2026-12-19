@@ -16,9 +16,9 @@ Panel de Cloudflare → **Turnstile** → **Add widget**:
 
 Cloudflare entrega dos llaves: **Site Key** (pública) y **Secret Key**.
 
-## 2. Ponerlas en el Worker `freshstyletest`
+## 2. Ponerlas en el Worker `somosstyle`
 
-Workers & Pages → `freshstyletest` → **Settings → Variables and Secrets** (de *runtime*, no de Build):
+Workers & Pages → `somosstyle` → **Settings → Variables and Secrets** (de *runtime*, no de Build):
 
 | Nombre | Tipo | Valor |
 |---|---|---|
