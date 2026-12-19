@@ -3,7 +3,7 @@
 Una sola plataforma para la barbería **Renew Style** y la perfumería **FreshStyle**:
 punto de venta de perfumes, agenda de citas, inventario por mililitros, paquetes y finanzas.
 
-- **Cloudflare Workers:** sirve la app y la API en `snoopstyle.jep.digital`.
+- **Cloudflare Workers:** sirve la app y la API en `somosstyle.com` (antes `snoopstyle.jep.digital`, que redirige al nuevo).
 - **Supabase:** base de datos Postgres y cuentas del equipo.
 - **Resend:** correos de confirmación y recordatorio de citas.
 

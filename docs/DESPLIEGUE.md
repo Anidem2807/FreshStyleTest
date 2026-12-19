@@ -11,9 +11,9 @@ Orden: **Supabase → Cloudflare → primer administrador → Resend** (Resend s
 3. **Authentication → Sign In / Providers → Email**: desactiva **Allow new users to sign up**. Las cuentas del equipo solo las crea el administrador desde la app.
 4. **Project Settings → API Keys**: copia la llave **secret** (`sb_secret_…`). Es secreta: va solo como secreto del Worker (`SUPABASE_SERVICE_ROLE_KEY`), nunca en el navegador ni en git. La publicable (`sb_publishable_…`) ya está en `wrangler.jsonc`.
 
-## 2. Cloudflare (la app y la API en snoopstyle.jep.digital)
+## 2. Cloudflare (la app y la API en somosstyle.com)
 
-Requisito: el dominio `jep.digital` debe estar en tu cuenta de Cloudflare.
+Requisito: el dominio `somosstyle.com` debe estar en tu cuenta de Cloudflare. La mudanza desde `snoopstyle.jep.digital` está en [DOMINIO.md](DOMINIO.md).
 
 ```bash
 npm ci
@@ -24,9 +24,9 @@ npm run deploy
 ```
 
 `wrangler deploy` crea el Worker `snoopstyle` y, por la sección `routes` de `wrangler.jsonc`, el dominio
-`snoopstyle.jep.digital` con su registro DNS y certificado. No hay que crear el DNS a mano.
+`somosstyle.com` (y el viejo `snoopstyle.jep.digital`) con su registro DNS y certificado. No hay que crear el DNS a mano.
 
-Comprobación: `https://snoopstyle.jep.digital/api/salud` responde `{"ok":true}` y `/catalogo` muestra los perfumes.
+Comprobación: `https://somosstyle.com/api/salud` responde `{"ok":true}` y `/catalogo` muestra los perfumes.
 
 ### Publicación automática (Workers Builds)
 
@@ -41,17 +41,17 @@ SUPABASE_URL=https://TU-PROYECTO.supabase.co SUPABASE_SERVICE_ROLE_KEY=… \
   node scripts/crear-admin.mjs "Cheke" tu@correo.com 'una-contraseña-larga'
 ```
 
-Entra en `https://snoopstyle.jep.digital/entrar`. En **Equipo** agrega a Snoop (rol Barbero, recibe el horario
+Entra en `https://somosstyle.com/entrar`. En **Equipo** agrega a Snoop (rol Barbero, recibe el horario
 de Weibook: L–V 10:00–19:00, sábado 10:00–17:00; la comida u otros pendientes los aparta él bloqueando horarios) y a los vendedores.
 
 ## 4. Resend (correos de citas, Fase 2)
 
-1. En [resend.com](https://resend.com) → **Domains → Add domain** → `snoopstyle.jep.digital`.
-2. Resend te da 3 registros (MX, TXT de SPF y TXT de DKIM). Agrégalos en Cloudflare → `jep.digital` → **DNS**,
+1. En [resend.com](https://resend.com) → **Domains → Add domain** → `somosstyle.com`.
+2. Resend te da 3 registros (MX, TXT de SPF y TXT de DKIM). Agrégalos en Cloudflare → `somosstyle.com` → **DNS**,
    con el proxy apagado (nube gris). Espera a que Resend marque el dominio como **Verified**.
 3. **API Keys → Create** con permiso *Sending access* y guárdala: `npx wrangler secret put RESEND_API_KEY`.
 
-El remitente se configura en `wrangler.jsonc → vars.CORREO_REMITENTE` (hoy `Renew Style <citas@mail.jep.digital>`, porque el plan gratis de Resend permite un solo dominio y `mail.jep.digital` ya está verificado).
+El remitente se configura en `wrangler.jsonc → vars.CORREO_REMITENTE` (hoy `Renew Style <citas@somosstyle.com>`; `somosstyle.com` ya está verificado en Resend).
 
 ## Desarrollo local
 

@@ -18,6 +18,9 @@ export interface Env {
   WHATSAPP_PHONE_ID?: string; // identificador del número de teléfono (no el número)
   WHATSAPP_APP_SECRET?: string; // clave secreta de la app: valida que los avisos vengan de Meta
   WHATSAPP_VERIFY_TOKEN?: string; // palabra que inventas y pegas igual en Meta al registrar el webhook
+  // Alta del número con Embedded Signup (coexistencia app WhatsApp Business + API). Requiere ser Tech Provider.
+  META_APP_ID?: string; // identificador de la app de Meta (público, pero va como secreto para que el deploy no lo borre)
+  WHATSAPP_CONFIG_ID?: string; // identificador de la configuración de Facebook Login for Business (Embedded Signup)
   // Cloudflare Turnstile (captcha). Con las dos, reservar y lista de espera piden el token; sin ellas, nada cambia.
   TURNSTILE_SITE_KEY?: string; // llave del sitio (pública, va en vars)
   TURNSTILE_SECRET_KEY?: string; // llave secreta (secreto del Worker)

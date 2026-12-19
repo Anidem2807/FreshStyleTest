@@ -66,6 +66,7 @@ export function Equipo() {
           <span><b>QR para el tianguis</b><small>Portada, catálogo de perfumes o reservas, para escanear, copiar o imprimir</small></span>
           <Icono n="siguiente" />
         </button>
+        {p.rol === 'admin' && <AltaWhatsApp />}
         {p.rol === 'admin' && <ConectarWhatsApp />}
         {p.rol === 'admin' && <DatosDemo />}
       </div>
@@ -143,6 +144,89 @@ function ConectarWhatsApp() {
         <button type="button" class="btn tonal tocable" disabled={ocupado} onClick={conectar}>{ocupado ? 'Un momento…' : 'Conectar webhook'}</button>
       </div>
       {res && <pre style="white-space:pre-wrap;font-size:12px;margin:0;max-height:240px;overflow:auto">{res}</pre>}
+    </section>
+  );
+}
+
+type ConfigAlta = { listo: boolean; appId: string | null; configId: string | null; version: string; phoneIdActual: string | null; ultima: { en: string; phoneId?: string } | null };
+type FBSdk = { init(o: Record<string, unknown>): void; login(cb: (r: { authResponse?: { code?: string } }) => void, o: Record<string, unknown>): void };
+
+/** Carga el SDK de Facebook una sola vez (solo en esta pantalla y solo para el admin). */
+function cargarSdk(appId: string, version: string): Promise<FBSdk> {
+  const w = window as unknown as { FB?: FBSdk; fbAsyncInit?: () => void };
+  if (w.FB) return Promise.resolve(w.FB);
+  return new Promise((ok, falla) => {
+    w.fbAsyncInit = () => { w.FB!.init({ appId, autoLogAppEvents: true, xfbml: false, version }); ok(w.FB!); };
+    const s = Object.assign(document.createElement('script'), { src: 'https://connect.facebook.net/es_LA/sdk.js', async: true, defer: true, crossOrigin: 'anonymous' });
+    s.onerror = () => falla(new Error('No cargó Facebook. Revisa tu señal o desactiva el bloqueador.'));
+    document.head.append(s);
+  });
+}
+
+/** Alta del número de la barbería con Embedded Signup de Meta, en coexistencia con la app WhatsApp Business. */
+function AltaWhatsApp() {
+  const [cfg, setCfg] = useState<ConfigAlta | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [res, setRes] = useState<{ ok?: boolean; phoneId?: string | null; cambiarPhoneId?: boolean; error?: string; pasos?: unknown } | null>(null);
+  useEffect(() => { api<ConfigAlta>('/api/whatsapp/alta').then(setCfg).catch(() => setCfg(null)); }, []);
+  if (!cfg?.listo) return null;
+
+  async function iniciar() {
+    setOcupado(true);
+    setRes(null);
+    try {
+      const FB = await cargarSdk(cfg!.appId!, cfg!.version);
+      // Meta manda los IDs por postMessage y el código por el callback; puede llegar uno antes que otro.
+      let ids: { waba_id?: string; phone_number_id?: string } | null = null;
+      let code: string | null = null;
+      let quitar = () => {};
+      const fin = new Promise<void>((listo, cancelar) => {
+        const revisar = () => { if (ids && code) listo(); };
+        const oir = (e: MessageEvent) => {
+          if (!/(^|\.)facebook\.com$/.test(new URL(e.origin).hostname)) return;
+          try {
+            const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+            if (d?.type !== 'WA_EMBEDDED_SIGNUP') return;
+            if (d.event === 'FINISH' || d.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') { ids = d.data ?? {}; revisar(); }
+            else if (d.event === 'CANCEL') cancelar(new Error('Se cerró el alta antes de terminar.'));
+            else if (d.event === 'ERROR') cancelar(new Error(d.data?.error_message ?? 'Meta reportó un error.'));
+          } catch { /* otros mensajes de Facebook */ }
+        };
+        window.addEventListener('message', oir);
+        FB.login((r) => {
+          code = r.authResponse?.code ?? null;
+          if (!code) cancelar(new Error('No se completó el alta (falta tocar Finalizar).'));
+          else { setTimeout(() => (ids ? revisar() : cancelar(new Error('Meta no devolvió la cuenta.'))), 3000); revisar(); }
+        }, {
+          config_id: cfg!.configId,
+          response_type: 'code',
+          override_default_response_type: true,
+          extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' },
+        });
+        quitar = () => window.removeEventListener('message', oir);
+      });
+      try { await fin; } finally { quitar(); }
+      const r = await api<NonNullable<typeof res>>('/api/whatsapp/alta', { method: 'POST', json: { code, ...(ids as { waba_id?: string; phone_number_id?: string } | null) } });
+      setRes(r);
+      toast(r.ok ? 'Número conectado. Deja abierta la app de WhatsApp unos minutos.' : 'El alta quedó a medias; mira el detalle');
+    } catch (e) {
+      setRes({ error: (e as Error).message });
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <section class="datos-demo">
+      <span>
+        <b>Dar de alta el número de la barbería</b>
+        <small>Snoop conserva su app WhatsApp Business. Ten su teléfono a la mano: Meta le manda un código y le pide tocar Conectar.</small>
+      </span>
+      <button type="button" class="btn tonal tocable" disabled={ocupado} onClick={iniciar}>{ocupado ? 'En Meta…' : 'Conectar con Meta'}</button>
+      {cfg.ultima && !res && <small>Último alta: {new Date(cfg.ultima.en).toLocaleString('es-MX')}{cfg.ultima.phoneId && cfg.ultima.phoneId !== cfg.phoneIdActual ? ` · falta poner WHATSAPP_PHONE_ID = ${cfg.ultima.phoneId} en Cloudflare` : ''}</small>}
+      {res?.error && <small>{res.error}</small>}
+      {res?.cambiarPhoneId && <small><b>Último paso:</b> en Cloudflare cambia el secreto WHATSAPP_PHONE_ID a <b>{res.phoneId}</b>.</small>}
+      {res?.pasos !== undefined && <pre style="white-space:pre-wrap;font-size:12px;margin:0;max-height:240px;overflow:auto">{JSON.stringify(res.pasos, null, 2)}</pre>}
     </section>
   );
 }

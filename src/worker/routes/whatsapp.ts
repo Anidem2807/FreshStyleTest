@@ -62,6 +62,8 @@ whatsapp.post('/whatsapp/webhook', async (c) => {
   return c.json({ ok: true });
 });
 
+const SINCRONIZACION = new Set(['history', 'smb_app_state_sync', 'smb_message_echoes']);
+
 // Diagnóstico: los últimos 15 avisos de Meta quedan en ajustes.whatsapp_diagnostico (sin teléfonos ni textos).
 async function anotarDiag(env: Env, evento: Record<string, unknown>) {
   try {
@@ -76,6 +78,8 @@ async function anotarDiag(env: Env, evento: Record<string, unknown>) {
 
 function diagnostico(env: Env, cuerpo: unknown, firma: boolean) {
   const valores = ((cuerpo as { entry?: { changes?: { field?: string; value?: Record<string, unknown> }[] }[] })?.entry ?? []).flatMap((e) => e.changes ?? []);
+  // Coexistencia: historial, contactos y mensajes que Snoop manda desde su app llegan en ráfagas. Se aceptan con 200 y no se guardan.
+  if (valores.length && valores.every((v) => v.field && SINCRONIZACION.has(v.field))) return Promise.resolve();
   const mensajes = valores.flatMap((v) => (v.value?.messages as { type?: string; button?: { payload?: string } }[]) ?? []);
   const estados = valores.flatMap((v) => (v.value?.statuses as { status?: string; errors?: { code?: number; title?: string }[] }[]) ?? []);
   return anotarDiag(env, {
@@ -123,4 +127,74 @@ whatsapp.post('/whatsapp/conectar', requiere('admin'), async (c) => {
   const lista = await g(`${waba}/subscribed_apps`);
   pasos.appsSuscritas = (lista.j.data ?? []).map((a: Record<string, any>) => a.whatsapp_business_api_data?.name ?? a.name ?? a.id);
   return c.json({ ok: sub.ok, pasos });
+});
+
+// ── Alta del número con Embedded Signup (coexistencia: la app WhatsApp Business de Snoop sigue funcionando) ──
+// El navegador abre el flujo de Meta; al terminar manda aquí el código y los IDs. El Worker cambia el código por un
+// token de negocio, suscribe la cuenta a esta app y arranca la sincronización de contactos e historial, que Meta
+// exige en las primeras 24 h. El token de negocio no se guarda: los envíos siguen con WHATSAPP_TOKEN.
+const ALTA = 'whatsapp_alta';
+const soloDigitos = (v: unknown) => (/^\d{5,25}$/.test(String(v ?? '').trim()) ? String(v).trim() : null);
+
+whatsapp.get('/whatsapp/alta', requiere('admin'), async (c) => {
+  const { data } = await supabaseAdmin(c.env).from('ajustes').select('valor').eq('clave', ALTA).maybeSingle();
+  const listo = Boolean(c.env.META_APP_ID && c.env.WHATSAPP_CONFIG_ID && c.env.WHATSAPP_APP_SECRET);
+  return c.json({
+    listo,
+    appId: listo ? c.env.META_APP_ID : null,
+    configId: listo ? c.env.WHATSAPP_CONFIG_ID : null,
+    version: VERSION_GRAPH,
+    phoneIdActual: c.env.WHATSAPP_PHONE_ID ?? null,
+    ultima: data?.valor ?? null,
+  });
+});
+
+whatsapp.post('/whatsapp/alta', requiere('admin'), async (c) => {
+  const env = c.env;
+  if (!env.META_APP_ID || !env.WHATSAPP_CONFIG_ID || !env.WHATSAPP_APP_SECRET)
+    return c.json({ error: 'Faltan META_APP_ID, WHATSAPP_CONFIG_ID o WHATSAPP_APP_SECRET en Cloudflare' }, 409);
+  const b = await c.req.json<{ code?: string; waba_id?: string; phone_number_id?: string }>().catch(() => ({}) as Record<string, string>);
+  const code = typeof b.code === 'string' && b.code.length < 2000 ? b.code : null;
+  const waba = soloDigitos(b.waba_id);
+  if (!code || !waba) return c.json({ error: 'Faltan el código o la cuenta que devolvió Meta' }, 400);
+
+  const graph = async (ruta: string, token: string, init: { metodo?: string; json?: unknown } = {}) => {
+    const r = await fetch(`https://graph.facebook.com/${VERSION_GRAPH}/${ruta}`, {
+      method: init.metodo ?? 'GET',
+      headers: { Authorization: `Bearer ${token}`, ...(init.json ? { 'Content-Type': 'application/json' } : {}) },
+      body: init.json ? JSON.stringify(init.json) : undefined,
+    });
+    const j = (await r.json().catch(() => ({}))) as Record<string, any>;
+    return { ok: r.ok, j, error: r.ok ? undefined : (j.error?.message as string | undefined) ?? `HTTP ${r.status}` };
+  };
+
+  // 1. Código → token de negocio (el código vence en segundos).
+  const q = new URLSearchParams({ client_id: env.META_APP_ID, client_secret: env.WHATSAPP_APP_SECRET, code });
+  const tr = await fetch(`https://graph.facebook.com/${VERSION_GRAPH}/oauth/access_token?${q}`);
+  const tj = (await tr.json().catch(() => ({}))) as { access_token?: string; error?: { message?: string } };
+  if (!tr.ok || !tj.access_token) return c.json({ error: `Meta no aceptó el código: ${tj.error?.message ?? tr.status}` }, 502);
+  const token = tj.access_token;
+
+  const pasos: Record<string, unknown> = { waba };
+  // 2. Número: el que mandó el navegador o el primero de la cuenta.
+  let phone = soloDigitos(b.phone_number_id);
+  const nums = await graph(`${waba}/phone_numbers?fields=id,display_phone_number,verified_name`, token);
+  if (!phone) phone = nums.j.data?.[0]?.id ?? null;
+  const num = (nums.j.data ?? []).find((n: { id: string }) => n.id === phone);
+  pasos.numero = num ? { id: num.id, nombre: num.verified_name, terminacion: String(num.display_phone_number ?? '').slice(-4) } : phone;
+  // 3. Suscribir la cuenta a esta app (sin esto no llegan los toques de Confirmar / Cancelar).
+  const sub = await graph(`${waba}/subscribed_apps`, token, { metodo: 'POST' });
+  pasos.suscrita = sub.ok || sub.error;
+  // 4. Coexistencia: el número ya está registrado (no se llama /register). Sincronizar contactos e historial.
+  if (phone) {
+    for (const tipo of ['smb_app_state_sync', 'history'] as const) {
+      const s = await graph(`${phone}/smb_app_data`, token, { metodo: 'POST', json: { messaging_product: 'whatsapp', sync_type: tipo } });
+      pasos[tipo] = s.ok ? s.j.request_id ?? true : s.error;
+    }
+    const estado = await graph(`${phone}?fields=is_on_biz_app,platform_type`, token);
+    pasos.coexistencia = estado.ok ? { enApp: estado.j.is_on_biz_app, plataforma: estado.j.platform_type } : estado.error;
+  }
+  const registro = { en: new Date().toISOString(), phoneId: phone, ...pasos };
+  await supabaseAdmin(env).from('ajustes').upsert({ clave: ALTA, valor: registro, actualizado: new Date().toISOString() });
+  return c.json({ ok: Boolean(phone) && sub.ok, phoneId: phone, cambiarPhoneId: Boolean(phone && phone !== env.WHATSAPP_PHONE_ID), pasos });
 });
