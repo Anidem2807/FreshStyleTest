@@ -197,6 +197,13 @@ label.btn.deshabilitado { opacity: 0.6; pointer-events: none; }
 .pronto b { font: 600 1.0625rem/1.4rem Inter, sans-serif; font-variant-numeric: tabular-nums; }
 .pronto:only-child { grid-column: 1 / -1; }
 .pronto:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* Con quién: elegir barbero o "el primero con lugar" (solo con más de un barbero). */
+.con-quien { display: grid; gap: 8px; margin-bottom: 20px; }
+.con-quien h2 { margin: 0; font: 600 1rem/1.5rem Inter, sans-serif; }
+.con-quien-lista { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+.con-quien-lista .chip { min-height: 40px; }
+/* Selector de barbero del panel (solo el administrador lo ve con más de un barbero). */
+.selector-barbero { flex-wrap: wrap; overflow: visible; margin: 0 0 12px; padding: 0; }
 
 /* Transición entre pasos: desliza hacia adelante o hacia atrás (tipos de transición de vista). */
 html:active-view-transition-type(adelante)::view-transition-old(paso-reserva) { animation: var(--dur-short) var(--emph-acc) both paso-sale-izq; }

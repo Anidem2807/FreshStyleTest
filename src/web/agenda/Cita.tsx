@@ -12,7 +12,7 @@ import { MAPA, diaLargoDe, enlaceCalendario, horaCita } from './util';
 // Página del enlace del correo: ver, confirmar o cancelar la cita.
 // Los enlaces del correo no cambian nada solos (los antivirus de correo abren enlaces): siempre hay un botón.
 interface CitaPublica {
-  inicio: string; fin: string; estado: string; precio: number; servicio: string; servicio_id: string; nombre: string; direccion: string;
+  inicio: string; fin: string; estado: string; precio: number; servicio: string; servicio_id: string; nombre: string; direccion: string; barbero?: string | null;
   encuesta: { calificacion: number; comentario: string } | null; puedeCalificar: boolean; lealtad?: Lealtad | null;
   anticipo?: { monto: number; estado: string; vence: string | null; metodo: string | null } | null;
 }
@@ -136,7 +136,7 @@ export function Cita() {
               <span class={`estado ${cita.estado}`}>{ESTADO[cita.estado] ?? cita.estado}</span>
               <span class="cuando">{diaLargoDe(cita.inicio)}</span>
               <span class="title-m">{horaCita(cita.inicio)} – {horaCita(cita.fin)}</span>
-              <span>{cita.servicio} · {dinero(cita.precio)}</span>
+              <span>{cita.servicio}{cita.barbero ? ` con ${cita.barbero.trim().split(/\s+/)[0]}` : ''} · {dinero(cita.precio)}</span>
               <span class="muted">{cita.direccion}</span>
             </section>
             {activa && (

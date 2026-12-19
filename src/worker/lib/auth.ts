@@ -18,7 +18,7 @@ export const requiere =
       .eq('id', data.user.id)
       .maybeSingle();
     if (!perfil || !perfil.activo) return c.json({ error: 'Tu cuenta no está activa. Pide acceso al administrador.' }, 403);
-    if (roles.length && !roles.includes(perfil.rol) && perfil.rol !== 'admin') return c.json({ error: 'No tienes permiso para esto' }, 403);
+    if (roles.length && !roles.includes(perfil.rol) && perfil.rol !== 'admin' && !(roles.includes('barbero') && perfil.permisos?.includes('barbero'))) return c.json({ error: 'No tienes permiso para esto' }, 403);
     const { id, nombre, rol, sucursal_id, punto_venta, permisos } = perfil;
     c.set('perfil', { id, nombre, rol, sucursal_id, punto_venta, permisos: permisos ?? [] } as Perfil);
     await next();

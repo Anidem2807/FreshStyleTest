@@ -11,6 +11,7 @@ import { waConfigurado } from '../lib/whatsapp';
 import { DIAS_AGENDA, HORA_VALIDA, aMinutos, correoValido, horarioDeFecha, horariosLibres, sumarDias, turnosDeFecha, type Descanso, type HorarioDia, type HorarioFecha, type Rango } from '../../shared/agenda';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { normalizarTelefono } from '../../shared/telefono';
+import { listaNombres } from '../../shared/tipos';
 import { avisarEspera, lealtadDe } from './barberia';
 import { datosCliente, guardarCliente } from './clientes';
 import { historialCliente, iniciarAnticipo, liberarVencidos, pagosDeCitas } from './pagos';
@@ -23,14 +24,26 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIVAS = ['pendiente', 'confirmada'];
 const MAX_CITAS_POR_CLIENTE = 2;
 
-/** El barbero de la agenda: la primera cuenta activa con horario semanal. */
-export async function barberoPrincipal(sb: SupabaseClient): Promise<{ id: string; nombre: string; sucursal_id: string | null } | null> {
-  const { data } = await sb.from('horario_semanal').select('barbero_id, perfiles!inner(id, nombre, activo, sucursal_id, creado)').eq('perfiles.activo', true);
-  const unicos = new Map<string, { id: string; nombre: string; sucursal_id: string | null; creado: string }>();
-  for (const r of (data ?? []) as unknown as { perfiles: { id: string; nombre: string; sucursal_id: string | null; creado: string } }[]) unicos.set(r.perfiles.id, r.perfiles);
-  const [b] = [...unicos.values()].sort((a, z) => a.creado.localeCompare(z.creado));
-  return b ? { id: b.id, nombre: b.nombre, sucursal_id: b.sucursal_id } : null;
+export interface Barbero { id: string; nombre: string; sucursal_id: string | null }
+
+/**
+ * Quienes atienden citas: cuentas activas con rol barbero o con el permiso extra 'barbero' (Snoop es
+ * administrador, Aarón es vendedor). El primero en darse de alta va primero.
+ */
+export async function barberos(sb: SupabaseClient): Promise<Barbero[]> {
+  const { data } = await sb.from('perfiles').select('id, nombre, rol, permisos, activo, sucursal_id, creado').eq('activo', true).order('creado');
+  return ((data ?? []) as { id: string; nombre: string; rol: string; permisos: string[] | null; sucursal_id: string | null }[])
+    .filter((p) => p.rol === 'barbero' || p.permisos?.includes('barbero'))
+    .map(({ id, nombre, sucursal_id }) => ({ id, nombre, sucursal_id }));
 }
+
+/** El primer barbero (el de la portada cuando hace falta uno solo). */
+export async function barberoPrincipal(sb: SupabaseClient): Promise<Barbero | null> {
+  return (await barberos(sb))[0] ?? null;
+}
+
+/** Barberos que hacen un servicio (servicios.barberos null o vacío = todos). */
+export const hacenServicio = (l: Barbero[], s: { barberos?: string[] | null }) => (s.barberos?.length ? l.filter((b) => s.barberos!.includes(b.id)) : l);
 
 /** Todo lo que hace falta para calcular horarios libres en un rango de días. */
 export async function datosAgenda(sb: SupabaseClient, barbero: string, desde: string, hasta: string, excluirCita?: string) {
@@ -39,7 +52,7 @@ export async function datosAgenda(sb: SupabaseClient, barbero: string, desde: st
     sb.from('descansos').select('dia, inicio, fin').eq('barbero_id', barbero),
     sb.from('bloqueos').select('inicio, fin').eq('barbero_id', barbero).lt('inicio', hasta).gt('fin', desde),
     sb.from('citas').select('id, inicio, fin').eq('barbero_id', barbero).in('estado', ACTIVAS).lt('inicio', hasta).gt('fin', desde),
-    leerTurnos(sb),
+    leerTurnos(sb, barbero),
     leerFechas(sb, barbero, diaEn(new Date(desde)), diaEn(new Date(hasta))),
   ]);
   const error = h.error || d.error || b.error || c.error;
@@ -62,19 +75,56 @@ export async function leerFechas(sb: SupabaseClient, barbero: string, desde: str
   return (data ?? []).map((x) => ({ fecha: x.fecha, abre: x.abre?.slice(0, 5) ?? null, cierra: x.cierra?.slice(0, 5) ?? null, turnos: x.turnos ?? null, motivo: x.motivo ?? '' }));
 }
 
-/** Horas fijas por día de la semana guardadas en ajustes ('turnos'): { "1": ["10:00", "11:00"], … }. */
-export async function leerTurnos(sb: SupabaseClient): Promise<Record<number, string[]>> {
-  const { data } = await sb.from('ajustes').select('valor').eq('clave', 'turnos').maybeSingle();
-  const v = (data?.valor ?? {}) as Record<string, unknown>;
+/**
+ * Horas fijas de inicio de un barbero por día de la semana: { 1: ["10:00", "10:45"], … }. Salen de su horario
+ * semanal; el día que no tiene propias usa las de ajustes ('turnos'), que eran de toda la barbería.
+ */
+export async function leerTurnos(sb: SupabaseClient, barbero?: string): Promise<Record<number, string[]>> {
+  const [{ data }, propias] = await Promise.all([
+    sb.from('ajustes').select('valor').eq('clave', 'turnos').maybeSingle(),
+    barbero ? sb.from('horario_semanal').select('dia, turnos').eq('barbero_id', barbero) : Promise.resolve({ data: null, error: null }),
+  ]);
+  const limpia = (l: unknown) => (Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string' && HORA_VALIDA.test(x)) : null);
   const r: Record<number, string[]> = {};
-  for (const [k, l] of Object.entries(v)) if (Array.isArray(l)) r[Number(k)] = l.filter((x): x is string => typeof x === 'string' && HORA_VALIDA.test(x));
+  for (const [k, l] of Object.entries((data?.valor ?? {}) as Record<string, unknown>)) { const x = limpia(l); if (x) r[Number(k)] = x; }
+  if (!propias.error) for (const f of (propias.data ?? []) as { dia: number; turnos: string[] | null }[]) { const x = limpia(f.turnos); if (x?.length) r[f.dia] = x; }
   return r;
 }
 
 async function servicioActivo(sb: SupabaseClient, id: string | undefined) {
   if (!id || !UUID.test(id)) return null;
-  const { data } = await sb.from('servicios').select('id, nombre, precio, duracion_min').eq('id', id).eq('activo', true).maybeSingle();
-  return data;
+  // Sin la columna barberos (antes de la migración) se lee sin ella: todos hacen todo.
+  let r = await sb.from('servicios').select('id, nombre, precio, duracion_min, barberos').eq('id', id).eq('activo', true).maybeSingle();
+  if (r.error) r = await sb.from('servicios').select('id, nombre, precio, duracion_min').eq('id', id).eq('activo', true).maybeSingle() as typeof r;
+  return r.data as { id: string; nombre: string; precio: number; duracion_min: number; barberos?: string[] | null } | null;
+}
+
+type DatosAgenda = Awaited<ReturnType<typeof datosAgenda>>;
+
+/** Horarios libres de un barbero en un día, con lo que ya se leyó de su agenda. */
+const libresDe = (env: Env, d: DatosAgenda, dia: string, duracion: number, ocupados = d.ocupados) =>
+  horariosLibres({ dia, zona: env.ZONA_HORARIA, horario: d.horarioDe(dia), descansos: d.descansos, ocupados, duracion, turnos: d.turnosDe(dia) });
+
+/**
+ * Horarios libres de un día para varios barberos. "quien" dice a quién le toca cada hora si el cliente
+ * elige "el primero con lugar": entre los que tienen libre esa hora, el que tiene más lugar ese día
+ * (así se reparte el trabajo).
+ */
+async function libresDelDia(env: Env, sb: SupabaseClient, lista: Barbero[], dia: string, duracion: number) {
+  const desde = inicioDelDia(dia, env.ZONA_HORARIA);
+  const hasta = inicioDelDia(sumarDias(dia, 1), env.ZONA_HORARIA);
+  const por = await Promise.all(lista.map(async (b) => ({ b, libres: libresDe(env, await datosAgenda(sb, b.id, desde, hasta), dia, duracion) })));
+  const quien: Record<string, Barbero> = {};
+  for (const { b, libres } of [...por].sort((a, z) => z.libres.length - a.libres.length)) for (const h of libres) quien[h] ??= b;
+  return { horarios: Object.keys(quien).sort(), quien, por };
+}
+
+/** Barberos del servicio, o solo el pedido si lo hace. null = pidió uno que no hace ese servicio. */
+async function barberosPara(sb: SupabaseClient, s: { barberos?: string[] | null }, pedido?: string | null) {
+  const todos = hacenServicio(await barberos(sb), s);
+  if (!pedido) return { todos, lista: todos };
+  const uno = todos.find((b) => b.id === pedido);
+  return { todos, lista: uno ? [uno] : null };
 }
 
 const hoy = (env: Env) => diaEn(new Date(), env.ZONA_HORARIA);
@@ -93,22 +143,24 @@ agenda.get('/agenda/dias', async (c) => {
   await liberarVencidos(sb);
   const s = await servicioActivo(sb, c.req.query('servicio'));
   if (!s) return c.json({ error: 'Elige un servicio' }, 400);
-  const barbero = await barberoPrincipal(sb);
-  if (!barbero) return c.json({ dias: [], barbero: null });
+  const { todos, lista } = await barberosPara(sb, s, c.req.query('barbero'));
+  const elegibles = todos.map(({ id, nombre }) => ({ id, nombre }));
+  if (!lista?.length) return c.json({ dias: [], barbero: null, barberos: elegibles });
   const primero = hoy(c.env);
   const desde = inicioDelDia(primero, c.env.ZONA_HORARIA);
   const hasta = inicioDelDia(sumarDias(primero, DIAS_AGENDA), c.env.ZONA_HORARIA);
-  const datos = await datosAgenda(sb, barbero.id, desde, hasta);
+  const agendas = await Promise.all(lista.map((b) => datosAgenda(sb, b.id, desde, hasta)));
   const dias = Array.from({ length: DIAS_AGENDA }, (_, i) => {
     const dia = sumarDias(primero, i);
-    const base = { dia, zona: c.env.ZONA_HORARIA, horario: datos.horarioDe(dia), descansos: datos.descansos, duracion: s.duracion_min, turnos: datos.turnosDe(dia) };
-    const libres = horariosLibres({ ...base, ocupados: datos.ocupados }).length;
+    // Con varios barberos, cuenta las horas distintas en que alguno tiene lugar.
+    const horas = new Set(agendas.flatMap((d) => libresDe(c.env, d, dia, s.duracion_min)));
+    const libres = horas.size;
     // Lleno = abre y tendría lugar si no fuera por las citas: ahí se ofrece la lista de espera.
-    const lleno = !libres && horariosLibres({ ...base, ocupados: datos.bloqueos }).length > 0;
+    const lleno = !libres && agendas.some((d) => libresDe(c.env, d, dia, s.duracion_min, d.bloqueos).length > 0);
     return { dia, libres, lleno };
   });
   c.header('Cache-Control', 'no-store');
-  return c.json({ dias, barbero: barbero.nombre });
+  return c.json({ dias, barbero: lista.length === 1 ? lista[0].nombre : listaNombres(lista.map((b) => b.nombre)), barberos: elegibles });
 });
 
 // Horarios libres de un día.
@@ -118,17 +170,15 @@ agenda.get('/agenda/horarios', async (c) => {
   const dia = c.req.query('dia') ?? '';
   const s = await servicioActivo(sb, c.req.query('servicio'));
   if (!s || !DIA.test(dia)) return c.json({ error: 'Elige servicio y día' }, 400);
-  const barbero = await barberoPrincipal(sb);
-  if (!barbero) return c.json({ horarios: [] });
-  const desde = inicioDelDia(dia, c.env.ZONA_HORARIA);
-  const datos = await datosAgenda(sb, barbero.id, desde, inicioDelDia(sumarDias(dia, 1), c.env.ZONA_HORARIA));
+  const { lista } = await barberosPara(sb, s, c.req.query('barbero'));
+  if (!lista?.length) return c.json({ horarios: [], quien: {} });
+  const r = await libresDelDia(c.env, sb, lista, dia, s.duracion_min);
   c.header('Cache-Control', 'no-store');
-  return c.json({
-    horarios: horariosLibres({ dia, zona: c.env.ZONA_HORARIA, horario: datos.horarioDe(dia), descansos: datos.descansos, ocupados: datos.ocupados, duracion: s.duracion_min, turnos: datos.turnosDe(dia) }),
-  });
+  // quien: nombre de quien atendería cada hora (solo informativo; al reservar se vuelve a calcular).
+  return c.json({ horarios: r.horarios, quien: Object.fromEntries(Object.entries(r.quien).map(([h, b]) => [h, b.nombre])) });
 });
 
-interface Reserva { servicio_id?: string; inicio?: string; nombre?: string; telefono?: string; email?: string; notas?: string; sitio?: string }
+interface Reserva { servicio_id?: string; barbero_id?: string | null; inicio?: string; nombre?: string; telefono?: string; email?: string; notas?: string; sitio?: string }
 
 /** Revisa que el horario siga libre, guarda cliente y cita. Lo usan la reserva pública y el panel. */
 async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web' | 'panel') {
@@ -144,15 +194,21 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
   const inicio = new Date(b.inicio ?? '');
   if (Number.isNaN(inicio.getTime())) return { error: 'Elige un horario', status: 400 } as const;
 
-  const barbero = await barberoPrincipal(sb);
-  if (!barbero) return { error: 'La agenda aún no está abierta', status: 409 } as const;
+  const pedido = b.barbero_id && UUID.test(b.barbero_id) ? b.barbero_id : null;
+  // Desde el panel se puede agendar a quien sea que atienda citas, aunque el servicio no esté marcado para él.
+  const { lista } = origen === 'web' ? await barberosPara(sb, s, pedido) : await barberosPara(sb, {}, pedido);
+  if (lista === null) return { error: 'Elige otro barbero para este servicio', status: 400 } as const;
+  if (!lista.length) return { error: 'La agenda aún no está abierta', status: 409 } as const;
   const dia = diaEn(inicio, env.ZONA_HORARIA);
   if (origen === 'web' && (dia < hoy(env) || dia >= sumarDias(hoy(env), DIAS_AGENDA))) return { error: 'Ese día no está disponible', status: 400 } as const;
   const fin = new Date(inicio.getTime() + s.duracion_min * 60000);
+  let barbero = lista[0];
   if (origen === 'web') {
-    const datos = await datosAgenda(sb, barbero.id, inicioDelDia(dia, env.ZONA_HORARIA), inicioDelDia(sumarDias(dia, 1), env.ZONA_HORARIA));
-    const libres = horariosLibres({ dia, zona: env.ZONA_HORARIA, horario: datos.horarioDe(dia), descansos: datos.descansos, ocupados: datos.ocupados, duracion: s.duracion_min, turnos: datos.turnosDe(dia) });
-    if (!libres.includes(inicio.toISOString())) return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409 } as const;
+    // "El primero con lugar": le toca a quien tenga libre esa hora y más lugar ese día.
+    const { quien } = await libresDelDia(env, sb, lista, dia, s.duracion_min);
+    const elegido = quien[inicio.toISOString()];
+    if (!elegido) return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409 } as const;
+    barbero = elegido;
   }
 
   // Cliente por teléfono. La reserva pública no cambia los datos de un cliente que ya existe (ver guardarCliente).
@@ -176,7 +232,7 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
     if (e2.code === '23P01') return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409 } as const; // choque de citas
     throw new Error(e2.message);
   }
-  const datos: DatosCita = { token: cita.token, inicio: inicio.toISOString(), fin: fin.toISOString(), cliente: nombre, email, telefono, servicio: s.nombre, precio: Number(s.precio), direccion: await direccion(sb) };
+  const datos: DatosCita = { token: cita.token, inicio: inicio.toISOString(), fin: fin.toISOString(), cliente: nombre, email, telefono, servicio: s.nombre, precio: Number(s.precio), direccion: await direccion(sb), barbero: barbero.nombre };
   return { cita, datos } as const;
 }
 
@@ -200,10 +256,10 @@ agenda.post('/citas', captcha, async (c) => {
   return c.json({ token: r.cita.token, correo: enviado.correo, whatsapp: enviado.whatsapp }, 201);
 });
 
-const SELECT_CITA = 'id, token, inicio, fin, estado, precio, notas, origen, servicio_id, cliente_id, servicios(nombre, duracion_min), clientes(nombre, telefono, email, sin_correos)';
+const SELECT_CITA = 'id, token, inicio, fin, estado, precio, notas, origen, servicio_id, cliente_id, barbero_id, servicios(nombre, duracion_min), clientes(nombre, telefono, email, sin_correos), barbero:perfiles!citas_barbero_id_fkey(nombre)';
 type CitaFila = {
-  id: string; token: string; inicio: string; fin: string; estado: string; precio: number; notas: string; origen: string; servicio_id: string; cliente_id: string;
-  servicios: { nombre: string; duracion_min: number }; clientes: { nombre: string; telefono: string; email: string | null; sin_correos: boolean };
+  id: string; token: string; inicio: string; fin: string; estado: string; precio: number; notas: string; origen: string; servicio_id: string; cliente_id: string; barbero_id: string;
+  servicios: { nombre: string; duracion_min: number }; clientes: { nombre: string; telefono: string; email: string | null; sin_correos: boolean }; barbero: { nombre: string } | null;
 };
 
 async function citaPorToken(sb: SupabaseClient, token: string) {
@@ -224,7 +280,7 @@ agenda.get('/citas/token/:token', async (c) => {
   ]);
   return c.json({
     inicio: cita.inicio, fin: cita.fin, estado: cita.estado, precio: Number(cita.precio), servicio: cita.servicios.nombre, servicio_id: cita.servicio_id,
-    nombre: cita.clientes.nombre.split(' ')[0], direccion: await direccion(sb), encuesta, puedeCalificar: puedeCalificar(cita),
+    nombre: cita.clientes.nombre.split(' ')[0], direccion: await direccion(sb), encuesta, puedeCalificar: puedeCalificar(cita), barbero: cita.barbero?.nombre ?? null,
     lealtad: lealtad?.activa ? lealtad : null,
     anticipo: pagosCita.get(cita.id) ?? null,
   });
@@ -288,11 +344,25 @@ agenda.post('/citas/token/:token/:accion{confirmar|cancelar}', async (c) => {
 
 const panel = requiere('barbero');
 
-/** Barbero sobre el que trabaja el panel: él mismo, o el principal si quien entra es administrador. */
-async function barberoDelPanel(sb: SupabaseClient, perfil: { id: string; rol: string; permisos?: string[] }): Promise<string | null> {
-  if (perfil.rol === 'barbero' || perfil.permisos?.includes('barbero')) return perfil.id;
-  return (await barberoPrincipal(sb))?.id ?? null;
+type PerfilPanel = { id: string; rol: string; permisos?: string[] };
+
+/**
+ * Barbero sobre el que trabaja el panel. Cada barbero solo ve y cambia lo suyo. El administrador puede
+ * pedir el de cualquiera (?barbero=…); si no pide, es él mismo si atiende citas, o el primero.
+ */
+async function barberoDelPanel(sb: SupabaseClient, perfil: PerfilPanel, pedido?: string | null): Promise<string | null> {
+  const atiende = perfil.rol === 'barbero' || !!perfil.permisos?.includes('barbero');
+  if (perfil.rol !== 'admin') return atiende ? perfil.id : null;
+  const lista = await barberos(sb);
+  if (pedido && lista.some((b) => b.id === pedido)) return pedido;
+  if (atiende) return perfil.id;
+  return lista[0]?.id ?? null;
 }
+const pedidoDe = (c: { req: { query(k: string): string | undefined } }) => c.req.query('barbero') || null;
+
+/** ¿Puede esta cuenta tocar esta cita? El administrador, todas; un barbero, solo las suyas. */
+const esSuya = (perfil: PerfilPanel, cita: { barbero_id: string }) => perfil.rol === 'admin' || cita.barbero_id === perfil.id;
+const NO_ES_TUYA = { error: 'Esta cita es de otro barbero' };
 const SIN_BARBERO = { error: 'Aún nadie atiende citas. En Equipo, abre la cuenta de quien da los cortes y activa “Atiende citas”.' };
 
 // Citas y bloqueos de un rango (por defecto, un día).
@@ -301,19 +371,25 @@ agenda.get('/agenda/panel', panel, async (c) => {
   const desdeDia = c.req.query('desde') || hoy(c.env);
   const hastaDia = c.req.query('hasta') || desdeDia;
   if (!DIA.test(desdeDia) || !DIA.test(hastaDia) || hastaDia < desdeDia) return c.json({ error: 'Fechas inválidas' }, 400);
-  const barbero = await barberoDelPanel(sb, c.get('perfil'));
-  if (!barbero) return c.json({ citas: [], bloqueos: [], horario: [], fechas: [], porDia: {}, sinBarbero: true });
+  const perfil = c.get('perfil');
+  const barbero = await barberoDelPanel(sb, perfil, pedidoDe(c));
+  if (!barbero) return c.json({ citas: [], bloqueos: [], horario: [], fechas: [], porDia: {}, sinBarbero: true, barberos: [] });
+  // El administrador ve la lista para cambiar de barbero; un barbero solo se ve a sí mismo.
+  const todos = (await barberos(sb)).map(({ id, nombre }) => ({ id, nombre }));
+  const visibles = perfil.rol === 'admin' ? todos : todos.filter((b) => b.id === barbero);
   const desde = inicioDelDia(desdeDia, c.env.ZONA_HORARIA);
   const hasta = inicioDelDia(sumarDias(hastaDia, 1), c.env.ZONA_HORARIA);
   const [citas, bloqueos, horario, conteo, espera, fechas] = await Promise.all([
-    sb.from('citas').select(SELECT_CITA).eq('barbero_id', barbero).gte('inicio', desde).lt('inicio', hasta).order('inicio'),
+    // ?barbero=todos (solo administrador, para el tablero de inicio): las citas de todos los barberos.
+    (perfil.rol === 'admin' && pedidoDe(c) === 'todos' ? sb.from('citas').select(SELECT_CITA) : sb.from('citas').select(SELECT_CITA).eq('barbero_id', barbero))
+      .gte('inicio', desde).lt('inicio', hasta).order('inicio'),
     sb.from('bloqueos').select('id, inicio, fin, motivo').eq('barbero_id', barbero).lt('inicio', hasta).gt('fin', desde).order('inicio'),
     sb.from('horario_semanal').select('dia, abre, cierra').eq('barbero_id', barbero).order('dia'),
     // Citas activas por día en los próximos 50 días, para los puntos del calendario.
     sb.from('citas').select('inicio').eq('barbero_id', barbero).in('estado', ACTIVAS)
       .gte('inicio', inicioDelDia(hoy(c.env), c.env.ZONA_HORARIA)).lt('inicio', inicioDelDia(sumarDias(hoy(c.env), DIAS_AGENDA), c.env.ZONA_HORARIA)),
     // Lista de espera del día (si la tabla aún no existe, se ignora).
-    sb.from('lista_espera').select('id, estado, creado, servicios(nombre), clientes(nombre, telefono)').gte('dia', desdeDia).lte('dia', hastaDia).in('estado', ['activa', 'avisada']).order('creado'),
+    listaEsperaDe(sb, barbero, desdeDia, hastaDia),
     // Días con horario especial: los del rango y los que vienen, para la lista del horario.
     leerFechas(sb, barbero, desdeDia < hoy(c.env) ? desdeDia : hoy(c.env), sumarDias(hoy(c.env), 366)),
   ]);
@@ -323,13 +399,28 @@ agenda.get('/agenda/panel', panel, async (c) => {
   for (const r of conteo.data ?? []) { const d = diaEn(new Date(r.inicio), c.env.ZONA_HORARIA); porDia[d] = (porDia[d] ?? 0) + 1; }
   const anticipos = await pagosDeCitas(sb, (citas.data ?? []).map((x) => x.id));
   const conAnticipo = (citas.data ?? []).map((x) => ({ ...x, anticipo: anticipos.get(x.id) ?? null }));
-  return c.json({ citas: conAnticipo, bloqueos: bloqueos.data, horario: horario.data, fechas, porDia, espera: espera.data ?? [], turnos: await leerTurnos(sb) });
+  return c.json({ citas: conAnticipo, bloqueos: bloqueos.data, horario: horario.data, fechas, porDia, espera, turnos: await leerTurnos(sb, barbero), barbero, barberos: visibles });
 });
+
+/** Lista de espera de esos días para este barbero (o con cualquiera). Si la tabla aún no existe, vacía. */
+async function listaEsperaDe(sb: SupabaseClient, barbero: string, desde: string, hasta: string) {
+  const q = (conBarbero: boolean) => {
+    const b = sb.from('lista_espera').select('id, estado, creado, servicios(nombre), clientes(nombre, telefono)').gte('dia', desde).lte('dia', hasta).in('estado', ['activa', 'avisada']).order('creado');
+    return conBarbero ? b.or(`barbero_id.is.null,barbero_id.eq.${barbero}`) : b;
+  };
+  let r = await q(true);
+  if (r.error) r = await q(false);
+  return r.data ?? [];
+}
 
 // Cita agendada por el barbero (cliente que llama o llega). No exige correo y puede ser en cualquier hueco.
 agenda.post('/agenda/citas', panel, async (c) => {
   const sb = supabaseAdmin(c.env);
-  const r = await crearCita(c.env, sb, await c.req.json<Reserva>().catch(() => ({}) as Reserva), 'panel');
+  const b = await c.req.json<Reserva>().catch(() => ({}) as Reserva);
+  // Un barbero agenda en su propia agenda; el administrador, en la del barbero que tenga abierta.
+  const barbero = await barberoDelPanel(sb, c.get('perfil'), b.barbero_id);
+  if (!barbero) return c.json(SIN_BARBERO, 409);
+  const r = await crearCita(c.env, sb, { ...b, barbero_id: barbero }, 'panel');
   if ('error' in r) return c.json({ error: r.error }, r.status);
   const enviado = await avisarConfirmacion(c.env, r.datos);
   if (enviado.alguno) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', r.cita.id);
@@ -372,6 +463,7 @@ agenda.patch('/agenda/citas/:id', panel, async (c) => {
   const { data: antes } = await sb.from('citas').select(SELECT_CITA).eq('id', id).maybeSingle();
   const cita = antes as unknown as CitaFila | null;
   if (!cita) return c.json({ error: 'No encontramos esa cita' }, 404);
+  if (!esSuya(c.get('perfil'), cita)) return c.json(NO_ES_TUYA, 403);
   const { error } = await sb.from('citas').update({ estado, ...(estado === 'cancelada' ? { cancelada_por: 'barbero' } : {}) }).eq('id', id);
   if (error) return c.json({ error: error.code === '23P01' ? 'Ese horario ya está ocupado' : error.message }, error.code === '23P01' ? 409 : 500);
   if (estado === 'completada' || estado === 'no_asistio')
@@ -393,6 +485,7 @@ agenda.post('/agenda/citas/:id/recordatorio', panel, async (c) => {
   const { data } = await sb.from('citas').select(SELECT_CITA).eq('id', id).maybeSingle();
   const cita = data as unknown as CitaFila | null;
   if (!cita) return c.json({ error: 'No encontramos esa cita' }, 404);
+  if (!esSuya(c.get('perfil'), cita)) return c.json(NO_ES_TUYA, 403);
   if (!ACTIVAS.includes(cita.estado) || Date.parse(cita.inicio) < Date.now()) return c.json({ error: 'Solo se recuerdan citas activas que aún no pasan' }, 409);
   const d = datosDe(cita, await direccion(sb));
   const canal = (await avisarRecordatorioCanal(c.env, d, Boolean(cita.clientes.email)));
@@ -469,7 +562,7 @@ agenda.post('/agenda/bloqueos', panel, async (c) => {
   if (Number.isNaN(inicio.getTime()) || Number.isNaN(fin.getTime()) || fin <= inicio) return c.json({ error: 'Revisa el inicio y el fin' }, 400);
   if (fin.getTime() - inicio.getTime() > 60 * 864e5) return c.json({ error: 'Máximo 60 días por bloqueo' }, 400);
   const sb = supabaseAdmin(c.env);
-  const barbero = await barberoDelPanel(sb, c.get('perfil'));
+  const barbero = await barberoDelPanel(sb, c.get('perfil'), pedidoDe(c));
   if (!barbero) return c.json(SIN_BARBERO, 409);
   const { data, error } = await sb.from('bloqueos').insert({ barbero_id: barbero, inicio: inicio.toISOString(), fin: fin.toISOString(), motivo: (b.motivo ?? '').trim().slice(0, 80) }).select('id').single();
   if (error) return fallo(c, error);
@@ -482,7 +575,7 @@ agenda.delete('/agenda/bloqueos/:id', panel, async (c) => {
   const id = c.req.param('id');
   if (!UUID.test(id)) return c.json({ error: 'Bloqueo inválido' }, 400);
   const sb = supabaseAdmin(c.env);
-  const barbero = await barberoDelPanel(sb, c.get('perfil'));
+  const barbero = await barberoDelPanel(sb, c.get('perfil'), pedidoDe(c));
   if (!barbero) return c.json(SIN_BARBERO, 409);
   const { data: quitado, error } = await sb.from('bloqueos').delete().eq('id', id).eq('barbero_id', barbero).select('inicio').maybeSingle();
   if (error) return fallo(c, error);
@@ -504,16 +597,15 @@ agenda.put('/agenda/horario', panel, async (c) => {
     if (l.length) turnos[d.dia] = l;
   }
   const sb = supabaseAdmin(c.env);
-  const barbero = await barberoDelPanel(sb, c.get('perfil'));
+  const barbero = await barberoDelPanel(sb, c.get('perfil'), pedidoDe(c));
   if (!barbero) return c.json(SIN_BARBERO, 409);
   const { error: e1 } = await sb.from('horario_semanal').delete().eq('barbero_id', barbero);
   if (e1) return fallo(c, e1);
   if (b.dias.length) {
-    const { error } = await sb.from('horario_semanal').insert(b.dias.map((d) => ({ barbero_id: barbero, dia: d.dia, abre: d.abre, cierra: d.cierra })));
+    // Las horas de inicio quedan con el horario de este barbero (cada quien las suyas).
+    const { error } = await sb.from('horario_semanal').insert(b.dias.map((d) => ({ barbero_id: barbero, dia: d.dia, abre: d.abre, cierra: d.cierra, turnos: turnos[d.dia] ?? null })));
     if (error) return fallo(c, error);
   }
-  const { error: e3 } = await sb.from('ajustes').upsert({ clave: 'turnos', valor: turnos, actualizado: new Date().toISOString() });
-  if (e3) return fallo(c, e3);
   return c.json({ ok: true });
 });
 
@@ -534,7 +626,7 @@ agenda.put('/agenda/fechas/:fecha', panel, async (c) => {
   }
   const motivo = String(b.motivo ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
   const sb = supabaseAdmin(c.env);
-  const barbero = await barberoDelPanel(sb, c.get('perfil'));
+  const barbero = await barberoDelPanel(sb, c.get('perfil'), pedidoDe(c));
   if (!barbero) return c.json(SIN_BARBERO, 409);
   const { error } = await sb.from('horario_fechas').upsert({
     barbero_id: barbero, fecha, abre: cerrado ? null : b.abre, cierra: cerrado ? null : b.cierra, turnos, motivo,
@@ -556,7 +648,7 @@ agenda.delete('/agenda/fechas/:fecha', panel, async (c) => {
   const fecha = c.req.param('fecha');
   if (!DIA.test(fecha)) return c.json({ error: 'Fecha inválida' }, 400);
   const sb = supabaseAdmin(c.env);
-  const barbero = await barberoDelPanel(sb, c.get('perfil'));
+  const barbero = await barberoDelPanel(sb, c.get('perfil'), pedidoDe(c));
   if (!barbero) return c.json(SIN_BARBERO, 409);
   const { error } = await sb.from('horario_fechas').delete().eq('barbero_id', barbero).eq('fecha', fecha);
   if (error) return fallo(c, error);
@@ -566,12 +658,17 @@ agenda.delete('/agenda/fechas/:fecha', panel, async (c) => {
 
 // Servicios: el barbero ajusta precio, duración y cuáles se ofrecen.
 agenda.get('/agenda/servicios', panel, async (c) => {
-  const { data, error } = await supabaseAdmin(c.env).from('servicios').select('id, nombre, descripcion, precio, duracion_min, es_paquete, activo, orden').order('orden');
-  if (error) return fallo(c, error);
-  return c.json(data);
+  const sb = supabaseAdmin(c.env);
+  let r = await sb.from('servicios').select('id, nombre, descripcion, precio, duracion_min, es_paquete, activo, orden, barberos').order('orden');
+  if (r.error) r = await sb.from('servicios').select('id, nombre, descripcion, precio, duracion_min, es_paquete, activo, orden').order('orden') as typeof r;
+  if (r.error) return fallo(c, r.error);
+  return c.json(r.data);
 });
 
-agenda.post('/agenda/servicios', panel, async (c) => {
+// Precios, duración y quién hace cada servicio: solo el administrador.
+const soloAdmin = requiere('admin');
+
+agenda.post('/agenda/servicios', soloAdmin, async (c) => {
   const b = await c.req.json<Record<string, unknown>>().catch(() => ({}));
   const v = validarServicio(b, true);
   if ('error' in v) return c.json(v, 400);
@@ -580,7 +677,7 @@ agenda.post('/agenda/servicios', panel, async (c) => {
   return c.json(data, 201);
 });
 
-agenda.patch('/agenda/servicios/:id', panel, async (c) => {
+agenda.patch('/agenda/servicios/:id', soloAdmin, async (c) => {
   const id = c.req.param('id');
   if (!UUID.test(id)) return c.json({ error: 'Servicio inválido' }, 400);
   const v = validarServicio(await c.req.json<Record<string, unknown>>().catch(() => ({})), false);
@@ -609,6 +706,11 @@ function validarServicio(b: Record<string, unknown>, nuevo: boolean): Record<str
     out.duracion_min = d;
   }
   if (b.activo !== undefined) out.activo = !!b.activo;
+  if (b.barberos !== undefined) {
+    // [] o null = lo hacen todos.
+    if (b.barberos !== null && (!Array.isArray(b.barberos) || b.barberos.some((x) => typeof x !== 'string' || !UUID.test(x)))) return { error: 'Revisa quién hace el servicio' };
+    out.barberos = (b.barberos as string[] | null)?.length ? [...new Set(b.barberos as string[])] : null;
+  }
   return out;
 }
 
@@ -616,7 +718,7 @@ function validarServicio(b: Record<string, unknown>, nuevo: boolean): Record<str
 
 const datosDe = (cita: CitaFila, dir: string): DatosCita => ({
   token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cita.clientes.nombre, email: cita.clientes.email,
-  telefono: cita.clientes.telefono, servicio: cita.servicios.nombre, precio: Number(cita.precio), direccion: dir,
+  telefono: cita.clientes.telefono, servicio: cita.servicios.nombre, precio: Number(cita.precio), direccion: dir, barbero: cita.barbero?.nombre ?? null,
 });
 
 /** Recordatorio a las citas que empiezan en las próximas 3 horas y aún no lo tienen. */

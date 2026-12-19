@@ -7,7 +7,7 @@ import { Tablero } from './Tablero';
 import { TemaToggle } from '../components/Tema';
 import { Confirmar } from '../components/Hoja';
 import { toast } from '../components/toast';
-import { PERMISOS } from '../../shared/tipos';
+import { permisosDe } from '../../shared/tipos';
 
 const MODULOS = [
   { id: 'pos', href: '/equipo/vender', icono: 'bolsa', titulo: 'Vender perfumes', sub: 'Punto de venta', clase: 'perfumeria', fase: '' },
@@ -25,7 +25,7 @@ const ROL: Record<string, string> = { admin: 'Administrador', barbero: 'Barbero'
 
 export function Equipo() {
   const p = perfil.value!;
-  const permitidos = [...PERMISOS[p.rol], ...(p.rol === 'admin' ? ['inventario'] : p.permisos ?? [])];
+  const permitidos = permisosDe(p);
   const [bajos, setBajos] = useState(0);
   const [qr, setQr] = useState(false);
   useEffect(() => {
