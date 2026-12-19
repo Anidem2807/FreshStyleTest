@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import { supabaseAdmin } from '../lib/supabase';
+import { fallo } from '../lib/fallo';
 import { captchaActivo } from '../lib/turnstile';
 
 // Lo que cualquiera puede ver sin cuenta: catálogo de perfumes y servicios de la barbería.
@@ -53,7 +54,7 @@ publico.get('/catalogo', async (c) => {
     sb.from('existencias').select('perfume_id, ml'),
   ]);
   const error = perfumes.error || precios.error || presentaciones.error || tabla.error || existencias.error;
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return fallo(c, error);
 
   const propios = new Map<string, Record<number, number>>();
   for (const r of precios.data!) {
@@ -84,7 +85,7 @@ publico.get('/servicios', async (c) => {
     .select('id, nombre, descripcion, precio, duracion_min, categoria, es_paquete')
     .eq('activo', true)
     .order('orden');
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return fallo(c, error);
   c.header('Cache-Control', 'public, max-age=300');
   return c.json(data.map((s) => ({ ...s, precio: Number(s.precio) })));
 });

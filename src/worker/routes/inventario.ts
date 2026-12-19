@@ -4,6 +4,7 @@ import type { AppEnv } from '../env';
 import { conPermiso, requiere } from '../lib/auth';
 import { anotar } from '../lib/bitacora';
 import { supabaseAdmin } from '../lib/supabase';
+import { fallo } from '../lib/fallo';
 
 // Inventario en ml: existencias, entradas (compras), conteo cíclico y alerta de existencia baja.
 // Contar lo puede hacer el administrador o quien tenga el permiso extra 'inventario'.
@@ -33,7 +34,7 @@ inventario.get('/inventario', ...contar, async (c) => {
     sb.from('conteos_inventario').select('perfume_id, creado').order('creado', { ascending: false }).limit(5000),
   ]);
   const error = p.error || e.error || k.error || u.error;
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return fallo(c, error);
   const ml = new Map((e.data ?? []).map((r) => [r.perfume_id, Number(r.ml)]));
   const ultimo = new Map<string, string>();
   for (const r of u.data ?? []) if (!ultimo.has(r.perfume_id)) ultimo.set(r.perfume_id, r.creado);
@@ -81,7 +82,7 @@ inventario.put('/inventario/minimo', requiere('admin'), async (c) => {
   if (!(n >= 0 && n <= 5000)) return c.json({ error: 'El mínimo va de 0 a 5000 ml' }, 400);
   const sb = supabaseAdmin(c.env);
   const { error } = await sb.from('ajustes').upsert({ clave: 'existencia_minima_ml', valor: n, actualizado: new Date().toISOString() });
-  if (error) return c.json({ error: error.message }, 500);
+  if (error) return fallo(c, error);
   await anotar(sb, c.get('perfil'), 'inventario.minimo', { ml: n });
   return c.json({ ok: true });
 });
