@@ -94,7 +94,7 @@ function diagnostico(env: Env, cuerpo: unknown, firma: boolean) {
 // para que Meta mande aquí los mensajes y toques de botón reales. Usa el token que ya está en el Worker.
 whatsapp.post('/whatsapp/conectar', requiere('admin'), async (c) => {
   const env = c.env;
-  if (!waConfigurado(env)) return c.json({ error: 'Faltan WHATSAPP_TOKEN y WHATSAPP_PHONE_ID en Cloudflare' }, 409);
+  if (!waConfigurado(env)) return c.json({ error: 'WhatsApp aún no está configurado. Avísale a soporte.' }, 409);
   const g = async (ruta: string, metodo = 'GET') => {
     const r = await fetch(`https://graph.facebook.com/${VERSION_GRAPH}/${ruta}`, { method: metodo, headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` } });
     const j = (await r.json().catch(() => ({}))) as Record<string, any>;
@@ -117,7 +117,7 @@ whatsapp.post('/whatsapp/conectar', requiere('admin'), async (c) => {
     if ((nums.j.data ?? []).some((n: { id: string }) => n.id === env.WHATSAPP_PHONE_ID)) { waba = id; pasos.numero = nums.j.data.find((n: { id: string }) => n.id === env.WHATSAPP_PHONE_ID); break; }
   }
   if (!waba && dado) waba = dado; // ID que pegó el admin
-  if (!waba) return c.json({ ok: false, error: 'No encontré la cuenta del número. Pega el ID de la cuenta de WhatsApp Business y vuelve a intentar.', pasos });
+  if (!waba) return c.json({ ok: false, error: 'No encontramos tu cuenta de WhatsApp Business. Escribe su ID y vuelve a intentar.', pasos });
   pasos.waba = waba;
   // Cómo ve Meta el número que usa el Worker y a dónde manda sus avisos.
   const num = await g(`${env.WHATSAPP_PHONE_ID}?fields=display_phone_number,verified_name,status,webhook_configuration`);
@@ -152,11 +152,11 @@ whatsapp.get('/whatsapp/alta', requiere('admin'), async (c) => {
 whatsapp.post('/whatsapp/alta', requiere('admin'), async (c) => {
   const env = c.env;
   if (!env.META_APP_ID || !env.WHATSAPP_CONFIG_ID || !env.WHATSAPP_APP_SECRET)
-    return c.json({ error: 'Faltan META_APP_ID, WHATSAPP_CONFIG_ID o WHATSAPP_APP_SECRET en Cloudflare' }, 409);
+    return c.json({ error: 'La conexión con Meta aún no está configurada. Avísale a soporte.' }, 409);
   const b = await c.req.json<{ code?: string; waba_id?: string; phone_number_id?: string }>().catch(() => ({}) as Record<string, string>);
   const code = typeof b.code === 'string' && b.code.length < 2000 ? b.code : null;
   const waba = soloDigitos(b.waba_id);
-  if (!code || !waba) return c.json({ error: 'Faltan el código o la cuenta que devolvió Meta' }, 400);
+  if (!code || !waba) return c.json({ error: 'Meta no terminó el proceso. Intenta de nuevo.' }, 400);
 
   const graph = async (ruta: string, token: string, init: { metodo?: string; json?: unknown } = {}) => {
     const r = await fetch(`https://graph.facebook.com/${VERSION_GRAPH}/${ruta}`, {
@@ -172,7 +172,7 @@ whatsapp.post('/whatsapp/alta', requiere('admin'), async (c) => {
   const q = new URLSearchParams({ client_id: env.META_APP_ID, client_secret: env.WHATSAPP_APP_SECRET, code });
   const tr = await fetch(`https://graph.facebook.com/${VERSION_GRAPH}/oauth/access_token?${q}`);
   const tj = (await tr.json().catch(() => ({}))) as { access_token?: string; error?: { message?: string } };
-  if (!tr.ok || !tj.access_token) return c.json({ error: `Meta no aceptó el código: ${tj.error?.message ?? tr.status}` }, 502);
+  if (!tr.ok || !tj.access_token) return c.json({ error: 'Meta no aceptó la conexión. Intenta de nuevo.', pasos: { meta: tj.error?.message ?? tr.status } }, 502);
   const token = tj.access_token;
 
   const pasos: Record<string, unknown> = { waba };

@@ -20,7 +20,7 @@ export function supabase(): Promise<SupabaseClient> {
     import('@supabase/supabase-js'),
     configPublica(),
   ]).then(([{ createClient }, { supabaseUrl, supabaseAnonKey }]) => {
-    if (!supabaseUrl || !supabaseAnonKey) throw new Error('El servidor no tiene configurado Supabase');
+    if (!supabaseUrl || !supabaseAnonKey) throw new Error('No se puede entrar por ahora. Avísale a soporte.');
     return createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
   });
   return cliente;
@@ -58,7 +58,7 @@ export async function salir() {
 }
 
 export class ErrorApi extends Error {
-  constructor(message: string, public status: number) {
+  constructor(message: string, public status: number, public datos?: { pasos?: unknown }) {
     super(message);
   }
 }
@@ -78,7 +78,7 @@ export async function api<T>(ruta: string, init: RequestInit & { json?: unknown 
   } catch {
     throw new ErrorApi('Sin conexión. Revisa tu señal e intenta de nuevo.', 0);
   }
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ErrorApi(data.error || 'Algo falló. Intenta de nuevo.', res.status);
+  const data = (await res.json().catch(() => ({}))) as { error?: string; pasos?: unknown };
+  if (!res.ok) throw new ErrorApi(data.error || 'Algo falló. Intenta de nuevo.', res.status, data);
   return data as T;
 }
