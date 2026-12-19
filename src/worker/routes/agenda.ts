@@ -8,7 +8,7 @@ import { fallo } from '../lib/fallo';
 import { correoEncuesta, correoRegreso, type DatosCita } from '../lib/correos';
 import { avisarCancelacion, avisarConfirmacion, avisarRecordatorio, avisarRecordatorioCanal } from '../lib/avisos';
 import { waConfigurado } from '../lib/whatsapp';
-import { DIAS_AGENDA, HORA_VALIDA, correoValido, diaSemana, horariosLibres, sumarDias, turnosDelDia, type Descanso, type HorarioDia, type Rango } from '../../shared/agenda';
+import { DIAS_AGENDA, HORA_VALIDA, aMinutos, correoValido, horarioDeFecha, horariosLibres, sumarDias, turnosDeFecha, type Descanso, type HorarioDia, type HorarioFecha, type Rango } from '../../shared/agenda';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { normalizarTelefono } from '../../shared/telefono';
 import { avisarEspera, lealtadDe } from './barberia';
@@ -34,21 +34,32 @@ export async function barberoPrincipal(sb: SupabaseClient): Promise<{ id: string
 
 /** Todo lo que hace falta para calcular horarios libres en un rango de días. */
 export async function datosAgenda(sb: SupabaseClient, barbero: string, desde: string, hasta: string, excluirCita?: string) {
-  const [h, d, b, c, t] = await Promise.all([
+  const [h, d, b, c, t, f] = await Promise.all([
     sb.from('horario_semanal').select('dia, abre, cierra').eq('barbero_id', barbero),
     sb.from('descansos').select('dia, inicio, fin').eq('barbero_id', barbero),
     sb.from('bloqueos').select('inicio, fin').eq('barbero_id', barbero).lt('inicio', hasta).gt('fin', desde),
     sb.from('citas').select('id, inicio, fin').eq('barbero_id', barbero).in('estado', ACTIVAS).lt('inicio', hasta).gt('fin', desde),
     leerTurnos(sb),
+    leerFechas(sb, barbero, diaEn(new Date(desde)), diaEn(new Date(hasta))),
   ]);
   const error = h.error || d.error || b.error || c.error;
   if (error) throw new Error(error.message);
   const horario = new Map<number, HorarioDia>((h.data ?? []).map((r) => [r.dia, { abre: r.abre, cierra: r.cierra }]));
+  const especiales = new Map(f.map((x) => [x.fecha, x]));
   const bloqueos: Rango[] = b.data ?? [];
   const ocupados: Rango[] = [...bloqueos, ...(c.data ?? []).filter((x) => x.id !== excluirCita)];
+  // Horario del día: el especial de esa fecha (otro horario o cerrado) o el de su día de la semana.
+  const horarioDe = (dia: string) => horarioDeFecha(dia, horario, especiales);
   // Horas fijas de inicio del día (las que puso el barbero, o una cada hora desde que abre).
-  const turnosDe = (dia: string) => turnosDelDia(horario.get(diaSemana(dia)), t[diaSemana(dia)]);
-  return { horario, descansos: (d.data ?? []) as Descanso[], ocupados, bloqueos, turnos: t, turnosDe };
+  const turnosDe = (dia: string) => turnosDeFecha(dia, horario, t, especiales);
+  return { horario, especiales, horarioDe, descansos: (d.data ?? []) as Descanso[], ocupados, bloqueos, turnos: t, turnosDe };
+}
+
+/** Horarios especiales por fecha entre dos días (incluidos). Si la tabla aún no existe, no hay ninguno. */
+export async function leerFechas(sb: SupabaseClient, barbero: string, desde: string, hasta: string): Promise<HorarioFecha[]> {
+  const { data, error } = await sb.from('horario_fechas').select('fecha, abre, cierra, turnos, motivo').eq('barbero_id', barbero).gte('fecha', desde).lte('fecha', hasta).order('fecha');
+  if (error) return [];
+  return (data ?? []).map((x) => ({ fecha: x.fecha, abre: x.abre?.slice(0, 5) ?? null, cierra: x.cierra?.slice(0, 5) ?? null, turnos: x.turnos ?? null, motivo: x.motivo ?? '' }));
 }
 
 /** Horas fijas por día de la semana guardadas en ajustes ('turnos'): { "1": ["10:00", "11:00"], … }. */
@@ -90,7 +101,7 @@ agenda.get('/agenda/dias', async (c) => {
   const datos = await datosAgenda(sb, barbero.id, desde, hasta);
   const dias = Array.from({ length: DIAS_AGENDA }, (_, i) => {
     const dia = sumarDias(primero, i);
-    const base = { dia, zona: c.env.ZONA_HORARIA, horario: datos.horario.get(diaSemana(dia)), descansos: datos.descansos, duracion: s.duracion_min, turnos: datos.turnosDe(dia) };
+    const base = { dia, zona: c.env.ZONA_HORARIA, horario: datos.horarioDe(dia), descansos: datos.descansos, duracion: s.duracion_min, turnos: datos.turnosDe(dia) };
     const libres = horariosLibres({ ...base, ocupados: datos.ocupados }).length;
     // Lleno = abre y tendría lugar si no fuera por las citas: ahí se ofrece la lista de espera.
     const lleno = !libres && horariosLibres({ ...base, ocupados: datos.bloqueos }).length > 0;
@@ -113,7 +124,7 @@ agenda.get('/agenda/horarios', async (c) => {
   const datos = await datosAgenda(sb, barbero.id, desde, inicioDelDia(sumarDias(dia, 1), c.env.ZONA_HORARIA));
   c.header('Cache-Control', 'no-store');
   return c.json({
-    horarios: horariosLibres({ dia, zona: c.env.ZONA_HORARIA, horario: datos.horario.get(diaSemana(dia)), descansos: datos.descansos, ocupados: datos.ocupados, duracion: s.duracion_min, turnos: datos.turnosDe(dia) }),
+    horarios: horariosLibres({ dia, zona: c.env.ZONA_HORARIA, horario: datos.horarioDe(dia), descansos: datos.descansos, ocupados: datos.ocupados, duracion: s.duracion_min, turnos: datos.turnosDe(dia) }),
   });
 });
 
@@ -140,7 +151,7 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
   const fin = new Date(inicio.getTime() + s.duracion_min * 60000);
   if (origen === 'web') {
     const datos = await datosAgenda(sb, barbero.id, inicioDelDia(dia, env.ZONA_HORARIA), inicioDelDia(sumarDias(dia, 1), env.ZONA_HORARIA));
-    const libres = horariosLibres({ dia, zona: env.ZONA_HORARIA, horario: datos.horario.get(diaSemana(dia)), descansos: datos.descansos, ocupados: datos.ocupados, duracion: s.duracion_min, turnos: datos.turnosDe(dia) });
+    const libres = horariosLibres({ dia, zona: env.ZONA_HORARIA, horario: datos.horarioDe(dia), descansos: datos.descansos, ocupados: datos.ocupados, duracion: s.duracion_min, turnos: datos.turnosDe(dia) });
     if (!libres.includes(inicio.toISOString())) return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409 } as const;
   }
 
@@ -291,10 +302,10 @@ agenda.get('/agenda/panel', panel, async (c) => {
   const hastaDia = c.req.query('hasta') || desdeDia;
   if (!DIA.test(desdeDia) || !DIA.test(hastaDia) || hastaDia < desdeDia) return c.json({ error: 'Fechas inválidas' }, 400);
   const barbero = await barberoDelPanel(sb, c.get('perfil'));
-  if (!barbero) return c.json({ citas: [], bloqueos: [], horario: [], porDia: {}, sinBarbero: true });
+  if (!barbero) return c.json({ citas: [], bloqueos: [], horario: [], fechas: [], porDia: {}, sinBarbero: true });
   const desde = inicioDelDia(desdeDia, c.env.ZONA_HORARIA);
   const hasta = inicioDelDia(sumarDias(hastaDia, 1), c.env.ZONA_HORARIA);
-  const [citas, bloqueos, horario, conteo, espera] = await Promise.all([
+  const [citas, bloqueos, horario, conteo, espera, fechas] = await Promise.all([
     sb.from('citas').select(SELECT_CITA).eq('barbero_id', barbero).gte('inicio', desde).lt('inicio', hasta).order('inicio'),
     sb.from('bloqueos').select('id, inicio, fin, motivo').eq('barbero_id', barbero).lt('inicio', hasta).gt('fin', desde).order('inicio'),
     sb.from('horario_semanal').select('dia, abre, cierra').eq('barbero_id', barbero).order('dia'),
@@ -303,6 +314,8 @@ agenda.get('/agenda/panel', panel, async (c) => {
       .gte('inicio', inicioDelDia(hoy(c.env), c.env.ZONA_HORARIA)).lt('inicio', inicioDelDia(sumarDias(hoy(c.env), DIAS_AGENDA), c.env.ZONA_HORARIA)),
     // Lista de espera del día (si la tabla aún no existe, se ignora).
     sb.from('lista_espera').select('id, estado, creado, servicios(nombre), clientes(nombre, telefono)').gte('dia', desdeDia).lte('dia', hastaDia).in('estado', ['activa', 'avisada']).order('creado'),
+    // Días con horario especial: los del rango y los que vienen, para la lista del horario.
+    leerFechas(sb, barbero, desdeDia < hoy(c.env) ? desdeDia : hoy(c.env), sumarDias(hoy(c.env), 366)),
   ]);
   const error = citas.error || bloqueos.error || horario.error || conteo.error;
   if (error) return fallo(c, error);
@@ -310,7 +323,7 @@ agenda.get('/agenda/panel', panel, async (c) => {
   for (const r of conteo.data ?? []) { const d = diaEn(new Date(r.inicio), c.env.ZONA_HORARIA); porDia[d] = (porDia[d] ?? 0) + 1; }
   const anticipos = await pagosDeCitas(sb, (citas.data ?? []).map((x) => x.id));
   const conAnticipo = (citas.data ?? []).map((x) => ({ ...x, anticipo: anticipos.get(x.id) ?? null }));
-  return c.json({ citas: conAnticipo, bloqueos: bloqueos.data, horario: horario.data, porDia, espera: espera.data ?? [], turnos: await leerTurnos(sb) });
+  return c.json({ citas: conAnticipo, bloqueos: bloqueos.data, horario: horario.data, fechas, porDia, espera: espera.data ?? [], turnos: await leerTurnos(sb) });
 });
 
 // Cita agendada por el barbero (cliente que llama o llega). No exige correo y puede ser en cualquier hueco.
@@ -501,6 +514,53 @@ agenda.put('/agenda/horario', panel, async (c) => {
   }
   const { error: e3 } = await sb.from('ajustes').upsert({ clave: 'turnos', valor: turnos, actualizado: new Date().toISOString() });
   if (e3) return fallo(c, e3);
+  return c.json({ ok: true });
+});
+
+// Horario especial de una fecha: otro horario o cerrado (festivos, vacaciones). Solo cambia ese día.
+agenda.put('/agenda/fechas/:fecha', panel, async (c) => {
+  const fecha = c.req.param('fecha');
+  if (!DIA.test(fecha) || Number.isNaN(Date.parse(`${fecha}T12:00:00Z`))) return c.json({ error: 'Fecha inválida' }, 400);
+  if (fecha < hoy(c.env)) return c.json({ error: 'Ese día ya pasó' }, 400);
+  const b = await c.req.json<{ cerrado?: boolean; abre?: string; cierra?: string; turnos?: string[]; motivo?: string }>().catch(() => ({}) as Record<string, never>);
+  const cerrado = b.cerrado === true;
+  let turnos: string[] | null = null;
+  if (!cerrado) {
+    if (!HORA_VALIDA.test(b.abre ?? '') || !HORA_VALIDA.test(b.cierra ?? '') || b.cierra! <= b.abre!) return c.json({ error: 'Revisa las horas: debe cerrar después de abrir' }, 400);
+    if (Array.isArray(b.turnos) && b.turnos.length) {
+      turnos = [...new Set(b.turnos)].sort();
+      if (turnos.some((x) => typeof x !== 'string' || !HORA_VALIDA.test(x) || x < b.abre! || x >= b.cierra!)) return c.json({ error: 'Las horas de inicio deben quedar entre que abres y cierras' }, 400);
+    }
+  }
+  const motivo = String(b.motivo ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  const sb = supabaseAdmin(c.env);
+  const barbero = await barberoDelPanel(sb, c.get('perfil'));
+  if (!barbero) return c.json(SIN_BARBERO, 409);
+  const { error } = await sb.from('horario_fechas').upsert({
+    barbero_id: barbero, fecha, abre: cerrado ? null : b.abre, cierra: cerrado ? null : b.cierra, turnos, motivo,
+  });
+  if (error) return fallo(c, error);
+  // Citas que ya estaban ese día y quedan fuera del nuevo horario: no se cancelan solas, solo se avisa.
+  const { data: citas } = await sb.from('citas').select('inicio, fin').eq('barbero_id', barbero).in('estado', ACTIVAS)
+    .gte('inicio', inicioDelDia(fecha, c.env.ZONA_HORARIA)).lt('inicio', inicioDelDia(sumarDias(fecha, 1), c.env.ZONA_HORARIA));
+  const base = Date.parse(inicioDelDia(fecha, c.env.ZONA_HORARIA));
+  const desde = cerrado ? 0 : base + aMinutos(b.abre!) * 60000;
+  const hasta = cerrado ? 0 : base + aMinutos(b.cierra!) * 60000;
+  const citasFuera = (citas ?? []).filter((x) => cerrado || Date.parse(x.inicio) < desde || Date.parse(x.fin) > hasta).length;
+  if (!cerrado) despues(c, avisarEspera(c.env, fecha));
+  return c.json({ ok: true, citasFuera });
+});
+
+// Quita el horario especial: ese día vuelve al horario de la semana.
+agenda.delete('/agenda/fechas/:fecha', panel, async (c) => {
+  const fecha = c.req.param('fecha');
+  if (!DIA.test(fecha)) return c.json({ error: 'Fecha inválida' }, 400);
+  const sb = supabaseAdmin(c.env);
+  const barbero = await barberoDelPanel(sb, c.get('perfil'));
+  if (!barbero) return c.json(SIN_BARBERO, 409);
+  const { error } = await sb.from('horario_fechas').delete().eq('barbero_id', barbero).eq('fecha', fecha);
+  if (error) return fallo(c, error);
+  if (fecha >= hoy(c.env)) despues(c, avisarEspera(c.env, fecha));
   return c.json({ ok: true });
 });
 

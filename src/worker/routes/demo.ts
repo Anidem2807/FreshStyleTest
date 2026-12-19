@@ -111,7 +111,7 @@ demo.post('/demo', admin, async (c) => {
       const hasta = sumarDias(domingo > sumarDias(hoy, 3) ? domingo : sumarDias(hoy, 3), 1);
       const d = await datosAgenda(sb, barbero.id, inicioDelDia(lunes, zona), inicioDelDia(hasta, zona));
       const abiertos: string[] = [];
-      for (let x = sumarDias(hoy, 1); x < hasta; x = sumarDias(x, 1)) if (d.horario.get(diaSemana(x))) abiertos.push(x);
+      for (let x = sumarDias(hoy, 1); x < hasta; x = sumarDias(x, 1)) if (d.horarioDe(x)) abiertos.push(x);
       const lleno = abiertos[0]; // el próximo día abierto: lleno (para probar la lista de espera)
       const casi = abiertos[1]; // el siguiente: casi lleno
       const filas: Record<string, unknown>[] = [];
@@ -148,7 +148,7 @@ demo.post('/demo', admin, async (c) => {
           const iso = a(dia, t, zona).toISOString();
           const orden = [...servicios].sort(() => r() - 0.5);
           for (const s of orden) {
-            const libres = horariosLibres({ dia, zona, horario: d.horario.get(diaSemana(dia)), descansos: d.descansos, ocupados, duracion: s.duracion_min, turnos: [t] });
+            const libres = horariosLibres({ dia, zona, horario: d.horarioDe(dia), descansos: d.descansos, ocupados, duracion: s.duracion_min, turnos: [t] });
             if (!libres.includes(iso)) continue;
             nueva(dia, t, r() < 0.7 ? 'confirmada' : 'pendiente', s);
             ocupados.push({ inicio: iso, fin: new Date(Date.parse(iso) + s.duracion_min * 60e3).toISOString() });

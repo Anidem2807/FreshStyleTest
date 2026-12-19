@@ -5,7 +5,7 @@ import { Confirmar, Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
 import { toast } from '../components/toast';
 import { dinero } from '../formato';
-import { DIAS_AGENDA, diaSemana, sumarDias, turnosDelDia } from '../../shared/agenda';
+import { DIAS_AGENDA, diaSemana, separacionTurnos, sumarDias, turnosDeFecha, turnosDelDia, type HorarioFecha } from '../../shared/agenda';
 import { diaEn } from '../../shared/fechas';
 import { formatoTelefono, telefonoWhatsApp } from '../../shared/telefono';
 import type { Servicio } from '../../shared/tipos';
@@ -25,12 +25,19 @@ const ANTICIPO: Record<string, string> = { aprobado: 'Anticipo pagado', pendient
 interface Bloqueo { id: string; inicio: string; fin: string; motivo: string }
 interface HorarioFila { dia: number; abre: string; cierra: string }
 interface EnEspera { id: string; estado: 'activa' | 'avisada'; servicios: { nombre: string }; clientes: { nombre: string; telefono: string } }
-interface DatosPanel { citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[]; turnos?: Record<number, string[]> }
+interface DatosPanel { citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; fechas?: HorarioFecha[]; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[]; turnos?: Record<number, string[]> }
 interface ServicioPanel extends Servicio { activo: boolean }
 
 const ESTADO: Record<string, string> = { pendiente: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', completada: 'Atendida', no_asistio: 'No vino' };
 const SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const hhmm = (t: string) => t.slice(0, 5);
+
+/** Horario de un día en el panel: el especial de esa fecha (undefined si cierra) o el de su día de la semana. */
+function horarioDelDia(d: DatosPanel | null | undefined, dia: string): HorarioFila | undefined {
+  const e = d?.fechas?.find((f) => f.fecha === dia);
+  if (e) return e.abre && e.cierra ? { dia: diaSemana(dia), abre: e.abre, cierra: e.cierra } : undefined;
+  return d?.horario.find((h) => h.dia === diaSemana(dia));
+}
 
 export function AgendaPanel() {
   const hoy = diaEn(new Date(), ZONA);
@@ -44,6 +51,7 @@ export function AgendaPanel() {
   useEffect(() => { setCobrando(false); setMetodoCobro('Efectivo'); setPropina(''); }, [cita?.id]);
   const [nuevo, setNuevo] = useState<'cita' | 'apartar' | null>(null);
   const [horarioAbierto, setHorarioAbierto] = useState(false);
+  const [horarioDia, setHorarioDia] = useState(false);
   const [serviciosAbierto, setServiciosAbierto] = useState(false);
   const [opiniones, setOpiniones] = useState(false);
   const [portafolio, setPortafolio] = useState(false);
@@ -60,7 +68,8 @@ export function AgendaPanel() {
   useEffect(() => { cargar(); }, [dia]);
 
   const dias = useMemo(() => Array.from({ length: DIAS_AGENDA }, (_, i) => sumarDias(hoy, i)), [hoy]);
-  const abierto = datos?.horario.find((h) => h.dia === diaSemana(dia));
+  const abierto = horarioDelDia(datos, dia);
+  const especial = datos?.fechas?.find((f) => f.fecha === dia);
   const activas = (datos?.citas ?? []).filter((c) => ['pendiente', 'confirmada', 'completada'].includes(c.estado));
   const ingreso = activas.reduce((s, c) => s + Number(c.precio), 0);
 
@@ -157,8 +166,12 @@ export function AgendaPanel() {
           <span class="muted">{activas.length} {activas.length === 1 ? 'cita' : 'citas'}{ingreso ? ` · ${dinero(ingreso)}` : ''}</span>
         </div>
         {datos && (
-          <p class="muted" style="margin:0 0 12px;font-size:.875rem">
-            {abierto ? `Abierto ${hhmm(abierto.abre)} a ${hhmm(abierto.cierra)}` : 'Cerrado este día (cámbialo en el reloj de arriba)'}
+          <p class="horario-del-dia muted">
+            <span>
+              {especial ? <span class="etiqueta-especial">{especial.motivo || 'Horario especial'}</span> : null}
+              {abierto ? `Abierto ${hhmm(abierto.abre)} a ${hhmm(abierto.cierra)}` : 'Cerrado este día'}
+            </span>
+            {dia >= hoy && <button type="button" class="btn tocable cambiar-dia" onClick={() => setHorarioDia(true)}>Cambiar horario de este día</button>}
           </p>
         )}
 
@@ -278,7 +291,11 @@ export function AgendaPanel() {
       </Hoja>
 
       <Hoja abierta={horarioAbierto} onCerrar={() => setHorarioAbierto(false)} titulo="Horario semanal">
-        {horarioAbierto && datos && <Horario actual={datos.horario} turnos={datos.turnos ?? {}} onListo={() => { setHorarioAbierto(false); cargar(); }} />}
+        {horarioAbierto && datos && <Horario actual={datos.horario} turnos={datos.turnos ?? {}} fechas={(datos.fechas ?? []).filter((f) => f.fecha >= hoy)} onIrA={(f) => { setHorarioAbierto(false); setDia(f); setVista('dia'); setHorarioDia(true); }} onListo={() => { setHorarioAbierto(false); cargar(); }} />}
+      </Hoja>
+
+      <Hoja abierta={horarioDia} onCerrar={() => setHorarioDia(false)} titulo="Horario de este día">
+        {horarioDia && datos && <HorarioDeUnDia dia={dia} especial={especial} semanal={datos.horario} turnos={datos.turnos ?? {}} onListo={() => { setHorarioDia(false); cargar(); }} />}
       </Hoja>
 
       <Hoja abierta={serviciosAbierto} onCerrar={() => setServiciosAbierto(false)} titulo="Servicios y precios">
@@ -423,7 +440,7 @@ function Apartar({ dia, abierto, onListo }: { dia: string; abierto?: HorarioFila
   );
 }
 
-function Horario({ actual, turnos, onListo }: { actual: HorarioFila[]; turnos: Record<number, string[]>; onListo: () => void }) {
+function Horario({ actual, turnos, fechas, onIrA, onListo }: { actual: HorarioFila[]; turnos: Record<number, string[]>; fechas: HorarioFecha[]; onIrA: (fecha: string) => void; onListo: () => void }) {
   const [dias, setDias] = useState(() =>
     SEMANA.map((_, d) => {
       const h = actual.find((x) => x.dia === d);
@@ -511,8 +528,126 @@ function Horario({ actual, turnos, onListo }: { actual: HorarioFila[]; turnos: R
           );
         })}
       </div>
-      <p class="muted" style="margin:0;font-size:.875rem">Para la comida o un pendiente, usa “Apartar” en el día que lo necesites.</p>
+      <p class="muted" style="margin:0;font-size:.875rem">Para la comida o un pendiente, usa “Apartar” en el día que lo necesites. Para un día con otro horario o cerrado (festivos, vacaciones), entra a ese día y toca “Cambiar horario de este día”.</p>
+      {fechas.length > 0 && (
+        <section class="dias-especiales" aria-label="Días especiales">
+          <b>Días especiales</b>
+          {fechas.map((f) => (
+            <button key={f.fecha} type="button" class="item tocable" onClick={() => onIrA(f.fecha)}>
+              <span class="txt"><b>{diaLargo(f.fecha)}</b><small>{f.abre && f.cierra ? `${f.abre} a ${f.cierra}` : 'Cerrado'}{f.motivo ? ` · ${f.motivo}` : ''}</small></span>
+              <Icono n="editar" />
+            </button>
+          ))}
+        </section>
+      )}
       <button type="button" class="btn filled grande ancho tocable" disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar horario'}</button>
+    </div>
+  );
+}
+
+const MOTIVOS_DIA = ['Navidad', 'Año Nuevo', 'Día festivo', 'Vacaciones'];
+
+/** Otro horario o cerrado solo para una fecha. El horario de la semana no cambia. */
+function HorarioDeUnDia({ dia, especial, semanal, turnos, onListo }: {
+  dia: string; especial?: HorarioFecha; semanal: HorarioFila[]; turnos: Record<number, string[]>; onListo: () => void;
+}) {
+  const normal = semanal.find((h) => h.dia === diaSemana(dia));
+  const [modo, setModo] = useState<'otro' | 'cerrado'>(especial && !especial.abre ? 'cerrado' : 'otro');
+  const [abre, setAbre] = useState(especial?.abre ?? (normal ? hhmm(normal.abre) : '10:00'));
+  const [cierra, setCierra] = useState(especial?.cierra ?? (normal ? hhmm(normal.cierra) : '19:00'));
+  const [motivo, setMotivo] = useState(especial?.motivo ?? '');
+  // Horas de inicio: las que ya tenía el día especial, o la misma separación que su día de la semana.
+  const [horas, setHoras] = useState<string[]>(() => especial?.turnos?.length ? especial.turnos : []);
+  const [nueva, setNueva] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [quitar, setQuitar] = useState(false);
+  const cada = separacionTurnos(turnos[diaSemana(dia)]);
+  const sugeridas = turnosDeFecha(dia, new Map(), turnos, new Map([[dia, { fecha: dia, abre, cierra }]]));
+  const lista = (horas.length ? horas : sugeridas).filter((t) => t >= abre && t < cierra);
+
+  function agregar() {
+    if (!nueva) return;
+    if (nueva < abre || nueva >= cierra) return toast(`Debe quedar entre ${abre} y ${cierra}`);
+    setHoras([...new Set([...lista, nueva])].sort());
+    setNueva('');
+  }
+
+  async function guardar() {
+    if (modo === 'otro' && cierra <= abre) return toast('Debe cerrar después de abrir');
+    if (modo === 'otro' && !lista.length) return toast('Deja al menos una hora para reservar');
+    setGuardando(true);
+    try {
+      const r = await api<{ citasFuera: number }>(`/api/agenda/fechas/${dia}`, {
+        method: 'PUT', json: modo === 'cerrado' ? { cerrado: true, motivo } : { abre, cierra, turnos: horas.length ? lista : undefined, motivo },
+      });
+      toast(r.citasFuera
+        ? `Guardado. Ojo: ${r.citasFuera} ${r.citasFuera === 1 ? 'cita queda' : 'citas quedan'} fuera de este horario; muévelas o cancélalas.`
+        : modo === 'cerrado' ? 'Listo, ese día queda cerrado' : 'Horario de este día guardado');
+      onListo();
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function volverANormal() {
+    setGuardando(true);
+    try {
+      await api(`/api/agenda/fechas/${dia}`, { method: 'DELETE' });
+      toast('Este día vuelve a su horario normal');
+      onListo();
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <div class="form">
+      <p class="muted" style="margin:0">{diaLargo(dia)}</p>
+      <p class="muted" style="margin:0;font-size:.875rem">
+        Solo cambia este día. {normal ? `Normalmente abres de ${hhmm(normal.abre)} a ${hhmm(normal.cierra)}.` : 'Normalmente este día está cerrado.'}
+      </p>
+      <div class="segmentado compacto" role="group" aria-label="Este día">
+        <button type="button" class="tocable" aria-pressed={modo === 'otro'} onClick={() => setModo('otro')}><Icono n="check" class="check" />Otro horario</button>
+        <button type="button" class="tocable" aria-pressed={modo === 'cerrado'} onClick={() => setModo('cerrado')}><Icono n="check" class="check" />Cerrado</button>
+      </div>
+      {modo === 'otro' && (
+        <>
+          <div class="fila-2">
+            <label class="campo"><span>Abre</span><input type="time" step={900} required value={abre} onInput={(e) => { setAbre(e.currentTarget.value); setHoras([]); }} /></label>
+            <label class="campo"><span>Cierra</span><input type="time" step={900} required value={cierra} onInput={(e) => { setCierra(e.currentTarget.value); setHoras([]); }} /></label>
+          </div>
+          <div class="turnos turnos-dia" role="group" aria-label="Horas para reservar este día">
+            {lista.map((t) => (
+              <button key={t} type="button" class="chip tocable" onClick={() => setHoras(lista.filter((y) => y !== t))} aria-label={`Quitar ${horaCita(instante(dia, t))}`}>
+                {horaCita(instante(dia, t))}<Icono n="x" />
+              </button>
+            ))}
+            <span class="agregar-turno">
+              <input type="time" step={900} value={nueva} onInput={(e) => setNueva(e.currentTarget.value)} aria-label="Nueva hora" />
+              <button type="button" class="icon-btn tocable" aria-label="Agregar hora" onClick={agregar}><Icono n="mas" /></button>
+            </span>
+          </div>
+          <small class="muted">Tus clientes pueden reservar a estas horas{horas.length ? '' : ` (una cada ${cada} min, como el resto de la semana)`}. Toca una para quitarla.</small>
+        </>
+      )}
+      <fieldset class="campo" style="border:0;padding:0;margin:0">
+        <legend class="label-l muted" style="margin-bottom:8px">Motivo (lo ven tus clientes)</legend>
+        <div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0 0 8px;padding:0">
+          {MOTIVOS_DIA.map((m) => (
+            <button key={m} type="button" class="chip tocable" aria-pressed={motivo === m} onClick={() => setMotivo(motivo === m ? '' : m)}>{motivo === m && <Icono n="check" />}{m}</button>
+          ))}
+        </div>
+        <input type="text" maxLength={60} value={motivo} onInput={(e) => setMotivo(e.currentTarget.value)} placeholder="Ej. Nochebuena" aria-label="Motivo" />
+      </fieldset>
+      {modo === 'cerrado' && <p class="muted" style="margin:0;font-size:.875rem">Nadie podrá reservar este día. Las citas que ya estén no se cancelan solas.</p>}
+      <button type="button" class="btn filled grande ancho tocable" disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar este día'}</button>
+      {especial && <button type="button" class="btn outlined grande ancho tocable" disabled={guardando} onClick={() => setQuitar(true)}>Volver al horario normal</button>}
+      <Confirmar abierta={quitar} titulo="¿Volver al horario normal?" texto={normal ? `Este día abrirá de ${hhmm(normal.abre)} a ${hhmm(normal.cierra)}, como siempre.` : 'Este día quedará cerrado, como siempre.'} si="Volver al normal"
+        onRespuesta={(ok) => { setQuitar(false); if (ok) volverANormal(); }} />
     </div>
   );
 }
@@ -836,7 +971,7 @@ function Semana({ dia, hoy, recarga, onCita, onDia, onNueva, onCambiarDia }: {
     return () => removeEventListener('keydown', f);
   }, [lunes, hoy]);
 
-  const horario = d?.horario ?? [];
+  const horario = dias.map((x) => horarioDelDia(d, x)).filter((h): h is HorarioFila => !!h);
   const desdeMin = Math.floor(Math.min(...(horario.length ? horario.map((h) => minutos(h.abre)) : [600])) / 60) * 60;
   const hastaMin = Math.ceil(Math.max(...(horario.length ? horario.map((h) => minutos(h.cierra)) : [1140])) / 60) * 60;
   const horas = Array.from({ length: (hastaMin - desdeMin) / 60 }, (_, i) => desdeMin / 60 + i);
@@ -871,7 +1006,7 @@ function Semana({ dia, hoy, recarga, onCita, onDia, onNueva, onCambiarDia }: {
         ))}
         <div class="semana-horas">{horas.map((h) => <span key={h}>{`${String(h).padStart(2, '0')}:00`}</span>)}</div>
         {dias.map((x) => {
-          const hd = horario.find((h) => h.dia === diaSemana(x));
+          const hd = horarioDelDia(d, x);
           return (
             <div key={x} class={`semana-col ${x === hoy ? 'hoy' : ''} ${hd ? '' : 'cerrado'}`}
               onClick={(e) => { if (e.target === e.currentTarget && hd && x >= hoy) onNueva(x); }} title={hd ? 'Clic para agendar este día' : 'Cerrado'}>

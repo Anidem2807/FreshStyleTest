@@ -5,13 +5,16 @@ import { Banda } from '../components/Marca';
 import { dinero } from '../formato';
 import type { Servicio } from '../../shared/tipos';
 import { duracionTxt } from './util';
+import { sumarDias } from '../../shared/agenda';
 
 // Portada de RenewStyle (paso 1 de la reserva): quién es, dónde está, si está abierto,
 // lo más pedido, servicios, trabajos y lo que dicen los clientes.
 interface Foto { id: string; imagen: string; servicio_id: string | null; descripcion: string }
 interface Resumen {
-  barbero: string | null; direccion: string; hoy: number;
+  barbero: string | null; direccion: string; hoy: number; fecha?: string;
   horario: { dia: number; abre: string; cierra: string }[];
+  /** Días con otro horario o cerrados (próximas dos semanas). abre null = cerrado. */
+  especiales?: { fecha: string; abre: string | null; cierra: string | null; motivo: string }[];
   populares: { servicio_id: string; reservas: number; iniciales: string[] }[];
   calificacion: { promedio: number; total: number } | null;
   resenas: { calificacion: number; comentario: string; fecha: string; cliente: string; servicio: string | null }[];
@@ -25,14 +28,26 @@ const h12 = (hhmm: string) => {
 };
 const SECCIONES = [['servicios', 'Servicios'], ['trabajos', 'Trabajos'], ['resenas', 'Reseñas'], ['visitanos', 'Visítanos']] as const;
 
+/** Horario de dentro de `i` días: el especial de esa fecha si hay, o el de su día de la semana. */
+function horarioEn(r: Resumen, i: number): { abre: string; cierra: string } | null {
+  const e = r.fecha ? r.especiales?.find((x) => x.fecha === sumarDias(r.fecha!, i)) : undefined;
+  if (e) return e.abre && e.cierra ? { abre: e.abre, cierra: e.cierra } : null;
+  return r.horario.find((x) => x.dia === (r.hoy + i) % 7) ?? null;
+}
+
+const fechaCorta = (dia: string) => {
+  const t = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${dia}T12:00:00Z`)).replace(',', '');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
 function estadoAhora(r: Resumen) {
   const ahora = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: ZONA }).format(new Date());
-  const hoy = r.horario.find((x) => x.dia === r.hoy);
+  const hoy = horarioEn(r, 0);
   if (hoy && ahora < hoy.cierra) return ahora >= hoy.abre
     ? { abierto: true, texto: `Abierto ahora · cierra a las ${h12(hoy.cierra)}` }
     : { abierto: false, texto: `Abre hoy a las ${h12(hoy.abre)}` };
   for (let i = 1; i <= 7; i++) {
-    const d = r.horario.find((x) => x.dia === (r.hoy + i) % 7);
+    const d = horarioEn(r, i);
     if (d) return { abierto: false, texto: `Cerrado · abre ${i === 1 ? 'mañana' : `el ${DIAS[(r.hoy + i) % 7].toLowerCase()}`} a las ${h12(d.abre)}` };
   }
   return { abierto: false, texto: 'Cerrado por ahora' };
@@ -179,6 +194,19 @@ export function PortadaBarberia({ servicios, fotos, elegido, onElegir, onFoto }:
                     return <li key={d} class={d === r.hoy ? 'hoy' : ''}><span>{DIAS[d]}</span><span>{x ? `${h12(x.abre)} – ${h12(x.cierra)}` : 'Cerrado'}</span></li>;
                   })}
                 </ul>
+                {!!r.especiales?.length && (
+                  <>
+                    <b class="horario-especial-titulo">Días especiales</b>
+                    <ul class="horario-semana">
+                      {r.especiales.map((e) => (
+                        <li key={e.fecha}>
+                          <span>{fechaCorta(e.fecha)}{e.motivo ? ` · ${e.motivo}` : ''}</span>
+                          <span>{e.abre && e.cierra ? `${h12(e.abre)} – ${h12(e.cierra)}` : 'Cerrado'}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </span>
             </div>
           )}

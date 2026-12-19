@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { horariosLibres, sumarDias, diaSemana } from '../src/shared/agenda';
+import { horarioDeFecha, horariosLibres, separacionTurnos, sumarDias, diaSemana, turnosDeFecha } from '../src/shared/agenda';
 
 // 2027-01-04 es lunes. México: UTC−6 todo el año.
 const LUNES = '2027-01-04';
@@ -70,5 +70,41 @@ describe('horas fijas de inicio', () => {
     const ocupada = { inicio: '2027-01-04T17:00:00Z', fin: '2027-01-04T18:30:00Z' }; // 11:00 a 12:30
     const l = horariosLibres({ dia: LUNES, horario: H, duracion: 45, ahora: antes, turnos: ['12:00', '10:00', '11:00', '13:30', '20:00'], ocupados: [ocupada] });
     expect(l.map(hora)).toEqual(['10:00', '13:30']);
+  });
+});
+
+describe('horario especial por fecha', () => {
+  // 24 dic 2026 es jueves (4). Los jueves normales: 10 a 19, una cada 45 min.
+  const semanal = new Map([[4, { abre: '10:00', cierra: '19:00' }]]);
+  const turnos = { 4: ['10:00', '10:45', '11:30'] };
+
+  it('gana sobre el horario de la semana solo ese día', () => {
+    const esp = new Map([['2026-12-24', { fecha: '2026-12-24', abre: '08:00', cierra: '17:00' }]]);
+    expect(horarioDeFecha('2026-12-24', semanal, esp)).toEqual({ abre: '08:00', cierra: '17:00' });
+    expect(horarioDeFecha('2026-12-31', semanal, esp)).toEqual({ abre: '10:00', cierra: '19:00' });
+  });
+
+  it('cerrado no ofrece horas', () => {
+    const esp = new Map([['2026-12-24', { fecha: '2026-12-24', abre: null, cierra: null }]]);
+    expect(horarioDeFecha('2026-12-24', semanal, esp)).toBeNull();
+    expect(turnosDeFecha('2026-12-24', semanal, turnos, esp)).toEqual([]);
+    expect(horariosLibres({ dia: '2026-12-24', horario: horarioDeFecha('2026-12-24', semanal, esp), duracion: 30, ahora: new Date('2026-12-01T00:00:00Z'), turnos: [] })).toEqual([]);
+  });
+
+  it('sin horas propias usa la misma separación que su día de la semana desde que abre', () => {
+    const esp = new Map([['2026-12-24', { fecha: '2026-12-24', abre: '08:00', cierra: '10:00' }]]);
+    expect(turnosDeFecha('2026-12-24', semanal, turnos, esp)).toEqual(['08:00', '08:45', '09:30']);
+    expect(turnosDeFecha('2026-12-31', semanal, turnos, esp)).toEqual(['10:00', '10:45', '11:30']);
+  });
+
+  it('respeta las horas propias del día especial', () => {
+    const esp = new Map([['2026-12-24', { fecha: '2026-12-24', abre: '08:00', cierra: '17:00', turnos: ['09:00', '08:00'] }]]);
+    expect(turnosDeFecha('2026-12-24', semanal, turnos, esp)).toEqual(['08:00', '09:00']);
+  });
+
+  it('abre un día que normalmente está cerrado', () => {
+    const esp = new Map([['2026-12-27', { fecha: '2026-12-27', abre: '10:00', cierra: '14:00' }]]); // domingo
+    expect(horarioDeFecha('2026-12-27', semanal, esp)).toEqual({ abre: '10:00', cierra: '14:00' });
+    expect(separacionTurnos(undefined)).toBe(60);
   });
 });
