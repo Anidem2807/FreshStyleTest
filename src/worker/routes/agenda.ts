@@ -505,6 +505,33 @@ agenda.patch('/agenda/citas/:id', panel, async (c) => {
   return c.json({ ok: true });
 });
 
+// Cambiar la hora o la duración de una cita activa (por ejemplo de 1 h 30 min a 45 min). El precio no cambia.
+agenda.patch('/agenda/citas/:id/horario', panel, async (c) => {
+  const id = c.req.param('id');
+  const b = await c.req.json<{ inicio?: string; duracion_min?: number }>().catch(() => ({}) as { inicio?: string; duracion_min?: number });
+  const inicio = new Date(b.inicio ?? '');
+  const duracion = Math.round(Number(b.duracion_min));
+  if (!UUID.test(id) || Number.isNaN(inicio.getTime())) return c.json({ error: 'Elige un horario' }, 400);
+  if (!(duracion >= 5 && duracion <= 600)) return c.json({ error: 'La duración debe ser de 5 minutos a 10 horas' }, 400);
+  const sb = supabaseAdmin(c.env);
+  const { data } = await sb.from('citas').select(SELECT_CITA).eq('id', id).maybeSingle();
+  const cita = data as unknown as CitaFila | null;
+  if (!cita) return c.json({ error: 'No encontramos esa cita' }, 404);
+  if (!esSuya(c.get('perfil'), cita)) return c.json(NO_ES_TUYA, 403);
+  if (!ACTIVAS.includes(cita.estado)) return c.json({ error: 'Solo se cambian citas que siguen agendadas' }, 409);
+  const fin = new Date(inicio.getTime() + duracion * 60000);
+  const movida = inicio.toISOString() !== new Date(cita.inicio).toISOString();
+  // Si cambió la hora, el recordatorio se vuelve a mandar con la hora nueva.
+  const { error } = await sb.from('citas').update({ inicio: inicio.toISOString(), fin: fin.toISOString(), ...(movida ? { recordatorio_en: null } : {}) }).eq('id', id);
+  if (error) return c.json({ error: error.code === '23P01' ? 'Así se encima con otra cita. Elige otra hora o una duración más corta.' : error.message }, error.code === '23P01' ? 409 : 500);
+  // Horario apartado (comida, descanso) que quede encimado: se avisa, no se impide.
+  const { count } = await sb.from('bloqueos').select('id', { count: 'exact', head: true }).eq('barbero_id', cita.barbero_id).lt('inicio', fin.toISOString()).gt('fin', inicio.toISOString());
+  // Si se acortó o se movió, puede haber lugar para alguien de la lista de espera.
+  const diaAntes = diaEn(new Date(cita.inicio), c.env.ZONA_HORARIA);
+  if (movida || fin.getTime() < Date.parse(cita.fin)) despues(c, avisarEspera(c.env, diaAntes));
+  return c.json({ ok: true, movida, encimaApartado: (count ?? 0) > 0 });
+});
+
 // Mandar el recordatorio a mano (para probar o si el cliente lo pide). Primero WhatsApp; si no sale, correo.
 agenda.post('/agenda/citas/:id/recordatorio', panel, async (c) => {
   const id = c.req.param('id');

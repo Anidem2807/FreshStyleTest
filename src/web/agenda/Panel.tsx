@@ -67,6 +67,8 @@ export function AgendaPanel() {
   const [portafolio, setPortafolio] = useState(false);
   const [quitar, setQuitar] = useState<Bloqueo | null>(null);
   const [cancelar, setCancelar] = useState<CitaPanel | null>(null);
+  const [editando, setEditando] = useState(false);
+  useEffect(() => setEditando(false), [cita?.id]);
   // En laptop o tablet, Snoop puede ver la semana completa.
   const [vista, setVista] = useState<'dia' | 'semana'>(() => (matchMedia('(min-width: 1024px)').matches ? 'semana' : 'dia'));
   const [recarga, setRecarga] = useState(0);
@@ -304,6 +306,9 @@ export function AgendaPanel() {
             </div>
             <p class="muted" style="margin:0">{formatoTelefono(cita.clientes.telefono)}{cita.clientes.email ? ` · ${cita.clientes.email}` : ''}</p>
             <FichaCliente id={cita.cliente_id} />
+            {['pendiente', 'confirmada'].includes(cita.estado) && (editando
+              ? <CambiarHorario cita={cita} onCerrar={() => setEditando(false)} onListo={(inicio, fin) => { setCita({ ...cita, inicio, fin }); setEditando(false); cargar(); }} />
+              : <button type="button" class="btn tonal tocable" onClick={() => setEditando(true)}><Icono n="reloj" /> Cambiar hora o duración</button>)}
             {cita.estado === 'pendiente' && <button type="button" class="btn tocable" onClick={() => estado(cita, 'confirmada')}>Marcar confirmada</button>}
             {['pendiente', 'confirmada'].includes(cita.estado) && Date.parse(cita.inicio) > Date.now() && (
               <button type="button" class="btn tonal tocable" onClick={() => recordar(cita)}><Icono n="wa" /> Enviar recordatorio</button>
@@ -346,6 +351,64 @@ export function AgendaPanel() {
         texto={cancelar ? `${cancelar.clientes.nombre}, ${horaCita(cancelar.inicio)}. Si dejó correo, le avisamos.` : ''}
         onRespuesta={(ok) => { const c = cancelar; setCancelar(null); if (ok && c) estado(c, 'cancelada'); }} />
     </main>
+  );
+}
+
+const DURACIONES = [15, 30, 45, 60, 75, 90, 120];
+
+/** Mover la cita a otra hora (u otro día) y alargarla o acortarla. El precio se queda igual. */
+function CambiarHorario({ cita, onCerrar, onListo }: { cita: CitaPanel; onCerrar: () => void; onListo: (inicio: string, fin: string) => void }) {
+  const actual = Math.round((Date.parse(cita.fin) - Date.parse(cita.inicio)) / 60000);
+  const [fecha, setFecha] = useState(diaEn(new Date(cita.inicio), ZONA));
+  const [hora, setHora] = useState(hora24(cita.inicio));
+  const [duracion, setDuracion] = useState(actual);
+  const [otra, setOtra] = useState(!DURACIONES.includes(actual));
+  const [guardando, setGuardando] = useState(false);
+  const inicio = fecha && /^\d{2}:\d{2}$/.test(hora) ? instante(fecha, hora) : '';
+  const fin = inicio && duracion >= 5 ? new Date(Date.parse(inicio) + duracion * 60000).toISOString() : '';
+  const sinCambios = inicio === new Date(cita.inicio).toISOString() && duracion === actual;
+
+  async function guardar(e: Event) {
+    e.preventDefault();
+    if (!(e.currentTarget as HTMLFormElement).reportValidity() || !inicio || !fin) return;
+    setGuardando(true);
+    try {
+      const r = await api<{ movida: boolean; encimaApartado: boolean }>(`/api/agenda/citas/${cita.id}/horario`, { method: 'PATCH', json: { inicio, duracion_min: duracion } });
+      toast(r.encimaApartado ? 'Cita cambiada. Ojo: queda encimada con un horario apartado.' : r.movida ? 'Cita cambiada. Avísale al cliente de la nueva hora.' : `Ahora dura ${duracionTxt(duracion)}`);
+      onListo(inicio, fin);
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <form class="form" onSubmit={guardar} style="border:1px solid var(--outline-variant);border-radius:16px;padding:16px;grid-template-columns:minmax(0,1fr)">
+      <div class="fila-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+        <label class="campo"><span>Día</span><input type="date" style="min-width:0;width:100%" required value={fecha} onInput={(e) => setFecha(e.currentTarget.value)} /></label>
+        <label class="campo"><span>Hora</span><input type="time" style="min-width:0;width:100%" required step={300} value={hora} onInput={(e) => setHora(e.currentTarget.value)} /></label>
+      </div>
+      <fieldset class="campo" style="border:0;padding:0;margin:0">
+        <legend class="label-l muted" style="margin-bottom:8px">Duración</legend>
+        <div class="chips envolver">
+          {DURACIONES.map((m) => (
+            <button key={m} type="button" class="chip tocable" aria-pressed={!otra && duracion === m} onClick={() => { setOtra(false); setDuracion(m); }}>{!otra && duracion === m && <Icono n="check" />}{duracionTxt(m)}</button>
+          ))}
+          <button type="button" class="chip tocable" aria-pressed={otra} onClick={() => setOtra(true)}>{otra && <Icono n="check" />}Otra</button>
+        </div>
+      </fieldset>
+      {otra && (
+        <label class="campo"><span>Minutos</span>
+          <input inputMode="numeric" required pattern="[0-9]+" value={String(duracion || '')} onInput={(e) => setDuracion(Number(e.currentTarget.value.replace(/\D/g, '')) || 0)} min={5} autocomplete="off" />
+        </label>
+      )}
+      <p class="muted" style="margin:0">{fin ? `Queda de ${horaCita(inicio)} a ${horaCita(fin)} · ${duracionTxt(duracion)}` : 'Escribe cuántos minutos dura'}{duracion !== actual ? ` (antes ${duracionTxt(actual)})` : ''}. El precio no cambia.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button type="button" class="btn tocable" onClick={onCerrar}>No cambiar</button>
+        <button class="btn filled tocable" disabled={guardando || sinCambios || !fin || duracion < 5 || duracion > 600}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+      </div>
+    </form>
   );
 }
 
