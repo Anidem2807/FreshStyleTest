@@ -27,7 +27,7 @@ interface HorarioFila { dia: number; abre: string; cierra: string }
 interface EnEspera { id: string; estado: 'activa' | 'avisada'; servicios: { nombre: string }; clientes: { nombre: string; telefono: string } }
 interface BarberoPanel { id: string; nombre: string }
 interface DatosPanel {
-  citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; fechas?: HorarioFecha[]; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[]; turnos?: Record<number, string[]>;
+  citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; fechas?: HorarioFecha[]; precios?: Record<string, Record<string, number>>; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[]; turnos?: Record<number, string[]>;
   barbero?: string; barberos?: BarberoPanel[];
 }
 interface ServicioPanel extends Servicio { activo: boolean; barberos?: string[] | null }
@@ -198,6 +198,7 @@ export function AgendaPanel() {
           <p class="horario-del-dia muted">
             <span>
               {especial ? <span class="etiqueta-especial">{especial.motivo || 'Horario especial'}</span> : null}
+              {datos.precios?.[dia] ? <span class="etiqueta-especial">Precios especiales</span> : null}
               {abierto ? `Abierto ${hhmm(abierto.abre)} a ${hhmm(abierto.cierra)}` : 'Cerrado este día'}
             </span>
             {dia >= hoy && <button type="button" class="btn tocable cambiar-dia" onClick={() => setHorarioDia(true)}>Cambiar horario de este día</button>}
@@ -320,11 +321,11 @@ export function AgendaPanel() {
       </Hoja>
 
       <Hoja abierta={horarioAbierto} onCerrar={() => setHorarioAbierto(false)} titulo={varios && nombreAbierto ? `Horario de ${primerNombre(nombreAbierto)}` : 'Horario semanal'}>
-        {horarioAbierto && datos && <Horario actual={datos.horario} turnos={datos.turnos ?? {}} fechas={(datos.fechas ?? []).filter((f) => f.fecha >= hoy)} onIrA={(f) => { setHorarioAbierto(false); setDia(f); setVista('dia'); setHorarioDia(true); }} onListo={() => { setHorarioAbierto(false); cargar(); }} />}
+        {horarioAbierto && datos && <Horario actual={datos.horario} turnos={datos.turnos ?? {}} fechas={(datos.fechas ?? []).filter((f) => f.fecha >= hoy)} precios={datos.precios ?? {}} onIrA={(f) => { setHorarioAbierto(false); setDia(f); setVista('dia'); setHorarioDia(true); }} onListo={() => { setHorarioAbierto(false); cargar(); }} />}
       </Hoja>
 
       <Hoja abierta={horarioDia} onCerrar={() => setHorarioDia(false)} titulo="Horario de este día">
-        {horarioDia && datos && <HorarioDeUnDia dia={dia} especial={especial} semanal={datos.horario} turnos={datos.turnos ?? {}} onListo={() => { setHorarioDia(false); cargar(); }} />}
+        {horarioDia && datos && <HorarioDeUnDia dia={dia} especial={especial} semanal={datos.horario} turnos={datos.turnos ?? {}} precios={datos.precios?.[dia] ?? {}} esAdmin={esAdmin} onListo={() => { setHorarioDia(false); cargar(); }} />}
       </Hoja>
 
       <Hoja abierta={serviciosAbierto} onCerrar={() => setServiciosAbierto(false)} titulo="Servicios y precios">
@@ -469,7 +470,7 @@ function Apartar({ dia, abierto, onListo }: { dia: string; abierto?: HorarioFila
   );
 }
 
-function Horario({ actual, turnos, fechas, onIrA, onListo }: { actual: HorarioFila[]; turnos: Record<number, string[]>; fechas: HorarioFecha[]; onIrA: (fecha: string) => void; onListo: () => void }) {
+function Horario({ actual, turnos, fechas, precios, onIrA, onListo }: { actual: HorarioFila[]; turnos: Record<number, string[]>; fechas: HorarioFecha[]; precios: Record<string, Record<string, number>>; onIrA: (fecha: string) => void; onListo: () => void }) {
   const [dias, setDias] = useState(() =>
     SEMANA.map((_, d) => {
       const h = actual.find((x) => x.dia === d);
@@ -563,7 +564,7 @@ function Horario({ actual, turnos, fechas, onIrA, onListo }: { actual: HorarioFi
           <b>Días especiales</b>
           {fechas.map((f) => (
             <button key={f.fecha} type="button" class="item tocable" onClick={() => onIrA(f.fecha)}>
-              <span class="txt"><b>{diaLargo(f.fecha)}</b><small>{f.abre && f.cierra ? `${f.abre} a ${f.cierra}` : 'Cerrado'}{f.motivo ? ` · ${f.motivo}` : ''}</small></span>
+              <span class="txt"><b>{diaLargo(f.fecha)}</b><small>{f.abre && f.cierra ? `${f.abre} a ${f.cierra}` : 'Cerrado'}{f.motivo ? ` · ${f.motivo}` : ''}{precios[f.fecha] ? ' · Precios especiales' : ''}</small></span>
               <Icono n="editar" />
             </button>
           ))}
@@ -577,9 +578,22 @@ function Horario({ actual, turnos, fechas, onIrA, onListo }: { actual: HorarioFi
 const MOTIVOS_DIA = ['Navidad', 'Año Nuevo', 'Día festivo', 'Vacaciones'];
 
 /** Otro horario o cerrado solo para una fecha. El horario de la semana no cambia. */
-function HorarioDeUnDia({ dia, especial, semanal, turnos, onListo }: {
-  dia: string; especial?: HorarioFecha; semanal: HorarioFila[]; turnos: Record<number, string[]>; onListo: () => void;
+function HorarioDeUnDia({ dia, especial, semanal, turnos, precios, esAdmin, onListo }: {
+  dia: string; especial?: HorarioFecha; semanal: HorarioFila[]; turnos: Record<number, string[]>; precios: Record<string, number>; esAdmin: boolean; onListo: () => void;
 }) {
+  // Precios especiales de este día (toda la barbería, solo el administrador). Vacío = precio normal.
+  const [servicios, setServicios] = useState<ServicioPanel[] | null>(null);
+  const [especiales, setEspeciales] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(precios).map(([id, p]) => [id, String(p)])));
+  const [conPrecios, setConPrecios] = useState(Object.keys(precios).length > 0);
+  useEffect(() => { if (esAdmin) api<ServicioPanel[]>('/api/agenda/servicios').then((l) => setServicios(l.filter((x) => x.activo))).catch(() => setServicios([])); }, []);
+  const preciosAGuardar = () => {
+    if (!conPrecios || modo === 'cerrado') return {};
+    const r: Record<string, number> = {};
+    for (const [id, v] of Object.entries(especiales)) if (v.trim() !== '' && servicios?.some((x) => x.id === id)) r[id] = Number(v);
+    return r;
+  };
+  // Subir o bajar todos los precios un porcentaje de una vez (redondeado a $10).
+  const ajustarTodos = (pct: number) => setEspeciales(Object.fromEntries((servicios ?? []).map((x) => [x.id, String(Math.round((Number(x.precio) * (1 + pct / 100)) / 10) * 10)])));
   const normal = semanal.find((h) => h.dia === diaSemana(dia));
   const [modo, setModo] = useState<'otro' | 'cerrado'>(especial && !especial.abre ? 'cerrado' : 'otro');
   const [abre, setAbre] = useState(especial?.abre ?? (normal ? hhmm(normal.abre) : '10:00'));
@@ -604,11 +618,15 @@ function HorarioDeUnDia({ dia, especial, semanal, turnos, onListo }: {
   async function guardar() {
     if (modo === 'otro' && cierra <= abre) return toast('Debe cerrar después de abrir');
     if (modo === 'otro' && !lista.length) return toast('Deja al menos una hora para reservar');
+    const nuevos = esAdmin ? preciosAGuardar() : null;
+    if (nuevos && Object.values(nuevos).some((p) => !(p >= 0 && p < 100000))) return toast('Revisa los precios');
     setGuardando(true);
     try {
       const r = await api<{ citasFuera: number }>(conBarbero(`/api/agenda/fechas/${dia}`), {
         method: 'PUT', json: modo === 'cerrado' ? { cerrado: true, motivo } : { abre, cierra, turnos: horas.length ? lista : undefined, motivo },
       });
+      // Solo si cambiaron (o si cierra y tenía), para no tocar la tabla de más.
+      if (nuevos && JSON.stringify(nuevos) !== JSON.stringify(precios)) await api(`/api/agenda/precios/${dia}`, { method: 'PUT', json: { precios: nuevos } });
       toast(r.citasFuera
         ? `Guardado. Ojo: ${r.citasFuera} ${r.citasFuera === 1 ? 'cita queda' : 'citas quedan'} fuera de este horario; muévelas o cancélalas.`
         : modo === 'cerrado' ? 'Listo, ese día queda cerrado' : 'Horario de este día guardado');
@@ -624,6 +642,7 @@ function HorarioDeUnDia({ dia, especial, semanal, turnos, onListo }: {
     setGuardando(true);
     try {
       await api(conBarbero(`/api/agenda/fechas/${dia}`), { method: 'DELETE' });
+      if (esAdmin && Object.keys(precios).length) await api(`/api/agenda/precios/${dia}`, { method: 'PUT', json: { precios: {} } });
       toast('Este día vuelve a su horario normal');
       onListo();
     } catch (err) {
@@ -661,6 +680,31 @@ function HorarioDeUnDia({ dia, especial, semanal, turnos, onListo }: {
             </span>
           </div>
           <small class="muted">Tus clientes pueden reservar a estas horas{horas.length ? '' : ` (una cada ${cada} min, como el resto de la semana)`}. Toca una para quitarla.</small>
+          {esAdmin && (
+            <section class="precios-dia" aria-labelledby="precios-dia-t">
+              <label class="relleno">
+                <span class="switch"><input type="checkbox" role="switch" checked={conPrecios} onChange={(e) => setConPrecios(e.currentTarget.checked)} /><span class="pista" /></span>
+                <span><b id="precios-dia-t">Precios especiales este día</b><small>Para toda la barbería. Tus clientes lo ven al elegir este día.</small></span>
+              </label>
+              {conPrecios && !servicios && <div class="esqueleto" style="min-height:96px" />}
+              {conPrecios && servicios && (
+                <>
+                  <div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0" role="group" aria-label="Ajustar todos">
+                    {[10, 20, 30].map((p) => <button key={p} type="button" class="chip tocable" onClick={() => ajustarTodos(p)}>+{p}% a todos</button>)}
+                    <button type="button" class="chip tocable" onClick={() => setEspeciales({})}>Precio normal</button>
+                  </div>
+                  {servicios.map((x) => (
+                    <label key={x.id} class="campo precio-dia">
+                      <span>{x.nombre} <small class="muted">· normal {dinero(Number(x.precio))}</small></span>
+                      <input inputMode="decimal" autocomplete="off" placeholder={String(Number(x.precio))} value={especiales[x.id] ?? ''}
+                        onInput={(e) => setEspeciales({ ...especiales, [x.id]: e.currentTarget.value.replace(/[^\d.]/g, '') })} />
+                    </label>
+                  ))}
+                  <small class="muted">Deja vacío el que se queda con su precio normal. Las citas que ya estaban conservan su precio.</small>
+                </>
+              )}
+            </section>
+          )}
         </>
       )}
       <fieldset class="campo" style="border:0;padding:0;margin:0">
@@ -675,7 +719,7 @@ function HorarioDeUnDia({ dia, especial, semanal, turnos, onListo }: {
       {modo === 'cerrado' && <p class="muted" style="margin:0;font-size:.875rem">Nadie podrá reservar este día. Las citas que ya estén no se cancelan solas.</p>}
       <button type="button" class="btn filled grande ancho tocable" disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar este día'}</button>
       {especial && <button type="button" class="btn outlined grande ancho tocable" disabled={guardando} onClick={() => setQuitar(true)}>Volver al horario normal</button>}
-      <Confirmar abierta={quitar} titulo="¿Volver al horario normal?" texto={normal ? `Este día abrirá de ${hhmm(normal.abre)} a ${hhmm(normal.cierra)}, como siempre.` : 'Este día quedará cerrado, como siempre.'} si="Volver al normal"
+      <Confirmar abierta={quitar} titulo="¿Volver al horario normal?" texto={`${normal ? `Este día abrirá de ${hhmm(normal.abre)} a ${hhmm(normal.cierra)}, como siempre.` : 'Este día quedará cerrado, como siempre.'}${esAdmin && Object.keys(precios).length ? ' Los precios también vuelven a los normales.' : ''}`} si="Volver al normal"
         onRespuesta={(ok) => { setQuitar(false); if (ok) volverANormal(); }} />
     </div>
   );
