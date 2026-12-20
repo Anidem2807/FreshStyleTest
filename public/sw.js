@@ -61,6 +61,7 @@ self.addEventListener('push', (e) => {
       icon: '/icon-192.png',
       badge: '/icon-192.png',
       tag: a.tag || undefined,
+      renotify: !!a.tag, // confirmada o cancelada reemplaza al aviso de esa cita y vuelve a sonar
       data: { url: a.url || '/equipo/agenda' },
       lang: 'es-MX',
     }),

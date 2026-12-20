@@ -143,12 +143,12 @@ export async function avisarEquipo(env: Env, sb: SupabaseClient, barberoId: stri
   return entregados;
 }
 
-/** Texto del aviso de una cita nueva: "Nueva cita · Juan Pérez" / "Corte · sáb 20 dic, 10:00 a. m.". */
-export function avisoCitaNueva(zona: string, c: { cliente: string; servicio: string; inicio: string; barbero?: string | null; token?: string }, barberoId?: string) {
+/** Texto del aviso de una cita (nueva, confirmada o cancelada): "Nueva cita · Juan Pérez" / "Corte · sáb 20 dic, 10:00 a. m.". */
+export function avisoCitaNueva(zona: string, c: { cliente: string; servicio: string; inicio: string; barbero?: string | null; token?: string }, barberoId?: string, que = 'Nueva cita') {
   const cuando = new Intl.DateTimeFormat('es-MX', { timeZone: zona, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
     .format(new Date(c.inicio)).replace(/\./g, '');
   return (paraElBarbero: boolean): Aviso => ({
-    titulo: `Nueva cita · ${c.cliente}`,
+    titulo: `${que} · ${c.cliente}`,
     cuerpo: `${c.servicio} · ${cuando}${!paraElBarbero && c.barbero ? ` · con ${c.barbero.trim().split(' ')[0]}` : ''}`,
     url: `/equipo/agenda?dia=${new Intl.DateTimeFormat('en-CA', { timeZone: zona }).format(new Date(c.inicio))}${barberoId ? `&barbero=${barberoId}` : ''}`,
     tag: c.token ? `cita-${c.token}` : undefined,

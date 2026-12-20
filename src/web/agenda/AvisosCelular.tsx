@@ -6,9 +6,11 @@ import { toast } from '../components/toast';
 // Avisos al celular de cada cita nueva (Web Push). El aviso lo manda el servidor aunque la app esté cerrada.
 // En iPhone solo funciona con Somos Style agregada a la pantalla de inicio (iOS 16.4 o más nuevo).
 
-export type EstadoAvisos = 'activo' | 'inactivo' | 'bloqueado' | 'instalar' | 'no';
+export type EstadoAvisos = 'activo' | 'inactivo' | 'bloqueado' | 'instalar' | 'viejo' | 'no';
 
 const esIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+/** Versión de iOS (16.4 → 16.4), o null si no es iPhone/iPad o no se sabe. */
+const versionIos = () => { const m = navigator.userAgent.match(/OS (\d+)_(\d+)/); return esIphone() && m ? Number(m[1]) + Number(m[2]) / 10 : null; };
 const instalada = () => matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 const soporta = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
@@ -25,7 +27,11 @@ async function suscripcionActual() {
 }
 
 export async function estadoAvisos(): Promise<EstadoAvisos> {
-  if (!soporta()) return esIphone() && !instalada() ? 'instalar' : 'no';
+  if (!soporta()) {
+    const v = versionIos();
+    if (v !== null && v < 16.4) return 'viejo';
+    return esIphone() && !instalada() ? 'instalar' : 'no';
+  }
   if (Notification.permission === 'denied') return 'bloqueado';
   const s = await suscripcionActual();
   if (!s || Notification.permission !== 'granted') return 'inactivo';
@@ -41,7 +47,7 @@ const aBytes = (b64: string) => {
 async function activar(todas: boolean) {
   // Se pide el permiso primero, mientras el toque del botón sigue "fresco" (Safari lo exige).
   const permiso = await Notification.requestPermission();
-  if (permiso !== 'granted') throw new Error(permiso === 'denied' ? 'Bloqueaste los avisos. Actívalos en los ajustes del celular.' : 'Necesitamos tu permiso para mandarte avisos.');
+  if (permiso !== 'granted') throw new Error(permiso === 'denied' ? 'Bloqueaste los avisos. Actívalos en los ajustes del celular.' : (esIphone() ? 'El iPhone no mostró el permiso. Abre Somos Style desde su ícono en la pantalla de inicio y vuelve a intentar.' : 'Necesitamos tu permiso para mandarte avisos.'));
   const [{ llave }, r] = await Promise.all([api<{ llave: string }>('/api/avisos/llave'), registro()]);
   const opciones = { userVisibleOnly: true, applicationServerKey: aBytes(llave) };
   let s: PushSubscription;
@@ -107,9 +113,11 @@ export function AvisosCelular({ esAdmin, onCambio }: { esAdmin: boolean; onCambi
             <li>Elige <b>Agregar a inicio</b>.</li>
             <li>Abre Somos Style desde el ícono nuevo y vuelve aquí para activar los avisos.</li>
           </ol>
-          <small class="muted">En iPhone los avisos funcionan desde iOS 16.4.</small>
+          <small class="muted">¿Ya la tenías en inicio y sigue saliendo esto? Bórrala de la pantalla de inicio y vuelve a agregarla desde <b>somosstyle.com</b> en Safari (las que se agregaron con la dirección anterior no reciben avisos).</small>
         </div>
       )}
+
+      {estado === 'viejo' && <p class="aviso info" style="margin:0">Tu iPhone tiene iOS {versionIos()}. Los avisos necesitan iOS 16.4 o más nuevo: actualízalo en Ajustes → General → Actualización de software.</p>}
 
       {estado === 'no' && <p class="aviso info" style="margin:0">Este navegador no puede recibir avisos. Abre Somos Style en Chrome (Android) o agrégala a la pantalla de inicio (iPhone).</p>}
 
@@ -159,7 +167,7 @@ const OCULTO = 'avisos-celular-oculto';
 /** Tarjeta en la agenda para invitar a activar los avisos (se puede cerrar y no vuelve a salir). */
 export function InvitarAvisos({ onAbrir, estado }: { onAbrir: () => void; estado: EstadoAvisos | null }) {
   const [oculto, setOculto] = useState(() => localStorage.getItem(OCULTO) === '1');
-  if (oculto || !estado || !['inactivo', 'instalar'].includes(estado)) return null;
+  if (oculto || !estado || !['inactivo', 'instalar', 'viejo'].includes(estado)) return null;
   return (
     <div class="card invitar-avisos">
       <Icono n="campana" />

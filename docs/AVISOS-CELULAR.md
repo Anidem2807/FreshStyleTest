@@ -16,6 +16,7 @@ aunque tenga Somos Style cerrada. Es Web Push estándar: gratis y sin servicios 
 - Reserva en línea sin anticipo: al reservar.
 - Reserva con anticipo de Mercado Pago: cuando se aprueba el pago.
 - Cita agendada desde el panel por otra persona (el admin en la agenda de Aarón): le llega a ese barbero, no a quien la agendó.
+- El cliente confirma o cancela (enlace del correo o botón de WhatsApp): "Cita confirmada" / "Cita cancelada". Reemplaza al aviso anterior de esa cita.
 - Al tocar el aviso se abre la agenda en el día de la cita.
 
 ## Técnico
