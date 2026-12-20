@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
-import { supabase, cargarPerfil, sesion } from '../api';
+import { supabase, cargarPerfil, perfil, sesion, sesionVencida } from '../api';
 import { Barra } from '../components/Barra';
 import { Marca } from '../components/Marca';
 import { Captcha, MENSAJE_CAPTCHA, tokenCaptcha } from '../components/Captcha';
@@ -30,8 +30,13 @@ export function Entrar() {
           : /captcha/i.test(error.message) ? MENSAJE_CAPTCHA
             : /rate limit|too many/i.test(error.message) ? 'Demasiados intentos. Espera unos minutos e intenta de nuevo.'
               : 'No se pudo entrar. Intenta de nuevo.');
+      sesionVencida.value = false;
       sesion.value = data.session;
       await cargarPerfil();
+      if (!perfil.value) {
+        sesionVencida.value = false;
+        throw new Error(sesion.value ? 'No se pudo cargar tu cuenta. Intenta de nuevo.' : 'Tu cuenta no está activa. Pide acceso al administrador.');
+      }
       route('/equipo');
     } catch (err) {
       setError((err as Error).message || 'No se pudo entrar');

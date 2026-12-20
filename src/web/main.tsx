@@ -8,7 +8,7 @@ import './agenda.css';
 import './sobrio.css';
 import './marca.css';
 import './movimiento.css';
-import { iniciarSesion, perfil, sesion } from './api';
+import { iniciarSesion, perfil, sesion, sesionVencida } from './api';
 import { Cargando } from './components/Barra';
 import { NavBar } from './components/NavBar';
 import { activarRipple } from './components/ripple';
@@ -76,7 +76,8 @@ function Protegida({ roles, permiso, children }: { roles?: Rol[]; permiso?: stri
   const s = sesion.value;
   const p = perfil.value;
   useEffect(() => {
-    if (s === null) route('/entrar', true);
+    // Sesión vencida: al inicio. Nunca entró: a la pantalla de acceso.
+    if (s === null) route(sesionVencida.value ? '/' : '/entrar', true);
   }, [s]);
   if (s === undefined || (s && !p)) return <Cargando />;
   if (!s || !p) return null;
