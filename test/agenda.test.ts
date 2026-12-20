@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { horarioDeFecha, horariosLibres, separacionTurnos, sumarDias, diaSemana, turnosDeFecha } from '../src/shared/agenda';
+import { espaciosLibres, horarioDeFecha, horariosLibres, separacionTurnos, sumarDias, diaSemana, turnosDeFecha } from '../src/shared/agenda';
 
 // 2027-01-04 es lunes. México: UTC−6 todo el año.
 const LUNES = '2027-01-04';
@@ -106,5 +106,32 @@ describe('horario especial por fecha', () => {
     const esp = new Map([['2026-12-27', { fecha: '2026-12-27', abre: '10:00', cierra: '14:00' }]]); // domingo
     expect(horarioDeFecha('2026-12-27', semanal, esp)).toEqual({ abre: '10:00', cierra: '14:00' });
     expect(separacionTurnos(undefined)).toBe(60);
+  });
+});
+
+describe('espacios libres del día', () => {
+  const r = (a: string, b: string) => ({ inicio: `${LUNES}T${a}:00-06:00`, fin: `${LUNES}T${b}:00-06:00` });
+  const ver = (l: { inicio: string; fin: string }[]) => l.map((x) => `${hora(x.inicio)}-${hora(x.fin)}`);
+
+  it('huecos entre citas y bloqueos, dentro del horario', () => {
+    const l = espaciosLibres({ dia: LUNES, horario: H, ahora: antes, ocupados: [r('11:00', '11:45'), r('14:00', '15:00'), r('11:45', '12:30'), r('18:30', '20:00')] });
+    expect(ver(l)).toEqual(['10:00-11:00', '12:30-14:00', '15:00-18:30']);
+  });
+
+  it('día sin citas es un solo espacio; cerrado no tiene', () => {
+    expect(ver(espaciosLibres({ dia: LUNES, horario: H, ahora: antes }))).toEqual(['10:00-19:00']);
+    expect(espaciosLibres({ dia: LUNES, horario: null, ahora: antes })).toEqual([]);
+  });
+
+  it('hoy empieza en la hora actual y omite huecos muy cortos', () => {
+    const ahora = new Date(`${LUNES}T12:03:00-06:00`);
+    const l = espaciosLibres({ dia: LUNES, horario: H, ahora, ocupados: [r('11:00', '13:00'), r('13:10', '14:00'), r('16:00', '17:00')] });
+    expect(ver(l)).toEqual(['14:00-16:00', '17:00-19:00']);
+    expect(espaciosLibres({ dia: LUNES, horario: H, ahora: new Date(`${LUNES}T20:00:00-06:00`) })).toEqual([]);
+  });
+
+  it('cita que cruza la apertura o un bloqueo de todo el día', () => {
+    expect(ver(espaciosLibres({ dia: LUNES, horario: H, ahora: antes, ocupados: [r('09:30', '10:30')] }))).toEqual(['10:30-19:00']);
+    expect(espaciosLibres({ dia: LUNES, horario: H, ahora: antes, ocupados: [{ inicio: `${LUNES}T00:00:00-06:00`, fin: '2027-01-05T00:00:00-06:00' }] })).toEqual([]);
   });
 });
