@@ -1,5 +1,5 @@
 import { Captcha, cabeceraCaptcha, reiniciarCaptcha } from '../components/Captcha';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { api } from '../api';
 import { Barra } from '../components/Barra';
@@ -12,9 +12,8 @@ import { vibrar } from '../components/ripple';
 import { dinero } from '../formato';
 import type { Servicio } from '../../shared/tipos';
 import { normalizarTelefono } from '../../shared/telefono';
-import { diaSemana, sumarDias } from '../../shared/agenda';
-import { diaEn } from '../../shared/fechas';
-import { ZONA, capital, diaCorto, diaLargo, duracionTxt, horaCita, horaDe, numDia } from './util';
+import { diaSemana } from '../../shared/agenda';
+import { capital, diaCorto, diaLargo, duracionTxt, horaCita, horaDe, numDia } from './util';
 
 // Reserva pública por páginas: servicio → día → hora → tus datos. Sin cuenta.
 // Cada paso es una entrada del historial (el gesto de regresar del teléfono vuelve al paso anterior).
@@ -25,17 +24,8 @@ const FRANJA_ICONO: Record<string, string> = { Mañana: 'manana', Tarde: 'tarde'
 const TITULOS = ['Elige el servicio', 'Elige el día', 'Elige la hora', 'Tus datos'];
 const SEMANA_CORTA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-interface Pronto { dia: string; inicio: string; quien?: string }
 interface BarberoOpcion { id: string; nombre: string }
 const primerNombre = (n: string) => n.trim().split(/\s+/)[0] || n;
-
-/** "Hoy", "Mañana" o "Vie 26" para el atajo de lo más pronto. */
-function cuandoTxt(dia: string) {
-  const hoy = diaEn(new Date(), ZONA);
-  if (dia === hoy) return 'Hoy';
-  if (dia === sumarDias(hoy, 1)) return 'Mañana';
-  return `${capital(diaCorto(dia))} ${numDia(dia)}`;
-}
 
 const leerCliente = () => {
   try { return JSON.parse(localStorage.getItem('ss.cliente') || '{}') as { nombre?: string; telefono?: string; email?: string }; } catch { return {}; }
@@ -72,12 +62,10 @@ export function Reservar() {
   const [anotado, setAnotado] = useState('');
   const [qr, setQr] = useState(false);
   const [anticipo, setAnticipo] = useState<{ activo: boolean; tipo: 'porcentaje' | 'monto'; valor: number; minutos: number; para?: 'todos' | 'reglas'; nuevos?: boolean; faltas?: number } | null>(null);
-  const [prontos, setProntos] = useState<Pronto[] | null>(null);
   const [barberos, setBarberos] = useState<BarberoOpcion[]>([]);
   const [quien, setQuien] = useState<Record<string, string>>({});
   // Barbero elegido ('' = el primero con lugar). Va en la URL para que sobreviva al regresar.
   const barbero = query.barbero ?? '';
-  const atajo = useRef(''); // hora elegida desde "lo más pronto": sobrevive al cambio de día
   const guardado = useMemo(leerCliente, []);
 
   // El paso sale de la URL, pero nunca se salta uno sin completar.
@@ -111,7 +99,6 @@ export function Reservar() {
   useEffect(() => {
     if (!servicio) return;
     setDias(null);
-    setProntos(null);
     api<{ dias: Dia[]; barbero: string | null; barberos?: BarberoOpcion[] }>(`/api/agenda/dias?servicio=${servicio.id}${barbero ? `&barbero=${barbero}` : ''}`)
       .then((r) => {
         const lista = r.barberos ?? [];
@@ -129,37 +116,6 @@ export function Reservar() {
       })
       .catch((e) => toast(e.message));
   }, [servicio?.id, barbero]);
-
-  // Lo más pronto: el primer horario del primer día con lugar y el primero del siguiente día con lugar
-  // (si solo hay un día, sus dos primeros). El servidor ya aplica duración, bloqueos y anticipación.
-  useEffect(() => {
-    if (!servicio || !dias) return;
-    const conLugar = dias.filter((d) => d.libres > 0).slice(0, 2);
-    if (!conLugar.length) return setProntos([]);
-    let vigente = true;
-    Promise.all(conLugar.map((d) =>
-      api<{ horarios: string[]; quien?: Record<string, string> }>(`/api/agenda/horarios?servicio=${servicio.id}&dia=${d.dia}${barbero ? `&barbero=${barbero}` : ''}`)
-        .then((r) => ({ dia: d.dia, horarios: r.horarios, quien: r.quien ?? {} })),
-    ))
-      .then((l) => {
-        if (!vigente) return;
-        const conHoras = l.filter((x) => x.horarios.length);
-        const res: Pronto[] = conHoras.length > 1
-          ? conHoras.slice(0, 2).map((x) => ({ dia: x.dia, inicio: x.horarios[0], quien: x.quien[x.horarios[0]] }))
-          : (conHoras[0]?.horarios.slice(0, 2) ?? []).map((h) => ({ dia: conHoras[0].dia, inicio: h, quien: conHoras[0].quien[h] }));
-        setProntos(res);
-      })
-      .catch(() => vigente && setProntos([]));
-    return () => { vigente = false; };
-  }, [servicio?.id, dias]);
-
-  const elegirPronto = (p: Pronto) => {
-    atajo.current = p.inicio;
-    setDia(p.dia);
-    setInicio(p.inicio);
-    vibrar(10);
-    ir(4);
-  };
 
  // Mismo cálculo que el servidor: porcentaje o monto fijo, nunca más que el precio ni menos de $10.
   const calculado = anticipo?.activo && servicio
@@ -187,8 +143,7 @@ export function Reservar() {
   useEffect(() => {
     if (!servicio || !dia) return setHoras(null);
     setHoras(null);
-    setInicio(atajo.current);
-    atajo.current = '';
+    setInicio('');
     setAnotado('');
     if (dias?.find((d) => d.dia === dia)?.lleno) return setHoras([]);
     api<{ horarios: string[]; quien?: Record<string, string> }>(`/api/agenda/horarios?servicio=${servicio.id}&dia=${dia}${barbero ? `&barbero=${barbero}` : ''}`)
@@ -336,24 +291,6 @@ export function Reservar() {
                     </button>
                   ))}
                 </div>
-              </section>
-            )}
-            {!cerrada && (prontos === null ? dias?.some((d) => d.libres) : prontos.length > 0) && (
-              <section class="prontos" aria-labelledby="prontos-t">
-                <h2 id="prontos-t" class="title-s"><Icono n="reloj" />Lo más pronto</h2>
-                <div class="prontos-lista">
-                  {prontos === null
-                    ? [0, 1].map((i) => <div key={i} class="esqueleto" style="min-height:56px" />)
-                    : prontos.map((p) => (
-                      <button key={p.inicio} type="button" class="pronto tocable" onClick={() => elegirPronto(p)}
-                        aria-label={`${diaLargo(p.dia)}, ${horaCita(p.inicio)}${!barbero && p.quien && barberos.length > 1 ? ` con ${primerNombre(p.quien)}` : ''}. Apartar este horario`}>
-                        <small>{cuandoTxt(p.dia)}</small>
-                        <b>{horaCita(p.inicio)}</b>
-                        {!barbero && p.quien && barberos.length > 1 && <small>con {primerNombre(p.quien)}</small>}
-                      </button>
-                    ))}
-                </div>
-                <p class="muted leyenda-cal">O elige otro día en el calendario.</p>
               </section>
             )}
             {!dias && <div class="calendario">{Array.from({ length: 21 }, (_, i) => <div key={i} class="esqueleto" style="aspect-ratio:1" />)}</div>}
