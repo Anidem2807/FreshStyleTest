@@ -426,3 +426,10 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
 .etiqueta-especial { display: inline-block; margin-inline-end: 8px; padding: 2px 8px; border-radius: 8px; background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 500; }
 .dias-especiales { display: grid; gap: 4px; }
 .dias-especiales .item { width: 100%; text-align: start; background: none; border: 0; color: inherit; font: inherit; }
+
+/* Precios especiales de un día (hoja "Cambiar horario de este día") */
+.precios-dia { display: grid; gap: 12px; padding: 12px 0 0; border-top: 1px solid var(--outline-variant); }
+.precios-dia .campo span small { font-weight: 400; }
+.precio-especial { display: inline-flex; align-items: center; gap: 6px; }
+.celda:has(.marca-precio) { position: relative; }
+.celda .marca-precio { position: absolute; top: 4px; right: 6px; font-size: .625rem; font-weight: 700; color: var(--tertiary); }

@@ -17,7 +17,7 @@ import { capital, diaCorto, diaLargo, duracionTxt, horaCita, horaDe, numDia } fr
 
 // Reserva pública por páginas: servicio → día → hora → tus datos. Sin cuenta.
 // Cada paso es una entrada del historial (el gesto de regresar del teléfono vuelve al paso anterior).
-interface Dia { dia: string; libres: number; lleno?: boolean }
+interface Dia { dia: string; libres: number; lleno?: boolean; precio?: number }
 interface Foto { id: string; imagen: string; servicio_id: string | null; descripcion: string }
 type Paso = 1 | 2 | 3 | 4;
 const FRANJA_ICONO: Record<string, string> = { Mañana: 'manana', Tarde: 'tarde', Noche: 'noche' };
@@ -117,9 +117,12 @@ export function Reservar() {
       .catch((e) => toast(e.message));
   }, [servicio?.id, barbero]);
 
+ // Precio del día elegido: el especial de esa fecha (24 o 31 de diciembre, por ejemplo) o el normal.
+  const precioEspecial = dias?.find((d) => d.dia === dia)?.precio;
+  const precio = precioEspecial ?? Number(servicio?.precio ?? 0);
  // Mismo cálculo que el servidor: porcentaje o monto fijo, nunca más que el precio ni menos de $10.
   const calculado = anticipo?.activo && servicio
-    ? Math.min(Number(servicio.precio), Math.max(10, anticipo.tipo === 'porcentaje' ? Math.round((Number(servicio.precio) * anticipo.valor) / 100) : Math.round(anticipo.valor)))
+    ? Math.min(precio, Math.max(10, anticipo.tipo === 'porcentaje' ? Math.round((precio * anticipo.valor) / 100) : Math.round(anticipo.valor)))
     : 0;
   // Con "todos" el anticipo es seguro; con reglas depende de su historial y solo se avisa.
   const montoAnticipo = anticipo?.para === 'todos' ? calculado : 0;
@@ -302,7 +305,8 @@ export function Reservar() {
                       <label key={d.dia} class={`celda opcion tocable ${d.lleno ? 'lleno' : ''} ${d.libres ? 'con-lugar' : ''}`}>
                         <input type="radio" name="dia" value={d.dia} disabled={!d.libres && !d.lleno} checked={dia === d.dia}
                           onClick={() => { setDia(d.dia); ir(3); }}
-                          aria-label={`${diaLargo(d.dia)}${d.libres ? `, ${d.libres} horarios` : d.lleno ? ', lleno, lista de espera' : ', sin lugar'}`} />
+                          aria-label={`${diaLargo(d.dia)}${d.libres ? `, ${d.libres} horarios` : d.lleno ? ', lleno, lista de espera' : ', sin lugar'}${d.precio !== undefined ? `, precio especial ${dinero(d.precio)}` : ''}`} />
+                        {d.precio !== undefined && (d.libres > 0 || d.lleno) && <span class="marca-precio" aria-hidden="true">$</span>}
                         <b>{numDia(d.dia)}</b>
                         <small>{d.lleno ? 'Lleno' : d.libres ? `${d.libres}` : ''}</small>
                       </label>
@@ -311,7 +315,7 @@ export function Reservar() {
                 </div>
               </section>
             ))}
-            {dias && !cerrada && <p class="muted leyenda-cal">El número es cuántos horarios quedan. “Lleno” te deja anotarte en la lista de espera.</p>}
+            {dias && !cerrada && <p class="muted leyenda-cal">El número es cuántos horarios quedan. “Lleno” te deja anotarte en la lista de espera.{dias.some((d) => d.precio !== undefined && (d.libres > 0 || d.lleno)) ? ' “$” marca un día con precio especial.' : ''}</p>}
             {dias && !dias.some((d) => d.libres || d.lleno) && !cerrada && <p class="vacio">No hay lugares en los próximos 50 días.</p>}
           </>
         )}
@@ -319,6 +323,9 @@ export function Reservar() {
         {paso === 3 && (
           <>
             <p class="muted" style="margin:0 0 12px">{diaLargo(dia)}</p>
+            {precioEspecial !== undefined && servicio && (
+              <p class="aviso info">Este día {servicio.nombre.toLowerCase()} cuesta <b>{dinero(precioEspecial)}</b>{precioEspecial !== Number(servicio.precio) ? ` (normalmente ${dinero(Number(servicio.precio))})` : ''}.</p>
+            )}
             {!horas && <div class="horas">{Array.from({ length: 6 }, (_, i) => <div key={i} class="esqueleto" style="min-height:48px" />)}</div>}
             {horas && !horas.length && !diaLleno && (
               <div class="vacio" style="display:grid;gap:12px;justify-items:center">
@@ -364,7 +371,7 @@ export function Reservar() {
               <span class="title-m">{diaLargo(dia)}</span>
               <span>{horaCita(inicio)} · {servicio.nombre} · {duracionTxt(servicio.duracion_min)}</span>
               {barberos.length > 1 && <span>{atiende ? `Te atiende ${primerNombre(atiende)}` : 'Te atiende el primero con lugar'}</span>}
-              <span class="muted">{dinero(Number(servicio.precio))} · {montoAnticipo ? `anticipo de ${dinero(montoAnticipo)} ahora, el resto en la barbería` : 'se paga en la barbería'}</span>
+              <span class="muted">{dinero(precio)}{precioEspecial !== undefined ? ' (precio de este día)' : ''} · {montoAnticipo ? `anticipo de ${dinero(montoAnticipo)} ahora, el resto en la barbería` : 'se paga en la barbería'}</span>
             </div>
             {camposCliente}
             <small class="ayuda" style="margin-top:-8px">Te mandamos la confirmación y un recordatorio unas horas antes.</small>
@@ -386,7 +393,7 @@ export function Reservar() {
         <div class="resumen-cita">
           <div class="txt">
             <b>{capital(diaCorto(dia))} {numDia(dia)} · {horaCita(inicio)}</b>
-            <small>{servicio.nombre}{barberos.length > 1 && atiende ? ` con ${primerNombre(atiende)}` : ''} · {dinero(Number(servicio.precio))}{montoAnticipo ? ` · anticipo ${dinero(montoAnticipo)}` : ''}</small>
+            <small>{servicio.nombre}{barberos.length > 1 && atiende ? ` con ${primerNombre(atiende)}` : ''} · {dinero(precio)}{montoAnticipo ? ` · anticipo ${dinero(montoAnticipo)}` : ''}</small>
           </div>
           <button type="submit" form="reserva" class="btn filled grande tocable" disabled={enviando}>
             {enviando ? (montoAnticipo ? 'Abriendo pago…' : 'Reservando…') : montoAnticipo ? `Pagar ${dinero(montoAnticipo)}` : 'Reservar'}
