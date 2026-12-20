@@ -76,6 +76,7 @@ describe('Cifrado y firma', () => {
     expect(a(true).cuerpo).not.toContain('Aarón');
     expect(a(false).cuerpo).toMatch(/con Aarón$/);
     expect(a(true).url).toBe('/equipo/agenda?dia=2026-12-22&barbero=b1');
+    expect(avisoCitaNueva('America/Mexico_City', { cliente: 'Juan', servicio: 'Corte', inicio: '2026-12-22T16:00:00Z' }, undefined, 'Cita cancelada')(true).titulo).toBe('Cita cancelada · Juan');
   });
 });
 

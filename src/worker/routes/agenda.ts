@@ -364,7 +364,11 @@ export async function accionDelCliente(env: Env, sb: SupabaseClient, token: stri
   if (error) throw new Error(error.message);
   if (cambio.estado === 'cancelada' && anticipo?.estado === 'pendiente')
     await sb.from('pagos').update({ estado: 'cancelado', actualizado: new Date().toISOString() }).eq('cita_id', cita.id).eq('estado', 'pendiente');
-  const espera = cambio.estado === 'cancelada' ? avisarEspera(env, diaEn(new Date(cita.inicio), env.ZONA_HORARIA)) : null;
+  // Aviso al celular del barbero: "Cita confirmada" o "Cita cancelada" (y, si canceló, a la lista de espera).
+  const aviso = avisarEquipo(env, sb, cita.barbero_id, avisoCitaNueva(env.ZONA_HORARIA,
+    { cliente: cita.clientes.nombre, servicio: cita.servicios.nombre, inicio: cita.inicio, barbero: cita.barbero?.nombre ?? null, token: cita.token },
+    cita.barbero_id, cambio.estado === 'confirmada' ? 'Cita confirmada' : 'Cita cancelada')).catch((e) => console.error('aviso al celular', e));
+  const espera = cambio.estado === 'cancelada' ? Promise.all([aviso, avisarEspera(env, diaEn(new Date(cita.inicio), env.ZONA_HORARIA))]) : aviso;
   return { estado: cambio.estado, cita, espera } as const;
 }
 
