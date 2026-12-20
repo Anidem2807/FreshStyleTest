@@ -16,7 +16,8 @@ export async function verificarCaptcha(env: Env, token: string, ip?: string | nu
   datos.append('response', token);
   if (ip) datos.append('remoteip', ip);
   try {
-    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: datos });
+    // Máximo 5 s: si Cloudflare tarda más, se deja pasar en vez de hacer esperar (o perder) la reserva.
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: datos, signal: AbortSignal.timeout(5000) });
     if (!res.ok) throw new Error(`siteverify ${res.status}`);
     const r = (await res.json()) as { success: boolean; 'error-codes'?: string[] };
     if (!r.success) console.log('Captcha rechazado', JSON.stringify(r['error-codes'] ?? []));
@@ -30,6 +31,6 @@ export async function verificarCaptcha(env: Env, token: string, ip?: string | nu
 /** Middleware para formularios públicos: exige el token de Turnstile en la cabecera X-Captcha. */
 export const captcha: MiddlewareHandler<AppEnv> = async (c, next) => {
   const ok = await verificarCaptcha(c.env, c.req.header(CABECERA_CAPTCHA) ?? '', c.req.header('CF-Connecting-IP'));
-  if (!ok) return c.json({ error: 'No pudimos confirmar que no eres un robot. Espera un momento e intenta de nuevo.', captcha: true }, 403);
+  if (!ok) return c.json({ error: 'La verificación anti-robots venció o tardó demasiado. Tus datos siguen aquí: toca el botón otra vez.', captcha: true }, 403);
   await next();
 };

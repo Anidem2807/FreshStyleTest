@@ -3,7 +3,7 @@ import { useLocation } from 'preact-iso';
 import { supabase, cargarPerfil, sesion } from '../api';
 import { Barra } from '../components/Barra';
 import { Marca } from '../components/Marca';
-import { Captcha, reiniciarCaptcha, tokenCaptcha } from '../components/Captcha';
+import { Captcha, MENSAJE_CAPTCHA, tokenCaptcha } from '../components/Captcha';
 
 export function Entrar() {
   const { route } = useLocation();
@@ -17,15 +17,17 @@ export function Entrar() {
     setError('');
     try {
       const sb = await supabase();
-      const captchaToken = (await tokenCaptcha()) || undefined;
-      const { data, error } = await sb.auth.signInWithPassword({
+      const entrar = async () => sb.auth.signInWithPassword({
         email: String(f.get('email')).trim(),
         password: String(f.get('password')),
-        options: { captchaToken },
+        options: { captchaToken: (await tokenCaptcha()) || undefined },
       });
+      let { data, error } = await entrar();
+      // Token vencido o ya usado: se pide otro y se reintenta una vez sin que la persona haga nada.
+      if (error && /captcha/i.test(error.message)) ({ data, error } = await entrar());
       if (error) throw new Error(
         error.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos'
-          : /captcha/i.test(error.message) ? 'No pudimos confirmar que no eres un robot. Espera un momento e intenta de nuevo.'
+          : /captcha/i.test(error.message) ? MENSAJE_CAPTCHA
             : /rate limit|too many/i.test(error.message) ? 'Demasiados intentos. Espera unos minutos e intenta de nuevo.'
               : 'No se pudo entrar. Intenta de nuevo.');
       sesion.value = data.session;
@@ -33,7 +35,6 @@ export function Entrar() {
       route('/equipo');
     } catch (err) {
       setError((err as Error).message || 'No se pudo entrar');
-      reiniciarCaptcha();
       setEnviando(false);
     }
   }

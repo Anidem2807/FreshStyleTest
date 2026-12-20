@@ -1,4 +1,4 @@
-import { Captcha, cabeceraCaptcha, reiniciarCaptcha } from '../components/Captcha';
+import { Captcha, conCaptcha } from '../components/Captcha';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { api } from '../api';
@@ -189,11 +189,11 @@ export function Reservar() {
     if (!r || !servicio || !inicio) return;
     setEnviando(true);
     try {
-      const res = await api<{ token: string; pago_url?: string }>('/api/citas', {
+      const res = await conCaptcha((headers) => api<{ token: string; pago_url?: string }>('/api/citas', {
         method: 'POST',
-        headers: await cabeceraCaptcha(),
+        headers,
         json: { servicio_id: servicio.id, barbero_id: barbero || null, inicio, ...r.datos, notas: String(r.f.get('notas') ?? ''), sitio: String(r.f.get('sitio') ?? '') },
-      });
+      }));
       recordar(r.datos);
       vibrar(30);
       // Con anticipo: directo a Mercado Pago; al terminar regresa a la página de la cita.
@@ -201,7 +201,6 @@ export function Reservar() {
       route(`/cita/${res.token}?nueva=1`);
     } catch (err) {
       toast((err as Error).message);
-      reiniciarCaptcha();
       // Si alguien ganó el horario, regresa a elegir hora con la lista al día.
       if ((err as { status?: number }).status === 409) { setRecarga((n) => n + 1); ir(3); }
     } finally {
@@ -215,13 +214,12 @@ export function Reservar() {
     if (!r || !servicio) return;
     setEnviando(true);
     try {
-      await api('/api/lista-espera', { method: 'POST', headers: await cabeceraCaptcha(), json: { servicio_id: servicio.id, barbero_id: barbero || null, dia, ...r.datos, sitio: String(r.f.get('sitio') ?? '') } });
+      await conCaptcha((headers) => api('/api/lista-espera', { method: 'POST', headers, json: { servicio_id: servicio.id, barbero_id: barbero || null, dia, ...r.datos, sitio: String(r.f.get('sitio') ?? '') } }));
       recordar(r.datos);
       setAnotado(dia);
       vibrar(30);
     } catch (err) {
       toast((err as Error).message);
-      reiniciarCaptcha();
     } finally {
       setEnviando(false);
     }

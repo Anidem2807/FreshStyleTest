@@ -58,7 +58,7 @@ export async function salir() {
 }
 
 export class ErrorApi extends Error {
-  constructor(message: string, public status: number, public datos?: { pasos?: unknown }) {
+  constructor(message: string, public status: number, public datos?: { pasos?: unknown; captcha?: boolean }) {
     super(message);
   }
 }
