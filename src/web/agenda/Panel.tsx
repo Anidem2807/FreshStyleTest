@@ -10,6 +10,7 @@ import { diaEn } from '../../shared/fechas';
 import { formatoTelefono, telefonoWhatsApp } from '../../shared/telefono';
 import { listaNombres, type Servicio } from '../../shared/tipos';
 import { Portafolio } from './Portafolio';
+import { AvisosCelular, InvitarAvisos, estadoAvisos, type EstadoAvisos } from './AvisosCelular';
 import { TarjetaLealtad, type Lealtad } from './Lealtad';
 import { ZONA, diaCorto, diaLargo, diaLargoDe, duracionTxt, hora24, horaCita, instante, numDia } from './util';
 
@@ -51,7 +52,15 @@ function horarioDelDia(d: DatosPanel | null | undefined, dia: string): HorarioFi
 
 export function AgendaPanel() {
   const hoy = diaEn(new Date(), ZONA);
-  const [dia, setDia] = useState(hoy);
+  // Al tocar el aviso de una cita nueva se abre la agenda en ese día (y de ese barbero): ?dia=…&barbero=…
+  const [dia, setDia] = useState(() => {
+    const q = new URLSearchParams(location.search);
+    const b = q.get('barbero');
+    if (b && /^[0-9a-f-]{36}$/i.test(b)) barberoAbierto = b;
+    const d = q.get('dia');
+    if (q.has('dia') || b) history.replaceState(history.state, '', location.pathname);
+    return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= hoy && d < sumarDias(hoy, DIAS_AGENDA) ? d : hoy;
+  });
   const [datos, setDatos] = useState<DatosPanel | null>(null);
   const [error, setError] = useState('');
   const [cita, setCita] = useState<CitaPanel | null>(null);
@@ -65,6 +74,9 @@ export function AgendaPanel() {
   const [serviciosAbierto, setServiciosAbierto] = useState(false);
   const [opiniones, setOpiniones] = useState(false);
   const [portafolio, setPortafolio] = useState(false);
+  const [avisosAbierto, setAvisosAbierto] = useState(false);
+  const [avisos, setAvisos] = useState<EstadoAvisos | null>(null);
+  useEffect(() => { estadoAvisos().then(setAvisos).catch(() => {}); }, []);
   const [quitar, setQuitar] = useState<Bloqueo | null>(null);
   const [cancelar, setCancelar] = useState<CitaPanel | null>(null);
   const [editando, setEditando] = useState(false);
@@ -153,6 +165,9 @@ export function AgendaPanel() {
   return (
     <main class="pantalla">
       <Barra titulo={varios && nombreAbierto ? `Agenda de ${primerNombre(nombreAbierto)}` : 'Agenda'}>
+        <button type="button" class="icon-btn tocable" aria-label="Avisos de citas nuevas" onClick={() => setAvisosAbierto(true)}>
+          <Icono n="campana" />
+        </button>
         <button type="button" class="icon-btn tocable" aria-label="Portafolio de trabajos" onClick={() => setPortafolio(true)}>
           <Icono n="camara" />
         </button>
@@ -196,6 +211,7 @@ export function AgendaPanel() {
           ))}
         </div>
 
+        <InvitarAvisos estado={avisos} onAbrir={() => setAvisosAbierto(true)} />
         {datos?.sinBarbero && <p class="aviso info">Aún nadie atiende citas. En Equipo, abre la cuenta de quien da los cortes y activa “Atiende citas”.</p>}
         {error && <p class="aviso error">{error}</p>}
 
@@ -346,6 +362,10 @@ export function AgendaPanel() {
 
       <Hoja abierta={portafolio} onCerrar={() => setPortafolio(false)} titulo="Portafolio">
         {portafolio && <Portafolio />}
+      </Hoja>
+
+      <Hoja abierta={avisosAbierto} onCerrar={() => setAvisosAbierto(false)} titulo="Avisos de citas nuevas">
+        {avisosAbierto && <AvisosCelular esAdmin={esAdmin} onCambio={setAvisos} />}
       </Hoja>
 
       <Hoja abierta={opiniones} onCerrar={() => setOpiniones(false)} titulo="Opiniones">

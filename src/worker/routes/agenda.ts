@@ -8,6 +8,7 @@ import { fallo } from '../lib/fallo';
 import { correoEncuesta, correoRegreso, type DatosCita } from '../lib/correos';
 import { avisarCancelacion, avisarConfirmacion, avisarRecordatorio, avisarRecordatorioCanal } from '../lib/avisos';
 import { waConfigurado } from '../lib/whatsapp';
+import { avisarEquipo, avisoCitaNueva } from '../lib/push';
 import { DIAS_AGENDA, HORA_VALIDA, aMinutos, correoValido, horarioDeFecha, horariosLibres, sumarDias, turnosDeFecha, type Descanso, type HorarioDia, type HorarioFecha, type Rango } from '../../shared/agenda';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { normalizarTelefono } from '../../shared/telefono';
@@ -253,7 +254,7 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
       inicio: inicio.toISOString(), fin: fin.toISOString(), precio, notas: (b.notas ?? '').trim().slice(0, 300), origen,
       estado: origen === 'panel' ? 'confirmada' : 'pendiente',
     })
-    .select('id, token, cliente_id')
+    .select('id, token, cliente_id, barbero_id')
     .single();
   if (e2) {
     if (e2.code === '23P01') return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409 } as const; // choque de citas
@@ -261,6 +262,11 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
   }
   const datos: DatosCita = { token: cita.token, inicio: inicio.toISOString(), fin: fin.toISOString(), cliente: nombre, email, telefono, servicio: s.nombre, precio, direccion: await direccion(sb), barbero: barbero.nombre };
   return { cita, datos } as const;
+}
+
+/** Aviso al celular de una cita nueva, después de responder (no hace esperar al cliente). */
+function avisarCitaNueva(c: { env: Env; executionCtx: { waitUntil(p: Promise<unknown>): void } }, sb: SupabaseClient, barberoId: string, d: DatosCita, excepto?: string) {
+  despues(c, avisarEquipo(c.env, sb, barberoId, avisoCitaNueva(c.env.ZONA_HORARIA, d, barberoId), excepto));
 }
 
 export async function direccion(sb: SupabaseClient) {
@@ -277,6 +283,8 @@ agenda.post('/citas', captcha, async (c) => {
   if ('error' in r) return c.json({ error: r.error }, r.status);
   // Con anticipo activo, el correo de confirmación sale cuando Mercado Pago avisa que se pagó.
   const anticipo = await iniciarAnticipo(c.env, sb, r.cita, r.datos).catch(() => null);
+  // Aviso al celular del barbero: ya, o cuando se pague el anticipo (pagos.ts).
+  if (!anticipo) avisarCitaNueva(c, sb, r.cita.barbero_id, r.datos);
   if (anticipo) return c.json({ token: r.cita.token, pago_url: anticipo.url, anticipo: anticipo.monto, vence: anticipo.vence }, 201);
   const enviado = await avisarConfirmacion(c.env, r.datos);
   if (enviado.alguno) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', r.cita.id);
@@ -451,6 +459,8 @@ agenda.post('/agenda/citas', panel, async (c) => {
   if (!barbero) return c.json(SIN_BARBERO, 409);
   const r = await crearCita(c.env, sb, { ...b, barbero_id: barbero }, 'panel');
   if ('error' in r) return c.json({ error: r.error }, r.status);
+  // Si el administrador agenda en la agenda de otro barbero, a ese barbero le llega el aviso (a quien la agendó, no).
+  if (r.cita.barbero_id !== c.get('perfil').id) avisarCitaNueva(c, sb, r.cita.barbero_id, r.datos, c.get('perfil').id);
   const enviado = await avisarConfirmacion(c.env, r.datos);
   if (enviado.alguno) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', r.cita.id);
   return c.json({ token: r.cita.token, correo: enviado.correo, whatsapp: enviado.whatsapp }, 201);
