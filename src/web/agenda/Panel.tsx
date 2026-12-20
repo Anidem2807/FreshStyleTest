@@ -5,7 +5,7 @@ import { Confirmar, Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
 import { toast } from '../components/toast';
 import { dinero } from '../formato';
-import { DIAS_AGENDA, diaSemana, separacionTurnos, sumarDias, turnosDeFecha, turnosDelDia, type HorarioFecha } from '../../shared/agenda';
+import { DIAS_AGENDA, diaSemana, espaciosLibres, separacionTurnos, sumarDias, turnosDeFecha, turnosDelDia, type HorarioFecha } from '../../shared/agenda';
 import { diaEn } from '../../shared/fechas';
 import { formatoTelefono, telefonoWhatsApp } from '../../shared/telefono';
 import { listaNombres, type Servicio } from '../../shared/tipos';
@@ -31,6 +31,7 @@ interface DatosPanel {
   citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; fechas?: HorarioFecha[]; precios?: Record<string, Record<string, number>>; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[]; turnos?: Record<number, string[]>;
   barbero?: string; barberos?: BarberoPanel[];
 }
+type Renglon = { tipo: 'cita'; c: CitaPanel } | { tipo: 'bloqueo'; b: Bloqueo } | { tipo: 'libre'; l: { inicio: string; fin: string } };
 interface ServicioPanel extends Servicio { activo: boolean; barberos?: string[] | null }
 
 // Barbero cuya agenda está abierta. Cada barbero solo ve la suya (lo decide el servidor); el administrador
@@ -69,6 +70,7 @@ export function AgendaPanel() {
   const [propina, setPropina] = useState('');
   useEffect(() => { setCobrando(false); setMetodoCobro('Efectivo'); setPropina(''); }, [cita?.id]);
   const [nuevo, setNuevo] = useState<'cita' | 'apartar' | null>(null);
+  const [horaNueva, setHoraNueva] = useState('');
   const [horarioAbierto, setHorarioAbierto] = useState(false);
   const [horarioDia, setHorarioDia] = useState(false);
   const [serviciosAbierto, setServiciosAbierto] = useState(false);
@@ -114,14 +116,21 @@ export function AgendaPanel() {
   const activas = (datos?.citas ?? []).filter((c) => ['pendiente', 'confirmada', 'completada'].includes(c.estado));
   const ingreso = activas.reduce((s, c) => s + Number(c.precio), 0);
 
-  // Citas y horarios apartados en una sola línea de tiempo.
+  // Espacios donde todavía cabe alguien (sin citas activas ni horarios apartados; lo que ya pasó no cuenta).
+  const libres = useMemo(() => (datos ? espaciosLibres({ dia, zona: ZONA, horario: abierto, ocupados: [...activas, ...datos.bloqueos] }) : []), [datos, dia, recarga]);
+  const minutosLibres = libres.reduce((s, x) => s + Math.round((Date.parse(x.fin) - Date.parse(x.inicio)) / 60000), 0);
+  const inicioDe = (x: Renglon) => (x.tipo === 'cita' ? x.c.inicio : x.tipo === 'bloqueo' ? x.b.inicio : x.l.inicio);
+
+  // Citas, horarios apartados y espacios libres en una sola línea de tiempo.
   const linea = useMemo(() => {
-    const l: ({ tipo: 'cita'; c: CitaPanel } | { tipo: 'bloqueo'; b: Bloqueo })[] = [
+    const l: Renglon[] = [
       ...(datos?.citas ?? []).map((c) => ({ tipo: 'cita' as const, c })),
       ...(datos?.bloqueos ?? []).map((b) => ({ tipo: 'bloqueo' as const, b })),
+      ...libres.map((l) => ({ tipo: 'libre' as const, l })),
     ];
-    return l.sort((a, z) => (a.tipo === 'cita' ? a.c.inicio : a.b.inicio).localeCompare(z.tipo === 'cita' ? z.c.inicio : z.b.inicio));
-  }, [datos]);
+    return l.sort((a, z) => inicioDe(a).localeCompare(inicioDe(z)));
+  }, [datos, libres]);
+  const agendarEn = (iso: string) => { setHoraNueva(hora24(iso)); setNuevo('cita'); };
 
   async function estado(c: CitaPanel, e: string) {
     try {
@@ -197,7 +206,7 @@ export function AgendaPanel() {
         </div>
         {vista === 'semana' && (
           <Semana dia={dia} hoy={hoy} recarga={recarga} barbero={barbero} onCita={setCita} onDia={(d) => { setDia(d); setVista('dia'); }}
-            onNueva={(d) => { setDia(d); setNuevo('cita'); }} onCambiarDia={setDia} />
+            onNueva={(d) => { setDia(d); setHoraNueva(''); setNuevo('cita'); }} onCambiarDia={setDia} />
         )}
         <div class="vista-dia" hidden={vista === 'semana'}>
         <div class="dias" role="radiogroup" aria-label="Día">
@@ -217,7 +226,7 @@ export function AgendaPanel() {
 
         <div class="resumen-dia">
           <h1 class="title-m" style="margin:0" tabIndex={-1}>{dia === hoy ? 'Hoy, ' : ''}{diaLargo(dia).replace(/^\w+, /, (m) => (dia === hoy ? '' : m))}</h1>
-          <span class="muted">{activas.length} {activas.length === 1 ? 'cita' : 'citas'}{ingreso ? ` · ${dinero(ingreso)}` : ''}</span>
+          <span class="muted">{activas.length} {activas.length === 1 ? 'cita' : 'citas'}{ingreso ? ` · ${dinero(ingreso)}` : ''}{minutosLibres ? ` · ${duracionTxt(minutosLibres)} libre` : ''}</span>
         </div>
         {datos && (
           <p class="horario-del-dia muted">
@@ -233,7 +242,14 @@ export function AgendaPanel() {
         {!datos && !error && <Cargando />}
         <div class="linea-dia">
           {linea.map((x) =>
-            x.tipo === 'cita' ? (
+            x.tipo === 'libre' ? (
+              <button key={`libre-${x.l.inicio}`} type="button" class="bloque libre tocable" onClick={() => agendarEn(x.l.inicio)}
+                aria-label={`Libre de ${horaCita(x.l.inicio)} a ${horaCita(x.l.fin)}. Agendar aquí`}>
+                <span class="hr"><b>{hora24(x.l.inicio)}</b><small>{hora24(x.l.fin)}</small></span>
+                <span class="txt"><b>Libre</b><small>{duracionTxt(Math.round((Date.parse(x.l.fin) - Date.parse(x.l.inicio)) / 60000))}</small></span>
+                <span class="agendar-aqui"><Icono n="mas" /> Agendar</span>
+              </button>
+            ) : x.tipo === 'cita' ? (
               <button key={x.c.id} type="button" class={`bloque tocable ${x.c.estado}`} onClick={() => setCita(x.c)}>
                 <span class="hr"><b>{hora24(x.c.inicio)}</b><small>{hora24(x.c.fin)}</small></span>
                 <span class="txt">
@@ -277,7 +293,7 @@ export function AgendaPanel() {
 
       <div class="fab-fijo" style="display:flex;gap:12px">
         <button type="button" class="fab tocable" onClick={() => setNuevo('apartar')}><Icono n="candado" /> Apartar</button>
-        <button type="button" class="fab primario tocable" onClick={() => setNuevo('cita')}><Icono n="mas" /> Cita</button>
+        <button type="button" class="fab primario tocable" onClick={() => { setHoraNueva(''); setNuevo('cita'); }}><Icono n="mas" /> Cita</button>
       </div>
 
       <Hoja abierta={!!cita} onCerrar={() => setCita(null)} titulo={cita ? cita.clientes.nombre : ''}
@@ -344,7 +360,7 @@ export function AgendaPanel() {
       </Hoja>
 
       <Hoja abierta={!!nuevo} onCerrar={() => setNuevo(null)} titulo={nuevo === 'apartar' ? 'Apartar horario' : 'Nueva cita'}>
-        {nuevo === 'cita' && <NuevaCita dia={dia} onListo={() => { setNuevo(null); cargar(); }} />}
+        {nuevo === 'cita' && <NuevaCita dia={dia} hora={horaNueva} onListo={() => { setNuevo(null); cargar(); }} />}
         {nuevo === 'apartar' && <Apartar dia={dia} abierto={abierto} onListo={() => { setNuevo(null); cargar(); }} />}
       </Hoja>
 
@@ -480,7 +496,7 @@ function CambiarHorario({ cita, precios, horarioDe, onCerrar, onListo }: {
   );
 }
 
-function NuevaCita({ dia, onListo }: { dia: string; onListo: () => void }) {
+function NuevaCita({ dia, hora, onListo }: { dia: string; hora?: string; onListo: () => void }) {
   const [servicios, setServicios] = useState<Servicio[] | null>(null);
   const [servicio, setServicio] = useState('');
   const [libres, setLibres] = useState<string[] | null>(null);
@@ -526,7 +542,7 @@ function NuevaCita({ dia, onListo }: { dia: string; onListo: () => void }) {
       </fieldset>
       <label class="campo">
         <span>Hora</span>
-        <input name="hora" type="time" required step={300} defaultValue={libres?.[0] ? hora24(libres[0]) : ''} key={libres?.[0] ?? 'vacio'} />
+        <input name="hora" type="time" required step={300} defaultValue={hora || (libres?.[0] ? hora24(libres[0]) : '')} key={hora || (libres?.[0] ?? 'vacio')} />
         <small class="ayuda">{libres === null ? 'Buscando huecos…' : libres.length ? `Libres: ${libres.slice(0, 6).map(hora24).join(', ')}${libres.length > 6 ? '…' : ''}` : 'No hay huecos libres de este largo; puedes poner otra hora si no choca.'}</small>
       </label>
       <label class="campo"><span>Nombre del cliente</span><input name="nombre" required minLength={2} autocomplete="off" autocapitalize="words" enterKeyHint="next" /></label>

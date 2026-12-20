@@ -109,7 +109,10 @@ fieldset.paso { border: 0; margin: 0; min-width: 0; }
 .bloque.cancelada, .bloque.no_asistio { opacity: 0.55; border-inline-start-color: var(--outline); }
 .bloque.cancelada .txt b { text-decoration: line-through; }
 .bloque.apartado { background: repeating-linear-gradient(135deg, var(--surface-container-low) 0 10px, var(--surface-container) 10px 20px); border-inline-start-color: var(--outline); }
-.bloque.libre { background: none; border: 1px dashed var(--outline-variant); border-inline-start: 1px dashed var(--outline-variant); min-height: 48px; padding-block: 8px; color: var(--on-surface-variant); }
+.bloque.libre { background: none; border: 1px dashed var(--outline-variant); border-inline-start: 4px solid color-mix(in srgb, var(--primary) 45%, transparent); min-height: 56px; padding-block: 8px; color: var(--on-surface-variant); }
+.bloque.libre .txt b { color: var(--primary); }
+.bloque.libre .agendar-aqui { display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem; font-weight: 600; color: var(--primary); }
+.bloque.libre .agendar-aqui svg { width: 18px; height: 18px; }
 
 
 /* Horario semanal */

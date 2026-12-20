@@ -113,3 +113,38 @@ export function turnosDeFecha(dia: string, semanal: Map<number, HorarioDia>, tur
   for (let m = aMinutos(e.abre); m < aMinutos(e.cierra); m += cada) l.push(hhmm(m));
   return l;
 }
+
+/**
+ * Espacios sin citas ni bloqueos dentro del horario de un día, para que el barbero vea de un vistazo dónde
+ * cabe alguien. Lo que ya pasó no cuenta (hoy empieza en la hora actual) y se ignoran los de menos de `minimo` min.
+ */
+export function espaciosLibres(p: {
+  dia: string;
+  zona?: string;
+  horario: HorarioDia | null | undefined;
+  ocupados?: Rango[];
+  ahora?: Date;
+  minimo?: number;
+}): Rango[] {
+  if (!p.horario) return [];
+  const base = Date.parse(inicioDelDia(p.dia, p.zona));
+  const abre = base + aMinutos(p.horario.abre) * MIN;
+  const cierra = base + aMinutos(p.horario.cierra) * MIN;
+  // Desde ahora, redondeado a los siguientes 5 minutos.
+  const ahora = Math.ceil((p.ahora ?? new Date()).getTime() / (5 * MIN)) * 5 * MIN;
+  let desde = Math.max(abre, ahora);
+  const minimo = (p.minimo ?? PASO_MIN) * MIN;
+  const ocupados = (p.ocupados ?? [])
+    .map((o) => [Date.parse(o.inicio), Date.parse(o.fin)] as [number, number])
+    .filter(([a, b]) => b > desde && a < cierra)
+    .sort((x, y) => x[0] - y[0]);
+  const libres: Rango[] = [];
+  const agregar = (a: number, b: number) => { if (b - a >= minimo) libres.push({ inicio: new Date(a).toISOString(), fin: new Date(b).toISOString() }); };
+  for (const [a, b] of ocupados) {
+    if (a > desde) agregar(desde, Math.min(a, cierra));
+    desde = Math.max(desde, b);
+    if (desde >= cierra) break;
+  }
+  if (desde < cierra) agregar(desde, cierra);
+  return libres;
+}
