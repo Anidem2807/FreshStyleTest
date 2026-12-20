@@ -318,9 +318,8 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
 @keyframes revela { from { opacity: 0; translate: 0 28px; filter: blur(6px); } }
 
 /* ---------- Agenda: vista de semana (laptop y tablet) ---------- */
-.selector-vista { display: none; margin-bottom: 12px; max-width: 280px; }
-@media (min-width: 840px) { .selector-vista { display: flex; } }
-@media (max-width: 839px) { .semana-agenda { display: none; } .vista-dia[hidden] { display: block; } }
+.selector-vista { display: flex; margin-bottom: 12px; max-width: 320px; }
+@media (max-width: 839px) { .selector-vista .solo-ancho { display: none; } .semana-agenda { display: none; } .vista-dia[hidden]:not(.oculta) { display: block; } }
 .contenido.con-semana { max-width: 1320px; }
 .semana-agenda { display: grid; gap: 12px; }
 .semana-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -445,3 +444,46 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
 @media (max-width: 480px) { .invitar-avisos { grid-template-columns: auto 1fr auto; align-items: start; } .invitar-avisos > svg.i { margin-top: 2px; } .invitar-avisos .btn { grid-column: 2; justify-self: start; } .invitar-avisos .icon-btn { grid-row: 1; grid-column: 3; margin-top: -8px; } }
 .avisos-celular .relleno small { color: var(--on-surface-variant); font-weight: 400; font-size: 0.8125rem; }
 .pasos-instalar { margin: 0; padding-left: 1.25rem; display: grid; gap: 6px; line-height: 1.45; }
+
+/* ---------- Agenda: vista de mes ---------- */
+.contenido.con-mes { max-width: 1320px; }
+.mes-agenda { display: grid; gap: 12px; }
+.mes-rejilla {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px;
+  border: 1px solid var(--borde); border-radius: var(--shape-lg); overflow: hidden; background: var(--borde);
+}
+.mes-titulo { padding: 8px 4px; text-align: center; font-size: 0.75rem; font-weight: 600; color: var(--on-surface-variant); background: var(--surface-container); }
+.mes-dia {
+  position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-height: 64px; padding: 6px 5px;
+  text-align: start; background: var(--surface-container-low); color: var(--on-surface); border: 0; font: inherit; cursor: pointer; min-width: 0;
+}
+.mes-num { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
+.mes-num b { display: inline-grid; place-items: center; min-width: 26px; height: 26px; border-radius: 999px; font-size: 0.875rem; font-weight: 600; }
+.mes-dia.hoy .mes-num b { background: var(--primary); color: var(--on-primary); }
+.mes-dia[aria-current='date']:not(.hoy) .mes-num b { outline: 2px solid var(--primary); }
+.mes-candado { width: 14px; height: 14px; opacity: 0.7; }
+.mes-dia.fuera { background: var(--surface); }
+.mes-dia.fuera .mes-num b, .mes-dia.pasado .mes-num b { opacity: 0.55; }
+.mes-dia.cerrado { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--on-surface) 5%, transparent) 6px 12px), var(--surface); }
+.mes-cerrado { font-size: 0.6875rem; color: var(--on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mes-cuenta {
+  align-self: start; padding: 1px 7px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+  background: var(--primary-container); color: var(--on-primary-container);
+}
+.mes-lista { display: none; }
+.mes-total { display: none; font-size: 0.75rem; color: var(--on-surface-variant); margin-top: auto; }
+@media (max-width: 599px) { .mes-cuenta-txt, .mes-cerrado { display: none; } .mes-agenda .semana-ayuda { font-size: 0.8125rem; } .mes-agenda .semana-nav h1 { margin-inline-start: 6px; } }
+@media (min-width: 840px) {
+  .mes-dia { min-height: 118px; padding: 8px; }
+  .mes-cuenta { display: none; }
+  .mes-lista { display: grid; gap: 2px; }
+  .mes-total { display: block; }
+  .mes-cita {
+    display: block; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: var(--primary-container); color: var(--on-primary-container); border-inline-start: 3px solid var(--primary);
+  }
+  .mes-cita.pendiente { background: color-mix(in srgb, var(--brasa) 18%, var(--surface-container-low)); color: var(--on-surface); border-inline-start-color: var(--brasa); }
+  .mes-cita.completada { background: var(--surface-container-high); color: var(--on-surface-variant); border-inline-start-color: #4ade80; }
+}
+@media (hover: hover) { .mes-dia:hover { filter: brightness(1.12); } }
+.mes-dia:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; z-index: 1; }
