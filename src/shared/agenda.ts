@@ -148,3 +148,33 @@ export function espaciosLibres(p: {
   if (desde < cierra) agregar(desde, cierra);
   return libres;
 }
+
+/** Largo de cada espacio libre que se muestra en la agenda del barbero. */
+export const LARGO_LIBRE = 45;
+
+/**
+ * Espacios libres partidos en turnos de `largo` minutos. Siguen las horas de inicio del día (`turnos`, o cada
+ * `largo` minutos desde que abre). Si un hueco no coincide con ninguna hora (una cita terminó a deshora) pero cabe
+ * un turno, se ofrece desde que empieza el hueco.
+ */
+export function turnosLibres(p: Parameters<typeof espaciosLibres>[0] & { turnos?: string[] | null; largo?: number }): Rango[] {
+  if (!p.horario) return [];
+  const largo = (p.largo ?? LARGO_LIBRE) * MIN;
+  const base = Date.parse(inicioDelDia(p.dia, p.zona));
+  const abre = base + aMinutos(p.horario.abre) * MIN;
+  const cierra = base + aMinutos(p.horario.cierra) * MIN;
+  const rejilla: number[] = [];
+  if (p.turnos?.length) for (const h of p.turnos) rejilla.push(base + aMinutos(h) * MIN);
+  else for (let t = abre; t < cierra; t += largo) rejilla.push(t);
+  rejilla.sort((a, z) => a - z);
+  const salida: Rango[] = [];
+  const poner = (t: number) => salida.push({ inicio: new Date(t).toISOString(), fin: new Date(t + largo).toISOString() });
+  for (const h of espaciosLibres({ ...p, minimo: p.largo ?? LARGO_LIBRE })) {
+    const a = Date.parse(h.inicio);
+    const z = Date.parse(h.fin);
+    const caben = rejilla.filter((t) => t >= a && t + largo <= z);
+    if (caben.length) caben.forEach(poner);
+    else for (let t = a; t + largo <= z; t += largo) poner(t);
+  }
+  return salida;
+}

@@ -5,7 +5,7 @@ import { Confirmar, Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
 import { toast } from '../components/toast';
 import { dinero } from '../formato';
-import { DIAS_AGENDA, diaSemana, espaciosLibres, separacionTurnos, sumarDias, turnosDeFecha, turnosDelDia, type HorarioFecha } from '../../shared/agenda';
+import { DIAS_AGENDA, diaSemana, turnosLibres, separacionTurnos, sumarDias, turnosDeFecha, turnosDelDia, type HorarioFecha } from '../../shared/agenda';
 import { diaEn } from '../../shared/fechas';
 import { formatoTelefono, telefonoWhatsApp } from '../../shared/telefono';
 import { listaNombres, type Servicio } from '../../shared/tipos';
@@ -116,9 +116,16 @@ export function AgendaPanel() {
   const activas = (datos?.citas ?? []).filter((c) => ['pendiente', 'confirmada', 'completada'].includes(c.estado));
   const ingreso = activas.reduce((s, c) => s + Number(c.precio), 0);
 
-  // Espacios donde todavía cabe alguien (sin citas activas ni horarios apartados; lo que ya pasó no cuenta).
-  const libres = useMemo(() => (datos ? espaciosLibres({ dia, zona: ZONA, horario: abierto, ocupados: [...activas, ...datos.bloqueos] }) : []), [datos, dia, recarga]);
-  const minutosLibres = libres.reduce((s, x) => s + Math.round((Date.parse(x.fin) - Date.parse(x.inicio)) / 60000), 0);
+  // Turnos de 45 min donde todavía cabe alguien (sin citas activas ni horarios apartados; lo que ya pasó no cuenta).
+  // Siguen las horas de inicio del día si Snoop las tiene puestas.
+  const libres = useMemo(() => {
+    if (!datos) return [];
+    const fijos = especial ? (especial.turnos?.length ? especial.turnos : null) : datos.turnos?.[diaSemana(dia)];
+    const turnos = fijos?.length || (especial && datos.turnos?.[diaSemana(dia)]?.length)
+      ? turnosDeFecha(dia, new Map(datos.horario.map((h) => [h.dia, h])), datos.turnos ?? {}, new Map((datos.fechas ?? []).map((f) => [f.fecha, f])))
+      : null;
+    return turnosLibres({ dia, zona: ZONA, horario: abierto, turnos, ocupados: [...activas, ...datos.bloqueos] });
+  }, [datos, dia, recarga]);
   const inicioDe = (x: Renglon) => (x.tipo === 'cita' ? x.c.inicio : x.tipo === 'bloqueo' ? x.b.inicio : x.l.inicio);
 
   // Citas, horarios apartados y espacios libres en una sola línea de tiempo.
@@ -226,7 +233,7 @@ export function AgendaPanel() {
 
         <div class="resumen-dia">
           <h1 class="title-m" style="margin:0" tabIndex={-1}>{dia === hoy ? 'Hoy, ' : ''}{diaLargo(dia).replace(/^\w+, /, (m) => (dia === hoy ? '' : m))}</h1>
-          <span class="muted">{activas.length} {activas.length === 1 ? 'cita' : 'citas'}{ingreso ? ` · ${dinero(ingreso)}` : ''}{minutosLibres ? ` · ${duracionTxt(minutosLibres)} libre` : ''}</span>
+          <span class="muted">{activas.length} {activas.length === 1 ? 'cita' : 'citas'}{ingreso ? ` · ${dinero(ingreso)}` : ''}</span>
         </div>
         {datos && (
           <p class="horario-del-dia muted">
@@ -246,7 +253,7 @@ export function AgendaPanel() {
               <button key={`libre-${x.l.inicio}`} type="button" class="bloque libre tocable" onClick={() => agendarEn(x.l.inicio)}
                 aria-label={`Libre de ${horaCita(x.l.inicio)} a ${horaCita(x.l.fin)}. Agendar aquí`}>
                 <span class="hr"><b>{hora24(x.l.inicio)}</b><small>{hora24(x.l.fin)}</small></span>
-                <span class="txt"><b>Libre</b><small>{duracionTxt(Math.round((Date.parse(x.l.fin) - Date.parse(x.l.inicio)) / 60000))}</small></span>
+                <span class="txt"><b>Libre</b></span>
                 <span class="agendar-aqui"><Icono n="mas" /> Agendar</span>
               </button>
             ) : x.tipo === 'cita' ? (
