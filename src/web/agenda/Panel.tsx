@@ -85,6 +85,13 @@ export function AgendaPanel() {
     }).catch((e) => setError(e.message));
   };
   useEffect(() => { cargar(); }, [dia, barbero]);
+  // Las reservas llegan desde la página pública: al volver a la pestaña y cada minuto se trae lo nuevo.
+  useEffect(() => {
+    const alVolver = () => { if (document.visibilityState === 'visible') cargar(); };
+    const cada = setInterval(alVolver, 60_000);
+    document.addEventListener('visibilitychange', alVolver);
+    return () => { clearInterval(cada); document.removeEventListener('visibilitychange', alVolver); };
+  }, [dia, barbero]);
   const varios = (datos?.barberos?.length ?? 0) > 1;
   const nombreAbierto = datos?.barberos?.find((b) => b.id === datos.barbero)?.nombre ?? '';
   const esAdmin = perfil.value?.rol === 'admin';
