@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { espaciosLibres, horarioDeFecha, horariosLibres, separacionTurnos, sumarDias, diaSemana, turnosDeFecha } from '../src/shared/agenda';
+import { espaciosLibres, turnosLibres, horarioDeFecha, horariosLibres, separacionTurnos, sumarDias, diaSemana, turnosDeFecha } from '../src/shared/agenda';
 
 // 2027-01-04 es lunes. México: UTC−6 todo el año.
 const LUNES = '2027-01-04';
@@ -133,5 +133,31 @@ describe('espacios libres del día', () => {
   it('cita que cruza la apertura o un bloqueo de todo el día', () => {
     expect(ver(espaciosLibres({ dia: LUNES, horario: H, ahora: antes, ocupados: [r('09:30', '10:30')] }))).toEqual(['10:30-19:00']);
     expect(espaciosLibres({ dia: LUNES, horario: H, ahora: antes, ocupados: [{ inicio: `${LUNES}T00:00:00-06:00`, fin: '2027-01-05T00:00:00-06:00' }] })).toEqual([]);
+  });
+});
+
+describe('turnos libres de 45 min', () => {
+  const r = (a: string, b: string) => ({ inicio: `${LUNES}T${a}:00-06:00`, fin: `${LUNES}T${b}:00-06:00` });
+  const ver = (l: { inicio: string }[]) => l.map((x) => hora(x.inicio));
+  const turnos = ['10:00', '10:45', '11:30', '12:15', '13:00', '13:45', '14:30', '15:15', '16:00', '16:45', '17:30', '18:15'];
+
+  it('un renglón por cada turno libre', () => {
+    const l = turnosLibres({ dia: LUNES, horario: H, ahora: antes, turnos, ocupados: [r('10:45', '11:30'), r('13:00', '15:15')] });
+    expect(ver(l)).toEqual(['10:00', '11:30', '12:15', '15:15', '16:00', '16:45', '17:30', '18:15']);
+    expect(hora(l[0].fin)).toBe('10:45');
+  });
+
+  it('sin horas fijas, cada 45 min desde que abre', () => {
+    expect(ver(turnosLibres({ dia: LUNES, horario: H, ahora: antes })).slice(0, 3)).toEqual(['10:00', '10:45', '11:30']);
+  });
+
+  it('hueco a deshora donde no cabe ninguna hora fija', () => {
+    const l = turnosLibres({ dia: LUNES, horario: H, ahora: antes, turnos, ocupados: [r('10:00', '11:15'), r('12:00', '19:00')] });
+    expect(ver(l)).toEqual(['11:15']);
+  });
+
+  it('hoy no muestra turnos que ya empezaron', () => {
+    const l = turnosLibres({ dia: LUNES, horario: H, ahora: new Date(`${LUNES}T17:40:00-06:00`), turnos });
+    expect(ver(l)).toEqual(['18:15']);
   });
 });
