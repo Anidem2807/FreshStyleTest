@@ -433,3 +433,12 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
 .precio-especial { display: inline-flex; align-items: center; gap: 6px; }
 .celda:has(.marca-precio) { position: relative; }
 .celda .marca-precio { position: absolute; top: 4px; right: 6px; font-size: .625rem; font-weight: 700; color: var(--tertiary); }
+
+/* Avisos al celular de citas nuevas */
+.invitar-avisos { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 4px 12px; margin: 0 0 12px; padding: 10px 8px 10px 14px; }
+.invitar-avisos > svg.i { color: var(--primary); }
+.invitar-avisos .txt { display: grid; gap: 2px; min-width: 0; }
+.invitar-avisos .txt small { color: var(--on-surface-variant); }
+@media (max-width: 480px) { .invitar-avisos { grid-template-columns: auto 1fr auto; align-items: start; } .invitar-avisos > svg.i { margin-top: 2px; } .invitar-avisos .btn { grid-column: 2; justify-self: start; } .invitar-avisos .icon-btn { grid-row: 1; grid-column: 3; margin-top: -8px; } }
+.avisos-celular .relleno small { color: var(--on-surface-variant); font-weight: 400; font-size: 0.8125rem; }
+.pasos-instalar { margin: 0; padding-left: 1.25rem; display: grid; gap: 6px; line-height: 1.45; }

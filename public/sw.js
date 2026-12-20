@@ -50,3 +50,32 @@ self.addEventListener('fetch', (e) => {
     );
   }
 });
+
+// Avisos al celular del equipo (cita nueva). El contenido llega cifrado desde el Worker (src/worker/lib/push.ts).
+self.addEventListener('push', (e) => {
+  let a = {};
+  try { a = e.data ? e.data.json() : {}; } catch { a = { cuerpo: e.data ? e.data.text() : '' }; }
+  e.waitUntil(
+    self.registration.showNotification(a.titulo || 'Somos Style', {
+      body: a.cuerpo || '',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: a.tag || undefined,
+      data: { url: a.url || '/equipo/agenda' },
+      lang: 'es-MX',
+    }),
+  );
+});
+
+// Al tocar el aviso: abre la agenda en ese día (usa la ventana de la app si ya está abierta).
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || '/equipo/agenda', location.origin).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
+      const abierta = ventanas.find((v) => new URL(v.url).origin === location.origin);
+      if (abierta) return abierta.focus().then((v) => (v || abierta).navigate(url)).catch(() => self.clients.openWindow(url));
+      return self.clients.openWindow(url);
+    }),
+  );
+});

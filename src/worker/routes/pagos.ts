@@ -4,6 +4,7 @@ import type { AppEnv, Env } from '../env';
 import { requiere } from '../lib/auth';
 import { anotar } from '../lib/bitacora';
 import { avisarConfirmacion } from '../lib/avisos';
+import { avisarEquipo, avisoCitaNueva } from '../lib/push';
 import { crearPreferencia, cuentaMp, firmaValida, leerPago, montoAnticipo, mpConfigurado } from '../lib/mercadopago';
 import { supabaseAdmin } from '../lib/supabase';
 import { fallo } from '../lib/fallo';
@@ -183,7 +184,7 @@ export async function aplicarPago(env: Env, sb: SupabaseClient, mpId: string) {
   if (estado === 'aprobado' && pago.estado !== 'aprobado' && pago.cita_id) {
     // Confirma la cita. Si se había liberado por tiempo y el hueco sigue libre, la recupera.
     const { data: cita } = await sb.from('citas')
-      .select('id, token, inicio, fin, estado, precio, correo_confirmacion_en, servicios(nombre), clientes(nombre, email, telefono), barbero:perfiles!citas_barbero_id_fkey(nombre)').eq('id', pago.cita_id).maybeSingle();
+      .select('id, token, inicio, fin, estado, precio, correo_confirmacion_en, barbero_id, servicios(nombre), clientes(nombre, email, telefono), barbero:perfiles!citas_barbero_id_fkey(nombre)').eq('id', pago.cita_id).maybeSingle();
     if (cita && ['pendiente', 'cancelada'].includes(cita.estado)) {
       const { error } = await sb.from('citas').update({ estado: 'confirmada', cancelada_por: null }).eq('id', cita.id);
       if (!error && !cita.correo_confirmacion_en) {
@@ -192,6 +193,8 @@ export async function aplicarPago(env: Env, sb: SupabaseClient, mpId: string) {
         const { data: suc } = await sb.from('sucursales').select('direccion').limit(1).maybeSingle();
         const { alguno: ok } = await avisarConfirmacion(env, { confirmada: true, token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cl.nombre, email: cl.email, telefono: cl.telefono, servicio: s.nombre, precio: Number(cita.precio), direccion: suc?.direccion ?? 'Renew Style', barbero: (cita.barbero as unknown as { nombre: string } | null)?.nombre ?? null });
         if (ok) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', cita.id);
+        // Ya pagó el anticipo: ahora sí es cita nueva para el barbero.
+        await avisarEquipo(env, sb, cita.barbero_id, avisoCitaNueva(env.ZONA_HORARIA, { cliente: cl.nombre, servicio: s.nombre, inicio: cita.inicio, token: cita.token, barbero: (cita.barbero as unknown as { nombre: string } | null)?.nombre ?? null }, cita.barbero_id)).catch((e) => console.error('aviso al celular', e));
       }
     }
   }
