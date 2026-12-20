@@ -22,7 +22,8 @@ export const agenda = new Hono<AppEnv>();
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIVAS = ['pendiente', 'confirmada'];
-const MAX_CITAS_POR_CLIENTE = 2;
+// Una clienta puede apartar varias citas seguidas (por ejemplo, para sus hijos).
+const MAX_CITAS_POR_CLIENTE = 3;
 
 export interface Barbero { id: string; nombre: string; sucursal_id: string | null }
 
