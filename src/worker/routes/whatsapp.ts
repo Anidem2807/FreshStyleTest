@@ -3,7 +3,7 @@ import type { AppEnv, Env } from '../env';
 import { supabaseAdmin } from '../lib/supabase';
 import { requiere } from '../lib/auth';
 import { AVISO_ENLACE, IDIOMA, PLANTILLAS, VERSION_GRAPH, enviarTexto, firmaMetaValida, respuestasDe, waAvisoEnlace, waConfigurado } from '../lib/whatsapp';
-import { normalizarTelefono } from '../../shared/telefono';
+import { normalizarTelefono, telefonoWhatsApp } from '../../shared/telefono';
 import { fechaLarga } from '../lib/correos';
 import { accionDelCliente } from './agenda';
 
@@ -224,6 +224,28 @@ async function wabaDelNumero(env: Env): Promise<string | null> {
   return null;
 }
 
+// somosstyle.com/whatsapp abre el chat con Snoop. Meta no acepta enlaces wa.me en los botones de plantilla, así que el
+// botón apunta aquí y el Worker redirige. El número se guarda en ajustes (Equipo → WhatsApp).
+const CONTACTO = 'whatsapp_contacto';
+async function leerContacto(env: Env): Promise<string | null> {
+  const { data } = await supabaseAdmin(env).from('ajustes').select('valor').eq('clave', CONTACTO).maybeSingle();
+  return typeof data?.valor === 'string' ? data.valor : null;
+}
+
+whatsapp.get('/whatsapp/snoop', async (c) => {
+  const tel = await leerContacto(c.env).catch(() => null);
+  if (!tel) return c.redirect(`${c.env.APP_URL}/reservar`, 302);
+  return c.redirect(`https://wa.me/${telefonoWhatsApp(tel)}?text=${encodeURIComponent('Hola Snoop, te escribo para agendar en Renew Style.')}`, 302);
+});
+
+whatsapp.post('/whatsapp/contacto', requiere('admin'), async (c) => {
+  const b = await c.req.json<{ telefono?: string }>().catch(() => ({}) as { telefono?: string });
+  const tel = normalizarTelefono(String(b.telefono ?? ''));
+  if (!tel) return c.json({ error: 'Escribe un WhatsApp de 10 dígitos.' }, 400);
+  await supabaseAdmin(c.env).from('ajustes').upsert({ clave: CONTACTO, valor: tel, actualizado: new Date().toISOString() });
+  return c.json({ ok: true, contacto: tel });
+});
+
 async function conteoAviso(env: Env) {
   const sb = supabaseAdmin(env);
   const [total, ok, fallo] = await Promise.all([
@@ -238,24 +260,21 @@ async function conteoAviso(env: Env) {
 whatsapp.get('/whatsapp/aviso', requiere('admin'), async (c) => {
   const env = c.env;
   const conteo = await conteoAviso(env);
-  let plantilla: { estado: string; categoria: string } | null = null;
+  let plantilla: { estado: string; categoria: string; cuerpo: string | null } | null = null;
   if (waConfigurado(env)) {
     const waba = await wabaDelNumero(env);
     if (waba) {
-      const r = await graphGet(env, `${waba}/message_templates?name=${PLANTILLAS.avisoEnlace}&fields=name,status,category,language`);
+      const r = await graphGet(env, `${waba}/message_templates?name=${PLANTILLAS.avisoEnlace}&fields=name,status,category,language,components`);
       const t = (r.j.data ?? []).find((x: { name: string; language: string }) => x.name === PLANTILLAS.avisoEnlace && x.language === IDIOMA);
-      if (t) plantilla = { estado: t.status, categoria: t.category };
+      if (t) plantilla = { estado: t.status, categoria: t.category, cuerpo: (t.components ?? []).find((x: { type: string }) => x.type === 'BODY')?.text ?? null };
     }
   }
-  return c.json({ configurado: waConfigurado(env), plantilla, texto: AVISO_ENLACE, ...conteo });
+  return c.json({ configurado: waConfigurado(env), plantilla, texto: AVISO_ENLACE, contacto: await leerContacto(env), ...conteo });
 });
 
 whatsapp.post('/whatsapp/aviso/plantilla', requiere('admin'), async (c) => {
   const env = c.env;
   if (!waConfigurado(env)) return c.json({ error: 'WhatsApp aún no está configurado.' }, 409);
-  const b = await c.req.json<{ whatsapp?: string }>().catch(() => ({}) as { whatsapp?: string });
-  const contacto = normalizarTelefono(String(b.whatsapp ?? ''));
-  if (!contacto) return c.json({ error: 'Escribe el WhatsApp de 10 dígitos al que pueden escribir los clientes.' }, 400);
   const waba = await wabaDelNumero(env);
   if (!waba) return c.json({ error: 'No encontramos la cuenta de WhatsApp Business del número.' }, 409);
   const r = await fetch(`https://graph.facebook.com/${VERSION_GRAPH}/${waba}/message_templates`, {
@@ -270,7 +289,7 @@ whatsapp.post('/whatsapp/aviso/plantilla', requiere('admin'), async (c) => {
         { type: 'FOOTER', text: AVISO_ENLACE.pie },
         { type: 'BUTTONS', buttons: [
           { type: 'URL', text: AVISO_ENLACE.botonEnlace, url: `${env.APP_URL}/reservar` },
-          { type: 'URL', text: AVISO_ENLACE.botonContacto, url: `https://wa.me/52${contacto}` },
+          { type: 'URL', text: AVISO_ENLACE.botonContacto, url: `${env.APP_URL}/whatsapp` },
         ] },
       ],
     }),

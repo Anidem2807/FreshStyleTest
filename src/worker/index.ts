@@ -51,7 +51,12 @@ app.onError((err, c) => {
 });
 
 export default {
-  fetch: app.fetch,
+  // somosstyle.com/whatsapp (botón de las plantillas) → chat con Snoop.
+  fetch(req: Request, env: Env, ctx: ExecutionContext) {
+    const url = new URL(req.url);
+    if (url.pathname === '/whatsapp' || url.pathname === '/whatsapp/') { url.pathname = '/api/whatsapp/snoop'; return app.fetch(new Request(url, req), env, ctx); }
+    return app.fetch(req, env, ctx);
+  },
   // Cron cada 15 min: recordatorios, encuestas y "ya te toca tu corte". A las 9:00 UTC (3:00 CDMX): respaldo a R2.
   async scheduled(e: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (esHoraDeRespaldo(e.scheduledTime)) {

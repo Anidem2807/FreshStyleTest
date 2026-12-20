@@ -155,7 +155,7 @@ function ConectarWhatsApp() {
 }
 
 type EstadoAviso = {
-  configurado: boolean; plantilla: { estado: string; categoria: string } | null; texto: { cuerpo: string; pie: string; botonEnlace: string; botonContacto: string };
+  configurado: boolean; contacto: string | null; plantilla: { estado: string; categoria: string; cuerpo: string | null } | null; texto: { cuerpo: string; pie: string; botonEnlace: string; botonContacto: string };
   total: number; enviados: number; fallidos: number; pendientes: number;
 };
 const ESTADO_PLANTILLA: Record<string, string> = { APPROVED: 'aprobada', PENDING: 'en revisión', REJECTED: 'rechazada', PAUSED: 'pausada', DISABLED: 'desactivada' };
@@ -177,8 +177,17 @@ function AvisoWhatsApp() {
   async function crear() {
     setOcupado('plantilla');
     try {
-      await api('/api/whatsapp/aviso/plantilla', { method: 'POST', json: { whatsapp: contacto } });
+      await api('/api/whatsapp/aviso/plantilla', { method: 'POST' });
       toast('Plantilla enviada a revisión de Meta');
+      await cargar();
+    } catch (e) { toast((e as Error).message); } finally { setOcupado(''); }
+  }
+  async function guardarContacto() {
+    setOcupado('contacto');
+    try {
+      await api('/api/whatsapp/contacto', { method: 'POST', json: { telefono: contacto } });
+      toast('Listo: el botón Escribir a Snoop abre ese WhatsApp');
+      setContacto('');
       await cargar();
     } catch (e) { toast((e as Error).message); } finally { setOcupado(''); }
   }
@@ -218,17 +227,17 @@ function AvisoWhatsApp() {
       </span>
       <details>
         <summary>Ver el mensaje</summary>
-        <p style="white-space:pre-line">{est.texto.cuerpo.replace('{{1}}', 'Ana')}</p>
-        <small>{est.texto.pie} · Botones: {est.texto.botonEnlace} y {est.texto.botonContacto}</small>
+        <p style="white-space:pre-line">{(est.plantilla?.cuerpo ?? est.texto.cuerpo).replace('{{1}}', 'Ana')}</p>
       </details>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+        <label class="campo" style="flex:1;min-width:160px">
+          <span>WhatsApp de Snoop {est.contacto ? `(ahora …${est.contacto.slice(-4)})` : '(sin guardar)'}</span>
+          <input inputMode="tel" autocomplete="off" value={contacto} onInput={(e) => setContacto(e.currentTarget.value.replace(/\D/g, '').slice(0, 10))} />
+        </label>
+        <button type="button" class="btn tonal tocable" disabled={!!ocupado || contacto.length !== 10} onClick={guardarContacto}>{ocupado === 'contacto' ? 'Guardando…' : 'Guardar'}</button>
+      </div>
       {!est.plantilla && (
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
-          <label class="campo" style="flex:1;min-width:160px">
-            <span>WhatsApp de Snoop para el botón</span>
-            <input inputMode="tel" autocomplete="off" value={contacto} onInput={(e) => setContacto(e.currentTarget.value.replace(/\D/g, '').slice(0, 10))} />
-          </label>
-          <button type="button" class="btn tonal tocable" disabled={!!ocupado || contacto.length !== 10} onClick={crear}>{ocupado === 'plantilla' ? 'Un momento…' : 'Dar de alta la plantilla'}</button>
-        </div>
+        <button type="button" class="btn tonal tocable" disabled={!!ocupado} onClick={crear}>{ocupado === 'plantilla' ? 'Un momento…' : 'Dar de alta la plantilla'}</button>
       )}
       {aprobada && (
         <>

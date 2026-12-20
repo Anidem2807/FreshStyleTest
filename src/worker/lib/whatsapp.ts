@@ -13,7 +13,7 @@ export const PLANTILLAS = {
   confirmacion: 'cita_agendada', // {{1}} nombre, {{2}} fecha, {{3}} hora, {{4}} servicio, {{5}} dirección · botón URL /cita/{{1}}
   recordatorio: 'cita_recordatorio', // {{1}} nombre, {{2}} hora, {{3}} servicio · respuestas rápidas Confirmar / Cancelar
   cancelacion: 'cita_cancelada', // {{1}} nombre, {{2}} fecha, {{3}} hora · botón URL fijo /reservar
-  avisoEnlace: 'aviso_nuevo_enlace', // {{1}} nombre · botones URL fijos: /reservar y wa.me de Snoop
+  avisoEnlace: 'aviso_nuevo_enlace', // {{1}} nombre · botones URL fijos: /reservar y /whatsapp (redirige al chat con Snoop)
 } as const;
 
 /** Texto del aviso del nuevo enlace. La plantilla se da de alta desde el panel con este texto (Equipo → WhatsApp). */
