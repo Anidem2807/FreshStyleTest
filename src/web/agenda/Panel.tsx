@@ -15,7 +15,7 @@ import { ZONA, diaCorto, diaLargo, diaLargoDe, duracionTxt, hora24, horaCita, in
 
 // Agenda de cada barbero: hoy + 50 días, citas, apartar horario (comida, vacaciones), horario semanal y servicios.
 interface CitaPanel {
-  id: string; token: string; inicio: string; fin: string; estado: string; precio: number; notas: string; origen: string; cliente_id: string;
+  id: string; token: string; inicio: string; fin: string; estado: string; precio: number; notas: string; origen: string; cliente_id: string; servicio_id: string;
   servicios: { nombre: string; duracion_min: number }; clientes: { nombre: string; telefono: string; email: string | null };
   anticipo?: { monto: number; estado: string; vence: string | null; metodo: string | null } | null;
 }
@@ -314,8 +314,8 @@ export function AgendaPanel() {
             <p class="muted" style="margin:0">{formatoTelefono(cita.clientes.telefono)}{cita.clientes.email ? ` · ${cita.clientes.email}` : ''}</p>
             <FichaCliente id={cita.cliente_id} />
             {['pendiente', 'confirmada'].includes(cita.estado) && (editando
-              ? <CambiarHorario cita={cita} horarioDe={(f) => horarioDelDia(datos, f)} onCerrar={() => setEditando(false)} onListo={(inicio, fin) => { setCita({ ...cita, inicio, fin }); setEditando(false); cargar(); }} />
-              : <button type="button" class="btn tonal tocable" onClick={() => setEditando(true)}><Icono n="reloj" /> Cambiar hora o duración</button>)}
+              ? <CambiarHorario cita={cita} precios={datos?.precios ?? {}} horarioDe={(f) => horarioDelDia(datos, f)} onCerrar={() => setEditando(false)} onListo={(c) => { setCita({ ...cita, ...c }); setEditando(false); cargar(); }} />
+              : <button type="button" class="btn tonal tocable" onClick={() => setEditando(true)}><Icono n="reloj" /> Cambiar servicio, hora o duración</button>)}
             {cita.estado === 'pendiente' && <button type="button" class="btn tocable" onClick={() => estado(cita, 'confirmada')}>Marcar confirmada</button>}
             {['pendiente', 'confirmada'].includes(cita.estado) && Date.parse(cita.inicio) > Date.now() && (
               <button type="button" class="btn tonal tocable" onClick={() => recordar(cita)}><Icono n="wa" /> Enviar recordatorio</button>
@@ -363,9 +363,15 @@ export function AgendaPanel() {
 
 const DURACIONES = [15, 30, 45, 60, 75, 90, 120];
 
-/** Mover la cita a otra hora (u otro día) y alargarla o acortarla. El precio se queda igual. */
-function CambiarHorario({ cita, horarioDe, onCerrar, onListo }: { cita: CitaPanel; horarioDe: (dia: string) => HorarioFila | undefined; onCerrar: () => void; onListo: (inicio: string, fin: string) => void }) {
+/** Cambiar el servicio, mover la cita a otra hora (u otro día) y alargarla o acortarla. */
+function CambiarHorario({ cita, precios, horarioDe, onCerrar, onListo }: {
+  cita: CitaPanel; precios: Record<string, Record<string, number>>; horarioDe: (dia: string) => HorarioFila | undefined; onCerrar: () => void;
+  onListo: (c: Pick<CitaPanel, 'inicio' | 'fin' | 'precio' | 'servicio_id' | 'servicios'>) => void;
+}) {
   const actual = Math.round((Date.parse(cita.fin) - Date.parse(cita.inicio)) / 60000);
+  const [servicios, setServicios] = useState<Servicio[] | null>(null);
+  const [servicio, setServicio] = useState(cita.servicio_id);
+  useEffect(() => { api<Servicio[]>('/api/servicios').then(setServicios).catch(() => setServicios([])); }, []);
   const [fecha, setFecha] = useState(diaEn(new Date(cita.inicio), ZONA));
   const [hora, setHora] = useState(hora24(cita.inicio));
   const [duracion, setDuracion] = useState(actual);
@@ -373,7 +379,18 @@ function CambiarHorario({ cita, horarioDe, onCerrar, onListo }: { cita: CitaPane
   const [guardando, setGuardando] = useState(false);
   const inicio = fecha && /^\d{2}:\d{2}$/.test(hora) ? instante(fecha, hora) : '';
   const fin = inicio && duracion >= 5 ? new Date(Date.parse(inicio) + duracion * 60000).toISOString() : '';
-  const sinCambios = inicio === new Date(cita.inicio).toISOString() && duracion === actual;
+  const otroServicio = servicio !== cita.servicio_id;
+  const elegido = servicios?.find((x) => x.id === servicio);
+  // Precio del servicio nuevo ese día (especial si lo hay); el servidor lo confirma al guardar.
+  const precio = otroServicio && elegido ? precios[fecha]?.[elegido.id] ?? Number(elegido.precio) : Number(cita.precio);
+  const sinCambios = inicio === new Date(cita.inicio).toISOString() && duracion === actual && !otroServicio;
+  function elegir(x: Servicio) {
+    setServicio(x.id);
+    // Al cambiar de servicio, la duración pasa a ser la del servicio (se puede ajustar después).
+    const m = x.id === cita.servicio_id ? actual : x.duracion_min;
+    setDuracion(m);
+    setOtra(!DURACIONES.includes(m));
+  }
   // En el reloj de 12 horas es fácil pasar de 11:30 a.m. a "12:15 a.m." (medianoche): se avisa antes de guardar.
   const h = fecha ? horarioDe(fecha) : undefined;
   const finTxt = fin ? hora24(fin) : '';
@@ -387,9 +404,9 @@ function CambiarHorario({ cita, horarioDe, onCerrar, onListo }: { cita: CitaPane
     if (fuera && !seguro) { setSeguro(true); return; }
     setGuardando(true);
     try {
-      const r = await api<{ movida: boolean; encimaApartado: boolean }>(`/api/agenda/citas/${cita.id}/horario`, { method: 'PATCH', json: { inicio, duracion_min: duracion } });
-      toast(r.encimaApartado ? 'Cita cambiada. Ojo: queda encimada con un horario apartado.' : r.movida ? 'Cita cambiada. Avísale al cliente de la nueva hora.' : `Ahora dura ${duracionTxt(duracion)}`);
-      onListo(inicio, fin);
+      const r = await api<{ movida: boolean; encimaApartado: boolean; precio: number }>(`/api/agenda/citas/${cita.id}/horario`, { method: 'PATCH', json: { inicio, duracion_min: duracion, servicio_id: servicio } });
+      toast(r.encimaApartado ? 'Cita cambiada. Ojo: queda encimada con un horario apartado.' : r.movida ? 'Cita cambiada. Avísale al cliente de la nueva hora.' : otroServicio ? `Ahora es ${elegido?.nombre ?? 'otro servicio'} · ${dinero(r.precio)}` : `Ahora dura ${duracionTxt(duracion)}`);
+      onListo({ inicio, fin, precio: r.precio, servicio_id: servicio, servicios: otroServicio && elegido ? { nombre: elegido.nombre, duracion_min: elegido.duracion_min } : cita.servicios });
     } catch (err) {
       toast((err as Error).message);
     } finally {
@@ -399,6 +416,22 @@ function CambiarHorario({ cita, horarioDe, onCerrar, onListo }: { cita: CitaPane
 
   return (
     <form class="form" onSubmit={guardar} style="border:1px solid var(--outline-variant);border-radius:16px;padding:16px;grid-template-columns:minmax(0,1fr)">
+      <fieldset class="campo" style="border:0;padding:0;margin:0">
+        <legend class="label-l muted" style="margin-bottom:8px">Servicio</legend>
+        <div class="chips envolver">
+          {servicios === null ? <span class="muted">Cargando servicios…</span> : (
+            <>
+              {/* El servicio actual siempre aparece, aunque ya no se ofrezca. */}
+              {!servicios.some((x) => x.id === cita.servicio_id) && (
+                <button type="button" class="chip tocable" aria-pressed={!otroServicio} onClick={() => { setServicio(cita.servicio_id); setDuracion(actual); setOtra(!DURACIONES.includes(actual)); }}>{!otroServicio && <Icono n="check" />}{cita.servicios.nombre}</button>
+              )}
+              {servicios.map((x) => (
+                <button key={x.id} type="button" class="chip tocable" aria-pressed={servicio === x.id} onClick={() => elegir(x)}>{servicio === x.id && <Icono n="check" />}{x.nombre}</button>
+              ))}
+            </>
+          )}
+        </div>
+      </fieldset>
       <div class="fila-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
         <label class="campo"><span>Día</span><input type="date" style="min-width:0;width:100%" required value={fecha} onInput={(e) => setFecha(e.currentTarget.value)} /></label>
         <label class="campo"><span>Hora</span><input type="time" style="min-width:0;width:100%" required step={300} value={hora} onInput={(e) => setHora(e.currentTarget.value)} /></label>
@@ -417,7 +450,7 @@ function CambiarHorario({ cita, horarioDe, onCerrar, onListo }: { cita: CitaPane
           <input inputMode="numeric" required pattern="[0-9]+" value={String(duracion || '')} onInput={(e) => setDuracion(Number(e.currentTarget.value.replace(/\D/g, '')) || 0)} min={5} autocomplete="off" />
         </label>
       )}
-      <p class="muted" style="margin:0">{fin ? `Queda de ${horaCita(inicio)} a ${horaCita(fin)} · ${duracionTxt(duracion)}` : 'Escribe cuántos minutos dura'}{duracion !== actual ? ` (antes ${duracionTxt(actual)})` : ''}. El precio no cambia.</p>
+      <p class="muted" style="margin:0">{fin ? `Queda de ${horaCita(inicio)} a ${horaCita(fin)} · ${duracionTxt(duracion)}` : 'Escribe cuántos minutos dura'}{duracion !== actual ? ` (antes ${duracionTxt(actual)})` : ''}. {otroServicio ? `Precio: ${dinero(precio)} (antes ${dinero(Number(cita.precio))}).` : 'El precio no cambia.'}</p>
       {fuera && <p class={`aviso ${seguro ? 'error' : 'info'}`} style="margin:0">{h ? `Queda fuera del horario de ese día (${hhmm(h.abre)} a ${hhmm(h.cierra)}).` : 'Ese día está cerrado.'} Revisa que la hora sea a.m. o p.m. como querías.</p>}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <button type="button" class="btn tocable" onClick={onCerrar}>No cambiar</button>

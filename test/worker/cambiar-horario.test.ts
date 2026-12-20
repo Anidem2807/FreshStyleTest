@@ -23,6 +23,7 @@ function simular(yo: typeof SNOOP, o: { cita?: unknown; choque?: boolean; cambio
       return new Response(null, { status: 204 });
     }
     if (tabla === 'citas') return Response.json(o.cita ?? null);
+    if (tabla === 'servicios') return Response.json(url.searchParams.get('id') === 'eq.66666666-0000-4000-8000-000000000006' ? { id: '66666666-0000-4000-8000-000000000006', nombre: 'Corte', precio: 150, duracion_min: 45 } : null);
     if (tabla === 'bloqueos') return new Response('[]', { headers: { 'content-range': '0-0/0' } });
     return Response.json([]);
   });
@@ -45,6 +46,17 @@ describe('Cambiar hora o duración de una cita', () => {
     const res = await cambiar({ inicio: '2027-01-11T18:00:00.000Z', duracion_min: 90 });
     expect(await res.json()).toMatchObject({ movida: true });
     expect(cambios[0]).toEqual({ inicio: '2027-01-11T18:00:00.000Z', fin: '2027-01-11T19:30:00.000Z', recordatorio_en: null });
+  });
+  it('cambia el servicio y toma su precio', async () => {
+    const cambios: any[] = [];
+    simular(SNOOP, { cita: CITA, cambios });
+    const res = await cambiar({ inicio: CITA.inicio, duracion_min: 45, servicio_id: '66666666-0000-4000-8000-000000000006' });
+    expect(await res.json()).toMatchObject({ ok: true, precio: 150 });
+    expect(cambios[0]).toMatchObject({ servicio_id: '66666666-0000-4000-8000-000000000006', precio: 150, fin: '2027-01-11T16:45:00.000Z' });
+  });
+  it('no acepta un servicio que no existe o no se ofrece', async () => {
+    simular(SNOOP, { cita: CITA });
+    expect((await cambiar({ inicio: CITA.inicio, duracion_min: 45, servicio_id: '77777777-0000-4000-8000-000000000007' })).status).toBe(400);
   });
   it('si se encima con otra cita lo dice', async () => {
     simular(SNOOP, { cita: CITA, choque: true });
