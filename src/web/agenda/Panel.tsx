@@ -12,7 +12,7 @@ import { listaNombres, type Servicio } from '../../shared/tipos';
 import { Portafolio } from './Portafolio';
 import { AvisosCelular, InvitarAvisos, estadoAvisos, type EstadoAvisos } from './AvisosCelular';
 import { TarjetaLealtad, type Lealtad } from './Lealtad';
-import { ZONA, diaCorto, diaLargo, diaLargoDe, duracionTxt, hora24, horaCita, instante, numDia } from './util';
+import { ZONA, capital, diaCorto, diaLargo, diaLargoDe, duracionTxt, hora24, horaCita, instante, numDia } from './util';
 
 // Agenda de cada barbero: hoy + 50 días, citas, apartar horario (comida, vacaciones), horario semanal y servicios.
 interface CitaPanel {
@@ -84,7 +84,7 @@ export function AgendaPanel() {
   const [editando, setEditando] = useState(false);
   useEffect(() => setEditando(false), [cita?.id]);
   // En laptop o tablet, Snoop puede ver la semana completa.
-  const [vista, setVista] = useState<'dia' | 'semana'>(() => (matchMedia('(min-width: 1024px)').matches ? 'semana' : 'dia'));
+  const [vista, setVista] = useState<'dia' | 'semana' | 'mes'>(() => (matchMedia('(min-width: 1024px)').matches ? 'semana' : 'dia'));
   const [recarga, setRecarga] = useState(0);
   const [barbero, setBarbero] = useState(barberoAbierto);
   barberoAbierto = barbero;
@@ -197,7 +197,7 @@ export function AgendaPanel() {
           <Icono n="reloj" />
         </button>
       </Barra>
-      <div class={`contenido ${vista === 'semana' ? 'con-semana' : ''}`}>
+      <div class={`contenido ${vista !== 'dia' ? 'con-semana' : ''} ${vista === 'mes' ? 'con-mes' : ''}`}>
         {varios && (
           <div class="chips selector-barbero" role="group" aria-label="Agenda de">
             {datos!.barberos!.map((b) => (
@@ -209,13 +209,17 @@ export function AgendaPanel() {
         )}
         <div class="segmentado compacto selector-vista" role="group" aria-label="Vista">
           <button type="button" class="tocable" aria-pressed={vista === 'dia'} onClick={() => setVista('dia')}><Icono n="check" class="check" />Día</button>
-          <button type="button" class="tocable" aria-pressed={vista === 'semana'} onClick={() => setVista('semana')}><Icono n="check" class="check" />Semana</button>
+          <button type="button" class="tocable solo-ancho" aria-pressed={vista === 'semana'} onClick={() => setVista('semana')}><Icono n="check" class="check" />Semana</button>
+          <button type="button" class="tocable" aria-pressed={vista === 'mes'} onClick={() => setVista('mes')}><Icono n="check" class="check" />Mes</button>
         </div>
+        {vista === 'mes' && (
+          <Mes dia={dia} hoy={hoy} recarga={recarga} barbero={barbero} onDia={(d) => { setDia(d); setVista('dia'); }} onCambiarDia={setDia} />
+        )}
         {vista === 'semana' && (
           <Semana dia={dia} hoy={hoy} recarga={recarga} barbero={barbero} onCita={setCita} onDia={(d) => { setDia(d); setVista('dia'); }}
             onNueva={(d) => { setDia(d); setHoraNueva(''); setNuevo('cita'); }} onCambiarDia={setDia} />
         )}
-        <div class="vista-dia" hidden={vista === 'semana'}>
+        <div class={`vista-dia ${vista === 'mes' ? 'oculta' : ''}`} hidden={vista !== 'dia'}>
         <div class="dias" role="radiogroup" aria-label="Día">
           {dias.map((d, i) => (
             <label key={d} class={`dia opcion tocable ${i === 0 ? 'hoy' : ''}`}>
@@ -1284,3 +1288,93 @@ function Semana({ dia, hoy, recarga, barbero, onCita, onDia, onNueva, onCambiarD
   );
 }
 
+
+// ---------------------------------------------------------------- Vista de mes
+
+const MAX_EN_CELDA = 3;
+
+/** Mes completo de lunes a domingo. En cada día: citas, cobro esperado y si cierra; tocar un día abre su agenda. */
+function Mes({ dia, hoy, recarga, barbero, onDia, onCambiarDia }: {
+  dia: string; hoy: string; recarga: number; barbero: string; onDia: (d: string) => void; onCambiarDia: (d: string) => void;
+}) {
+  const primero = `${dia.slice(0, 7)}-01`;
+  const sigMes = (x: string, n: number) => { const [a, m] = x.split('-').map(Number); const t = a * 12 + (m - 1) + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}-01`; };
+  const ultimo = sumarDias(sigMes(primero, 1), -1);
+  const desde = sumarDias(primero, -((diaSemana(primero) + 6) % 7));
+  const hasta = sumarDias(ultimo, (7 - diaSemana(ultimo)) % 7);
+  const celdas: string[] = [];
+  for (let x = desde; x <= hasta; x = sumarDias(x, 1)) celdas.push(x);
+  const [d, setD] = useState<DatosPanel | null>(null);
+  useEffect(() => {
+    setD(null);
+    api<DatosPanel>(conBarbero(`/api/agenda/panel?desde=${desde}&hasta=${hasta}`)).then(setD).catch((e) => toast(e.message));
+  }, [desde, recarga, barbero]);
+  const irA = (x: string) => onCambiarDia(x.slice(0, 7) === hoy.slice(0, 7) ? hoy : x);
+
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select') || document.querySelector('dialog[open]')) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); irA(sigMes(primero, -1)); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); irA(sigMes(primero, 1)); }
+      if (e.key.toLowerCase() === 't') { e.preventDefault(); onCambiarDia(hoy); }
+    };
+    addEventListener('keydown', f);
+    return () => removeEventListener('keydown', f);
+  }, [primero, hoy]);
+
+  const delDia = (iso: string) => diaEn(new Date(iso), ZONA);
+  const esActiva = (c: CitaPanel) => ['pendiente', 'confirmada', 'completada'].includes(c.estado);
+  const porDia = new Map<string, CitaPanel[]>();
+  for (const c of d?.citas ?? []) { const k = delDia(c.inicio); porDia.set(k, [...(porDia.get(k) ?? []), c]); }
+  const delMes = (d?.citas ?? []).filter((c) => esActiva(c) && delDia(c.inicio) >= primero && delDia(c.inicio) <= ultimo);
+  const mes = capital(new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${primero}T12:00:00Z`)));
+  const titulos = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+  return (
+    <section class="mes-agenda" aria-label="Mes">
+      <header class="semana-cab">
+        <div class="semana-nav">
+          <button type="button" class="icon-btn tocable" aria-label="Mes anterior" aria-keyshortcuts="ArrowLeft" onClick={() => irA(sigMes(primero, -1))}><Icono n="atras" /></button>
+          <button type="button" class="btn tonal tocable" onClick={() => onCambiarDia(hoy)} aria-keyshortcuts="t">Hoy <kbd>T</kbd></button>
+          <button type="button" class="icon-btn tocable" aria-label="Mes siguiente" aria-keyshortcuts="ArrowRight" style="transform:scaleX(-1)" onClick={() => irA(sigMes(primero, 1))}><Icono n="atras" /></button>
+          <h1 class="title-m" tabIndex={-1}>{mes}</h1>
+        </div>
+        <span class="muted">{delMes.length} {delMes.length === 1 ? 'cita' : 'citas'}{delMes.length ? ` · ${dinero(delMes.reduce((n, c) => n + Number(c.precio), 0))}` : ''}</span>
+      </header>
+      <div class="mes-rejilla" role="grid" aria-label={mes}>
+        {titulos.map((t) => <div key={t} class="mes-titulo" role="columnheader">{t}</div>)}
+        {celdas.map((x) => {
+          const citas = porDia.get(x) ?? [];
+          const activas = citas.filter(esActiva);
+          const hd = d ? horarioDelDia(d, x) : true;
+          const especial = d?.fechas?.find((f) => f.fecha === x);
+          const apartado = (d?.bloqueos ?? []).some((b) => delDia(b.inicio) <= x && delDia(b.fin) >= x);
+          const total = activas.reduce((n, c) => n + Number(c.precio), 0);
+          const fuera = x.slice(0, 7) !== primero.slice(0, 7);
+          const etiqueta = `${diaLargo(x)}: ${activas.length ? `${activas.length} ${activas.length === 1 ? 'cita' : 'citas'}` : hd ? 'sin citas' : 'cerrado'}`;
+          return (
+            <button key={x} type="button" role="gridcell" class={`mes-dia tocable ${x === hoy ? 'hoy' : ''} ${fuera ? 'fuera' : ''} ${x < hoy ? 'pasado' : ''} ${hd ? '' : 'cerrado'}`}
+              onClick={() => onDia(x)} aria-label={etiqueta} aria-current={x === dia ? 'date' : undefined}>
+              <span class="mes-num">
+                <b>{numDia(x)}</b>
+                {apartado && <Icono n="candado" class="mes-candado" />}
+              </span>
+              {!hd && d && <small class="mes-cerrado">{especial?.motivo || 'Cerrado'}</small>}
+              {activas.length > 0 && <span class="mes-cuenta">{activas.length}<span class="mes-cuenta-txt"> {activas.length === 1 ? 'cita' : 'citas'}</span></span>}
+              <span class="mes-lista">
+                {activas.slice(0, MAX_EN_CELDA).map((c) => (
+                  <small key={c.id} class={`mes-cita ${c.estado}`}>{hora24(c.inicio)} {primerNombre(c.clientes.nombre)}</small>
+                ))}
+                {activas.length > MAX_EN_CELDA && <small class="muted">+{activas.length - MAX_EN_CELDA} más</small>}
+              </span>
+              {total > 0 && <small class="mes-total">{dinero(total)}</small>}
+            </button>
+          );
+        })}
+      </div>
+      {!d && <Cargando />}
+      <p class="muted semana-ayuda">Toca un día para ver su agenda. Teclas: ← → cambian de mes, T vuelve a hoy.</p>
+    </section>
+  );
+}
