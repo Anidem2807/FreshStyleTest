@@ -314,7 +314,7 @@ export function AgendaPanel() {
             <p class="muted" style="margin:0">{formatoTelefono(cita.clientes.telefono)}{cita.clientes.email ? ` · ${cita.clientes.email}` : ''}</p>
             <FichaCliente id={cita.cliente_id} />
             {['pendiente', 'confirmada'].includes(cita.estado) && (editando
-              ? <CambiarHorario cita={cita} onCerrar={() => setEditando(false)} onListo={(inicio, fin) => { setCita({ ...cita, inicio, fin }); setEditando(false); cargar(); }} />
+              ? <CambiarHorario cita={cita} horarioDe={(f) => horarioDelDia(datos, f)} onCerrar={() => setEditando(false)} onListo={(inicio, fin) => { setCita({ ...cita, inicio, fin }); setEditando(false); cargar(); }} />
               : <button type="button" class="btn tonal tocable" onClick={() => setEditando(true)}><Icono n="reloj" /> Cambiar hora o duración</button>)}
             {cita.estado === 'pendiente' && <button type="button" class="btn tocable" onClick={() => estado(cita, 'confirmada')}>Marcar confirmada</button>}
             {['pendiente', 'confirmada'].includes(cita.estado) && Date.parse(cita.inicio) > Date.now() && (
@@ -364,7 +364,7 @@ export function AgendaPanel() {
 const DURACIONES = [15, 30, 45, 60, 75, 90, 120];
 
 /** Mover la cita a otra hora (u otro día) y alargarla o acortarla. El precio se queda igual. */
-function CambiarHorario({ cita, onCerrar, onListo }: { cita: CitaPanel; onCerrar: () => void; onListo: (inicio: string, fin: string) => void }) {
+function CambiarHorario({ cita, horarioDe, onCerrar, onListo }: { cita: CitaPanel; horarioDe: (dia: string) => HorarioFila | undefined; onCerrar: () => void; onListo: (inicio: string, fin: string) => void }) {
   const actual = Math.round((Date.parse(cita.fin) - Date.parse(cita.inicio)) / 60000);
   const [fecha, setFecha] = useState(diaEn(new Date(cita.inicio), ZONA));
   const [hora, setHora] = useState(hora24(cita.inicio));
@@ -374,10 +374,17 @@ function CambiarHorario({ cita, onCerrar, onListo }: { cita: CitaPanel; onCerrar
   const inicio = fecha && /^\d{2}:\d{2}$/.test(hora) ? instante(fecha, hora) : '';
   const fin = inicio && duracion >= 5 ? new Date(Date.parse(inicio) + duracion * 60000).toISOString() : '';
   const sinCambios = inicio === new Date(cita.inicio).toISOString() && duracion === actual;
+  // En el reloj de 12 horas es fácil pasar de 11:30 a.m. a "12:15 a.m." (medianoche): se avisa antes de guardar.
+  const h = fecha ? horarioDe(fecha) : undefined;
+  const finTxt = fin ? hora24(fin) : '';
+  const fuera = !!inicio && !!fin && (!h || hora24(inicio) < hhmm(h.abre) || (finTxt !== '00:00' && finTxt > hhmm(h.cierra)) || diaEn(new Date(fin), ZONA) !== fecha);
+  const [seguro, setSeguro] = useState(false);
+  useEffect(() => setSeguro(false), [fecha, hora, duracion]);
 
   async function guardar(e: Event) {
     e.preventDefault();
     if (!(e.currentTarget as HTMLFormElement).reportValidity() || !inicio || !fin) return;
+    if (fuera && !seguro) { setSeguro(true); return; }
     setGuardando(true);
     try {
       const r = await api<{ movida: boolean; encimaApartado: boolean }>(`/api/agenda/citas/${cita.id}/horario`, { method: 'PATCH', json: { inicio, duracion_min: duracion } });
@@ -411,9 +418,10 @@ function CambiarHorario({ cita, onCerrar, onListo }: { cita: CitaPanel; onCerrar
         </label>
       )}
       <p class="muted" style="margin:0">{fin ? `Queda de ${horaCita(inicio)} a ${horaCita(fin)} · ${duracionTxt(duracion)}` : 'Escribe cuántos minutos dura'}{duracion !== actual ? ` (antes ${duracionTxt(actual)})` : ''}. El precio no cambia.</p>
+      {fuera && <p class={`aviso ${seguro ? 'error' : 'info'}`} style="margin:0">{h ? `Queda fuera del horario de ese día (${hhmm(h.abre)} a ${hhmm(h.cierra)}).` : 'Ese día está cerrado.'} Revisa que la hora sea a.m. o p.m. como querías.</p>}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <button type="button" class="btn tocable" onClick={onCerrar}>No cambiar</button>
-        <button class="btn filled tocable" disabled={guardando || sinCambios || !fin || duracion < 5 || duracion > 600}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+        <button class="btn filled tocable" disabled={guardando || sinCambios || !fin || duracion < 5 || duracion > 600}>{guardando ? 'Guardando…' : fuera && seguro ? 'Guardar así' : 'Guardar'}</button>
       </div>
     </form>
   );
@@ -1136,8 +1144,10 @@ function Semana({ dia, hoy, recarga, barbero, onCita, onDia, onNueva, onCambiarD
   }, [lunes, hoy]);
 
   const horario = dias.map((x) => horarioDelDia(d, x)).filter((h): h is HorarioFila => !!h);
-  const desdeMin = Math.floor(Math.min(...(horario.length ? horario.map((h) => minutos(h.abre)) : [600])) / 60) * 60;
-  const hastaMin = Math.ceil(Math.max(...(horario.length ? horario.map((h) => minutos(h.cierra)) : [1140])) / 60) * 60;
+  // La rejilla abarca el horario y también cualquier cita que quede fuera de él, para que ninguna se esconda.
+  const deCitas = (d?.citas ?? []).flatMap((c) => [minutos(hora24(c.inicio)), diaEn(new Date(c.fin), ZONA) === diaEn(new Date(c.inicio), ZONA) ? minutos(hora24(c.fin)) : 1440]);
+  const desdeMin = Math.floor(Math.min(...(horario.length ? horario.map((h) => minutos(h.abre)) : [600]), ...deCitas) / 60) * 60;
+  const hastaMin = Math.ceil(Math.max(...(horario.length ? horario.map((h) => minutos(h.cierra)) : [1140]), ...deCitas) / 60) * 60;
   const horas = Array.from({ length: (hastaMin - desdeMin) / 60 }, (_, i) => desdeMin / 60 + i);
   const y = (iso: string) => ((minutos(hora24(iso)) - desdeMin) / 60) * ALTO_HORA;
   const alto = (a: string, z: string) => Math.max(22, ((Date.parse(z) - Date.parse(a)) / 3600e3) * ALTO_HORA - 2);
