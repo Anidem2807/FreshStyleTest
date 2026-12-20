@@ -9,7 +9,7 @@
     "directory": "dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/whatsapp"]
   },
   // somosstyle.com es el dominio principal. snoopstyle.jep.digital se queda conectado para que los enlaces viejos,
   // las apps instaladas y los webhooks sigan llegando; una Redirect Rule de Cloudflare manda sus páginas al nuevo

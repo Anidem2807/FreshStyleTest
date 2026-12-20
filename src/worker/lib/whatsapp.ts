@@ -13,7 +13,20 @@ export const PLANTILLAS = {
   confirmacion: 'cita_agendada', // {{1}} nombre, {{2}} fecha, {{3}} hora, {{4}} servicio, {{5}} dirección · botón URL /cita/{{1}}
   recordatorio: 'cita_recordatorio', // {{1}} nombre, {{2}} hora, {{3}} servicio · respuestas rápidas Confirmar / Cancelar
   cancelacion: 'cita_cancelada', // {{1}} nombre, {{2}} fecha, {{3}} hora · botón URL fijo /reservar
+  avisoEnlace: 'aviso_nuevo_enlace', // {{1}} nombre · botones URL fijos: /reservar y /whatsapp (redirige al chat con Snoop)
 } as const;
+
+/** Texto del aviso del nuevo enlace. La plantilla se da de alta desde el panel con este texto (Equipo → WhatsApp). */
+export const AVISO_ENLACE = {
+  cuerpo:
+    'Hola {{1}}, te avisamos que Renew Style cambió su sistema de citas: Weibook ya no se usa y ahora agendas en el enlace de abajo. ' +
+    'Las confirmaciones y recordatorios de tus citas te llegarán por este WhatsApp.\n\n' +
+    'Fechas disponibles: 22, 23 y 24 de diciembre.\n' +
+    'Precio del 24 de diciembre: el corte cuesta $200. Los demás días los precios no cambian.',
+  pie: 'Renew Style',
+  botonEnlace: 'Agendar cita',
+  botonContacto: 'Escribir a Snoop',
+};
 
 export const waConfigurado = (env: Env) => Boolean(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID);
 
@@ -69,6 +82,10 @@ export function waRecordatorio(env: Env, d: DatosCita) {
     { tipo: 'respuesta', indice: 0, valor: `confirmar:${d.token}` },
     { tipo: 'respuesta', indice: 1, valor: `cancelar:${d.token}` },
   ]);
+}
+
+export function waAvisoEnlace(env: Env, nombre: string, telefono: string) {
+  return enviarPlantilla(env, telefono, PLANTILLAS.avisoEnlace, [primerNombre(nombre)]);
 }
 
 export function waCancelacion(env: Env, d: DatosCita) {

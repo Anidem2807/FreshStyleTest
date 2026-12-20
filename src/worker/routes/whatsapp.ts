@@ -2,8 +2,8 @@ import { Hono } from 'hono';
 import type { AppEnv, Env } from '../env';
 import { supabaseAdmin } from '../lib/supabase';
 import { requiere } from '../lib/auth';
-import { VERSION_GRAPH, enviarTexto, firmaMetaValida, respuestasDe, waConfigurado } from '../lib/whatsapp';
-import { normalizarTelefono } from '../../shared/telefono';
+import { AVISO_ENLACE, IDIOMA, PLANTILLAS, VERSION_GRAPH, enviarTexto, firmaMetaValida, respuestasDe, waAvisoEnlace, waConfigurado } from '../lib/whatsapp';
+import { normalizarTelefono, telefonoWhatsApp } from '../../shared/telefono';
 import { fechaLarga } from '../lib/correos';
 import { accionDelCliente } from './agenda';
 
@@ -197,4 +197,132 @@ whatsapp.post('/whatsapp/alta', requiere('admin'), async (c) => {
   const registro = { en: new Date().toISOString(), phoneId: phone, ...pasos };
   await supabaseAdmin(env).from('ajustes').upsert({ clave: ALTA, valor: registro, actualizado: new Date().toISOString() });
   return c.json({ ok: Boolean(phone) && sub.ok, phoneId: phone, cambiarPhoneId: Boolean(phone && phone !== env.WHATSAPP_PHONE_ID), pasos });
+});
+
+// ── Aviso masivo del nuevo enlace (20 dic 2026) a los clientes que venían de Weibook ──
+// Meta limita los mensajes que inicia el negocio a ~250 números distintos por día (negocio sin verificar), así que se
+// manda por tandas. Cada llamada envía a lo más 40 (límite de subpeticiones del Worker) y el panel repite hasta
+// completar la tanda. Nadie recibe el aviso dos veces: queda anotado en avisos_whatsapp.
+const LOTE = 40;
+const ORIGEN = 'Importado de Weibook%';
+
+async function graphGet(env: Env, ruta: string) {
+  const r = await fetch(`https://graph.facebook.com/${VERSION_GRAPH}/${ruta}`, { headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` } });
+  return { ok: r.ok, j: (await r.json().catch(() => ({}))) as Record<string, any> };
+}
+
+/** La cuenta de WhatsApp Business (WABA) que tiene el número configurado en el Worker. */
+async function wabaDelNumero(env: Env): Promise<string | null> {
+  const dbg = await graphGet(env, `debug_token?input_token=${encodeURIComponent(env.WHATSAPP_TOKEN!)}`);
+  const ids = new Set<string>();
+  for (const sc of (dbg.j.data?.granular_scopes ?? []) as { scope: string; target_ids?: string[] }[])
+    if (sc.scope.startsWith('whatsapp_business')) (sc.target_ids ?? []).forEach((i) => ids.add(i));
+  for (const id of ids) {
+    const nums = await graphGet(env, `${id}/phone_numbers?fields=id`);
+    if ((nums.j.data ?? []).some((n: { id: string }) => n.id === env.WHATSAPP_PHONE_ID)) return id;
+  }
+  return null;
+}
+
+// somosstyle.com/whatsapp abre el chat con Snoop. Meta no acepta enlaces wa.me en los botones de plantilla, así que el
+// botón apunta aquí y el Worker redirige. El número se guarda en ajustes (Equipo → WhatsApp).
+const CONTACTO = 'whatsapp_contacto';
+async function leerContacto(env: Env): Promise<string | null> {
+  const { data } = await supabaseAdmin(env).from('ajustes').select('valor').eq('clave', CONTACTO).maybeSingle();
+  return typeof data?.valor === 'string' ? data.valor : null;
+}
+
+whatsapp.get('/whatsapp/snoop', async (c) => {
+  const tel = await leerContacto(c.env).catch(() => null);
+  if (!tel) return c.redirect(`${c.env.APP_URL}/reservar`, 302);
+  return c.redirect(`https://wa.me/${telefonoWhatsApp(tel)}?text=${encodeURIComponent('Hola Snoop, te escribo para agendar en Renew Style.')}`, 302);
+});
+
+whatsapp.post('/whatsapp/contacto', requiere('admin'), async (c) => {
+  const b = await c.req.json<{ telefono?: string }>().catch(() => ({}) as { telefono?: string });
+  const tel = normalizarTelefono(String(b.telefono ?? ''));
+  if (!tel) return c.json({ error: 'Escribe un WhatsApp de 10 dígitos.' }, 400);
+  await supabaseAdmin(c.env).from('ajustes').upsert({ clave: CONTACTO, valor: tel, actualizado: new Date().toISOString() });
+  return c.json({ ok: true, contacto: tel });
+});
+
+async function conteoAviso(env: Env) {
+  const sb = supabaseAdmin(env);
+  const [total, ok, fallo] = await Promise.all([
+    sb.from('clientes').select('id', { count: 'exact', head: true }).like('notas', ORIGEN),
+    sb.from('avisos_whatsapp').select('cliente_id', { count: 'exact', head: true }).eq('plantilla', PLANTILLAS.avisoEnlace).eq('ok', true),
+    sb.from('avisos_whatsapp').select('cliente_id', { count: 'exact', head: true }).eq('plantilla', PLANTILLAS.avisoEnlace).eq('ok', false),
+  ]);
+  const t = total.count ?? 0, e = ok.count ?? 0, f = fallo.count ?? 0;
+  return { total: t, enviados: e, fallidos: f, pendientes: Math.max(0, t - e - f) };
+}
+
+whatsapp.get('/whatsapp/aviso', requiere('admin'), async (c) => {
+  const env = c.env;
+  const conteo = await conteoAviso(env);
+  let plantilla: { estado: string; categoria: string; cuerpo: string | null } | null = null;
+  if (waConfigurado(env)) {
+    const waba = await wabaDelNumero(env);
+    if (waba) {
+      const r = await graphGet(env, `${waba}/message_templates?name=${PLANTILLAS.avisoEnlace}&fields=name,status,category,language,components`);
+      const t = (r.j.data ?? []).find((x: { name: string; language: string }) => x.name === PLANTILLAS.avisoEnlace && x.language === IDIOMA);
+      if (t) plantilla = { estado: t.status, categoria: t.category, cuerpo: (t.components ?? []).find((x: { type: string }) => x.type === 'BODY')?.text ?? null };
+    }
+  }
+  return c.json({ configurado: waConfigurado(env), plantilla, texto: AVISO_ENLACE, contacto: await leerContacto(env), ...conteo });
+});
+
+whatsapp.post('/whatsapp/aviso/plantilla', requiere('admin'), async (c) => {
+  const env = c.env;
+  if (!waConfigurado(env)) return c.json({ error: 'WhatsApp aún no está configurado.' }, 409);
+  const waba = await wabaDelNumero(env);
+  if (!waba) return c.json({ error: 'No encontramos la cuenta de WhatsApp Business del número.' }, 409);
+  const r = await fetch(`https://graph.facebook.com/${VERSION_GRAPH}/${waba}/message_templates`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: PLANTILLAS.avisoEnlace,
+      language: IDIOMA,
+      category: 'UTILITY',
+      components: [
+        { type: 'BODY', text: AVISO_ENLACE.cuerpo, example: { body_text: [['Ana']] } },
+        { type: 'FOOTER', text: AVISO_ENLACE.pie },
+        { type: 'BUTTONS', buttons: [
+          { type: 'URL', text: AVISO_ENLACE.botonEnlace, url: `${env.APP_URL}/reservar` },
+          { type: 'URL', text: AVISO_ENLACE.botonContacto, url: `${env.APP_URL}/whatsapp` },
+        ] },
+      ],
+    }),
+  });
+  const j = (await r.json().catch(() => ({}))) as Record<string, any>;
+  if (!r.ok) return c.json({ error: j.error?.error_user_msg ?? j.error?.message ?? 'Meta no aceptó la plantilla.' }, 502);
+  return c.json({ ok: true, estado: j.status, categoria: j.category });
+});
+
+whatsapp.post('/whatsapp/aviso/enviar', requiere('admin'), async (c) => {
+  const env = c.env;
+  if (!waConfigurado(env)) return c.json({ error: 'WhatsApp aún no está configurado.' }, 409);
+  const b = await c.req.json<{ limite?: number; prueba?: string }>().catch(() => ({}) as { limite?: number; prueba?: string });
+  // Prueba: a un número suelto, sin anotar nada.
+  if (b.prueba !== undefined) {
+    const tel = normalizarTelefono(String(b.prueba));
+    if (!tel) return c.json({ error: 'Escribe un teléfono de 10 dígitos.' }, 400);
+    const ok = await waAvisoEnlace(env, 'Prueba', tel);
+    return ok ? c.json({ ok: true }) : c.json({ error: 'Meta no envió la prueba. Revisa que la plantilla esté aprobada.' }, 502);
+  }
+  const limite = Math.min(LOTE, Math.max(1, Math.floor(Number(b.limite) || LOTE)));
+  const sb = supabaseAdmin(env);
+  const { data: hechos } = await sb.from('avisos_whatsapp').select('cliente_id').eq('plantilla', PLANTILLAS.avisoEnlace);
+  const ya = new Set((hechos ?? []).map((x) => x.cliente_id as string));
+  const { data: lista, error } = await sb.from('clientes').select('id, nombre, telefono')
+    .like('notas', ORIGEN).eq('sin_whatsapp', false).order('creado', { ascending: false }).limit(1000);
+  if (error) return c.json({ error: 'No se pudo leer la lista de clientes.' }, 500);
+  const toca = (lista ?? []).filter((x) => !ya.has(x.id)).slice(0, limite);
+  const filas: { cliente_id: string; plantilla: string; ok: boolean; error: string | null }[] = [];
+  for (const cl of toca) {
+    const ok = await waAvisoEnlace(env, cl.nombre, cl.telefono).catch(() => false);
+    filas.push({ cliente_id: cl.id, plantilla: PLANTILLAS.avisoEnlace, ok, error: ok ? null : 'Meta no lo envió' });
+  }
+  if (filas.length) await sb.from('avisos_whatsapp').upsert(filas);
+  return c.json({ ok: true, loteOk: filas.filter((f) => f.ok).length, loteFallo: filas.filter((f) => !f.ok).length, ...(await conteoAviso(env)) });
 });

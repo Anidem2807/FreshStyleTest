@@ -68,6 +68,7 @@ export function Equipo() {
         </button>
         {p.rol === 'admin' && <AltaWhatsApp />}
         {p.rol === 'admin' && <ConectarWhatsApp />}
+        {p.rol === 'admin' && <AvisoWhatsApp />}
         {p.rol === 'admin' && <DatosDemo />}
       </div>
       <Compartir abierta={qr} onCerrar={() => setQr(false)} elegir inicial={permitidos.includes('pos') ? 'catalogo' : 'reservar'} />
@@ -149,6 +150,120 @@ function ConectarWhatsApp() {
       {res?.ok && <small>Listo: ya llegan las respuestas.</small>}
       {res && !res.ok && <small>{res.error ?? 'No se pudo conectar. Intenta de nuevo o avísale a soporte.'}</small>}
       <DetalleSoporte datos={res?.pasos} />
+    </section>
+  );
+}
+
+type EstadoAviso = {
+  configurado: boolean; contacto: string | null; plantilla: { estado: string; categoria: string; cuerpo: string | null } | null; texto: { cuerpo: string; pie: string; botonEnlace: string; botonContacto: string };
+  total: number; enviados: number; fallidos: number; pendientes: number;
+};
+const ESTADO_PLANTILLA: Record<string, string> = { APPROVED: 'aprobada', PENDING: 'en revisión', REJECTED: 'rechazada', PAUSED: 'pausada', DISABLED: 'desactivada' };
+const CATEGORIA: Record<string, string> = { UTILITY: 'Utilidad', MARKETING: 'Marketing' };
+
+/** Aviso del nuevo enlace por WhatsApp a los clientes que venían de Weibook, por tandas. */
+function AvisoWhatsApp() {
+  const [est, setEst] = useState<EstadoAviso | null>(null);
+  const [ocupado, setOcupado] = useState('');
+  const [tanda, setTanda] = useState(200);
+  const [prueba, setPrueba] = useState('');
+  const [contacto, setContacto] = useState('');
+  const [preguntar, setPreguntar] = useState(false);
+  const cargar = () => api<EstadoAviso>('/api/whatsapp/aviso').then(setEst).catch(() => setEst(null));
+  useEffect(() => { cargar(); }, []);
+  if (!est || !est.configurado || !est.total) return null;
+  const aprobada = est.plantilla?.estado === 'APPROVED';
+
+  async function crear() {
+    setOcupado('plantilla');
+    try {
+      await api('/api/whatsapp/aviso/plantilla', { method: 'POST' });
+      toast('Plantilla enviada a revisión de Meta');
+      await cargar();
+    } catch (e) { toast((e as Error).message); } finally { setOcupado(''); }
+  }
+  async function guardarContacto() {
+    setOcupado('contacto');
+    try {
+      await api('/api/whatsapp/contacto', { method: 'POST', json: { telefono: contacto } });
+      toast('Listo: el botón Escribir a Snoop abre ese WhatsApp');
+      setContacto('');
+      await cargar();
+    } catch (e) { toast((e as Error).message); } finally { setOcupado(''); }
+  }
+  async function probar() {
+    setOcupado('prueba');
+    try {
+      await api('/api/whatsapp/aviso/enviar', { method: 'POST', json: { prueba } });
+      toast('Prueba enviada');
+    } catch (e) { toast((e as Error).message); } finally { setOcupado(''); }
+  }
+  async function enviar() {
+    setOcupado('enviar');
+    let faltan = Math.min(tanda, est!.pendientes);
+    try {
+      while (faltan > 0) {
+        const r = await api<EstadoAviso>('/api/whatsapp/aviso/enviar', { method: 'POST', json: { limite: Math.min(40, faltan) } });
+        setEst((x) => (x ? { ...x, ...r } : x));
+        const hechos = Math.min(40, faltan);
+        faltan -= hechos;
+        if (!r.pendientes) break;
+      }
+      toast('Tanda enviada');
+    } catch (e) { toast((e as Error).message); } finally { setOcupado(''); await cargar(); }
+  }
+
+  return (
+    <section class="datos-demo">
+      <span>
+        <b>Aviso del nuevo enlace</b>
+        <small>
+          {est.enviados} de {est.total} clientes ya lo recibieron · {est.pendientes} pendientes
+          {est.fallidos ? ` · ${est.fallidos} no se pudieron enviar` : ''}
+        </small>
+        <small>
+          Plantilla: {est.plantilla ? `${ESTADO_PLANTILLA[est.plantilla.estado] ?? est.plantilla.estado}, ${CATEGORIA[est.plantilla.categoria] ?? est.plantilla.categoria}` : 'sin dar de alta'}
+        </small>
+      </span>
+      <details>
+        <summary>Ver el mensaje</summary>
+        <p style="white-space:pre-line">{(est.plantilla?.cuerpo ?? est.texto.cuerpo).replace('{{1}}', 'Ana')}</p>
+      </details>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+        <label class="campo" style="flex:1;min-width:160px">
+          <span>WhatsApp de Snoop {est.contacto ? `(ahora …${est.contacto.slice(-4)})` : '(sin guardar)'}</span>
+          <input inputMode="tel" autocomplete="off" value={contacto} onInput={(e) => setContacto(e.currentTarget.value.replace(/\D/g, '').slice(0, 10))} />
+        </label>
+        <button type="button" class="btn tonal tocable" disabled={!!ocupado || contacto.length !== 10} onClick={guardarContacto}>{ocupado === 'contacto' ? 'Guardando…' : 'Guardar'}</button>
+      </div>
+      {!est.plantilla && (
+        <button type="button" class="btn tonal tocable" disabled={!!ocupado} onClick={crear}>{ocupado === 'plantilla' ? 'Un momento…' : 'Dar de alta la plantilla'}</button>
+      )}
+      {aprobada && (
+        <>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+            <label class="campo" style="flex:1;min-width:160px">
+              <span>Probar en mi WhatsApp</span>
+              <input inputMode="tel" autocomplete="tel-national" value={prueba} onInput={(e) => setPrueba(e.currentTarget.value.replace(/\D/g, '').slice(0, 10))} />
+            </label>
+            <button type="button" class="btn tonal tocable" disabled={!!ocupado || prueba.length !== 10} onClick={probar}>{ocupado === 'prueba' ? 'Enviando…' : 'Enviar prueba'}</button>
+          </div>
+          {est.pendientes > 0 && (
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+              <label class="campo" style="width:120px">
+                <span>Tanda</span>
+                <input inputMode="numeric" value={tanda} onInput={(e) => setTanda(Math.max(1, Math.min(240, Number(e.currentTarget.value.replace(/\D/g, '')) || 1)))} />
+              </label>
+              <button type="button" class="btn tocable" disabled={!!ocupado} onClick={() => setPreguntar(true)}>
+                {ocupado === 'enviar' ? `Enviando… quedan ${est.pendientes}` : `Enviar a ${Math.min(tanda, est.pendientes)} clientes`}
+              </button>
+            </div>
+          )}
+          <small>Se manda primero a los clientes más recientes. Meta permite unos 250 números distintos al día.</small>
+        </>
+      )}
+      <Confirmar abierta={preguntar} titulo={`¿Enviar el aviso a ${Math.min(tanda, est.pendientes)} clientes?`} texto="Les llega por WhatsApp en este momento y no se puede deshacer." si="Enviar"
+        onRespuesta={(ok) => { setPreguntar(false); if (ok) enviar(); }} />
     </section>
   );
 }
