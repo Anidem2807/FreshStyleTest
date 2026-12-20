@@ -28,13 +28,23 @@ export function supabase(): Promise<SupabaseClient> {
 
 export const sesion = signal<Session | null | undefined>(undefined); // undefined = cargando
 export const perfil = signal<Perfil | null>(null);
+/** true cuando la sesión se venció o la cuenta dejó de estar activa: se manda al inicio. */
+export const sesionVencida = signal(false);
 
 export async function iniciarSesion() {
+  // Se mira antes de crear el cliente, porque Supabase borra la sesión guardada si ya no la puede renovar.
+  const habiaSesion = (() => {
+    try { return Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k)); } catch { return false; }
+  })();
   try {
     const sb = await supabase();
     const { data } = await sb.auth.getSession();
+    // Había una sesión guardada pero ya no se pudo renovar: se trata como vencida (va al inicio).
+    if (!data.session && habiaSesion) sesionVencida.value = true;
     sesion.value = data.session;
     sb.auth.onAuthStateChange((_e, s) => {
+      // Supabase cerró la sesión por su cuenta (no se pudo renovar): cuenta como vencida.
+      if (!s && sesion.value && !saliendo) sesionVencida.value = true;
       sesion.value = s;
       if (!s) perfil.value = null;
     });
@@ -47,13 +57,48 @@ export async function iniciarSesion() {
 export async function cargarPerfil() {
   try {
     perfil.value = await api<Perfil>('/api/yo');
-  } catch {
+  } catch (e) {
     perfil.value = null;
+    // Sin perfil no se puede mostrar nada: si la cuenta no está activa, se cierra la sesión
+    // (si no, la pantalla se quedaba cargando para siempre). Sin señal se deja como está.
+    if (e instanceof ErrorApi && e.status === 403) await cerrarSesionVencida();
   }
 }
 
+/** Cierra la sesión guardada en este dispositivo y manda al inicio. */
+export async function cerrarSesionVencida() {
+  if (!sesion.value) return;
+  sesionVencida.value = true;
+  perfil.value = null;
+  try {
+    await (await supabase()).auth.signOut({ scope: 'local' });
+  } catch {
+    /* Aunque falle, la sesión se olvida aquí abajo. */
+  }
+  sesion.value = null;
+}
+
+/** El token vigente: Supabase lo renueva si ya venció (p. ej. tras dejar el celular dormido). */
+async function tokenVigente(forzar = false): Promise<string | undefined> {
+  if (!sesion.value) return undefined;
+  try {
+    const sb = await supabase();
+    const { data } = forzar ? await sb.auth.refreshSession() : await sb.auth.getSession();
+    return data.session?.access_token;
+  } catch {
+    return forzar ? undefined : sesion.value?.access_token;
+  }
+}
+
+let saliendo = false;
 export async function salir() {
-  await (await supabase()).auth.signOut();
+  sesionVencida.value = false;
+  saliendo = true;
+  try {
+    await (await supabase()).auth.signOut();
+  } finally {
+    saliendo = false;
+  }
   perfil.value = null;
 }
 
@@ -65,18 +110,24 @@ export class ErrorApi extends Error {
 
 /** fetch a la API con la sesión del equipo. Lanza ErrorApi con el mensaje del servidor. */
 export async function api<T>(ruta: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  const token = sesion.value?.access_token;
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-  if (init.json !== undefined) {
-    headers.set('Content-Type', 'application/json');
-    init.body = JSON.stringify(init.json);
-  }
-  let res: Response;
-  try {
-    res = await fetch(ruta, { ...init, headers });
-  } catch {
-    throw new ErrorApi('Sin conexión. Revisa tu señal e intenta de nuevo.', 0);
+  if (init.json !== undefined) init.body = JSON.stringify(init.json);
+  const pedir = async (token: string | undefined) => {
+    const headers = new Headers(init.headers);
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (init.json !== undefined) headers.set('Content-Type', 'application/json');
+    try {
+      return await fetch(ruta, { ...init, headers });
+    } catch {
+      throw new ErrorApi('Sin conexión. Revisa tu señal e intenta de nuevo.', 0);
+    }
+  };
+  const token = await tokenVigente();
+  let res = await pedir(token);
+  if (res.status === 401 && token) {
+    // El servidor no aceptó la sesión: se intenta renovar una vez; si no se puede, se cierra y va al inicio.
+    const nuevo = await tokenVigente(true);
+    if (nuevo) res = await pedir(nuevo);
+    if (res.status === 401) await cerrarSesionVencida();
   }
   const data = (await res.json().catch(() => ({}))) as { error?: string; pasos?: unknown };
   if (!res.ok) throw new ErrorApi(data.error || 'Algo falló. Intenta de nuevo.', res.status, data);
