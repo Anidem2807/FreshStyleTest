@@ -43,8 +43,7 @@ export function Equipo() {
         </button>
       </Barra>
       <div class="contenido entra">
-        <p class="muted" style="margin:0 0 16px">{ROL[p.rol]}</p>
-        <Tablero permitidos={permitidos} bajos={bajos} />
+        <Tablero permitidos={permitidos} bajos={bajos} rol={ROL[p.rol]} />
         <h2 class="title-s titulo-modulos">Módulos</h2>
         <div class="mosaicos">
           {MODULOS.filter((m) => permitidos.includes(m.id)).map((m) => (

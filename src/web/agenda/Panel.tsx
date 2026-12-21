@@ -39,6 +39,8 @@ interface ServicioPanel extends Servicio { activo: boolean; barberos?: string[] 
 let barberoAbierto = '';
 const conBarbero = (url: string) => (barberoAbierto ? `${url}${url.includes('?') ? '&' : '?'}barbero=${barberoAbierto}` : url);
 const primerNombre = (n: string) => n.trim().split(/\s+/)[0] || n;
+// Cita que se pidió abrir al llegar (?cita=…, desde la agenda del día en Inicio).
+let citaPedida = '';
 
 const ESTADO: Record<string, string> = { pendiente: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', completada: 'Atendida', no_asistio: 'No vino' };
 const SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -59,7 +61,9 @@ export function AgendaPanel() {
     const b = q.get('barbero');
     if (b && /^[0-9a-f-]{36}$/i.test(b)) barberoAbierto = b;
     const d = q.get('dia');
-    if (q.has('dia') || b) history.replaceState(history.state, '', location.pathname);
+    const ci = q.get('cita');
+    citaPedida = ci && /^[0-9a-f-]{36}$/i.test(ci) ? ci : '';
+    if (q.has('dia') || b || ci) history.replaceState(history.state, '', location.pathname);
     return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= hoy && d < sumarDias(hoy, DIAS_AGENDA) ? d : hoy;
   });
   const [datos, setDatos] = useState<DatosPanel | null>(null);
@@ -96,6 +100,11 @@ export function AgendaPanel() {
       if (d.barbero && d.barbero !== barberoAbierto) { barberoAbierto = d.barbero; setBarbero(d.barbero); }
       setDatos(d);
       setError('');
+      if (citaPedida) {
+        const c = d.citas.find((x) => x.id === citaPedida);
+        citaPedida = '';
+        if (c) setCita(c);
+      }
     }).catch((e) => setError(e.message));
   };
   useEffect(() => { cargar(); }, [dia, barbero]);
@@ -1271,7 +1280,7 @@ function Semana({ dia, hoy, recarga, barbero, onCita, onDia, onNueva, onCambiarD
                 return <div key={b.id} class="semana-bloqueo" style={`top:${Math.max(0, ini)}px;height:${Math.max(18, fin - ini)}px`}><Icono n="candado" />{b.motivo || 'Apartado'}</div>;
               })}
               {(d?.citas ?? []).filter((c) => delDia(c.inicio) === x).map((c) => (
-                <button key={c.id} type="button" class={`semana-cita tocable ${c.estado}`} style={`top:${y(c.inicio)}px;height:${alto(c.inicio, c.fin)}px`} onClick={() => onCita(c)}
+                <button key={c.id} type="button" class={`semana-cita tocable ${c.estado}${alto(c.inicio, c.fin) < 40 ? ' corta' : ''}`} style={`top:${y(c.inicio)}px;height:${alto(c.inicio, c.fin)}px`} onClick={() => onCita(c)}
                   aria-label={`${hora24(c.inicio)} ${c.clientes.nombre}, ${c.servicios.nombre}, ${ESTADO[c.estado]}`}>
                   <b>{hora24(c.inicio)} {c.clientes.nombre.split(' ')[0]}</b>
                   <small>{c.servicios.nombre}</small>

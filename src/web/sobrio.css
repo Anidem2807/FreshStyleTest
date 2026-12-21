@@ -180,10 +180,10 @@ dialog.hoja { background: var(--surface); border-top: 1px solid var(--borde); }
 .tarjeta-lealtad { background: var(--primary-container); color: var(--on-primary-container); }
 .espera-card { background: var(--surface-container-low); color: var(--on-surface); }
 .resumen-cita { border: 1px solid var(--borde); }
-.bloque { border: 1px solid var(--borde); border-inline-start-width: 3px; box-shadow: var(--sombra); }
-.bloque { border-inline-start-color: var(--primary); }
-.bloque.pendiente { border-inline-start-color: var(--tertiary); }
-.bloque.cancelada, .bloque.no_asistio, .bloque.apartado { border-inline-start-color: var(--outline); }
+.bloque { border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--borde)); box-shadow: var(--sombra); }
+.bloque.pendiente { border-color: color-mix(in srgb, var(--tertiary) 40%, var(--borde)); }
+.bloque.cancelada, .bloque.no_asistio, .bloque.apartado { border-color: var(--borde); }
+.bloque.libre { border: 1px dashed var(--outline-variant); box-shadow: none; }
 
 /* ---------- Equipo (cuentas) ---------- */
 .equipo-intro { margin: 0 0 12px; font-size: 0.875rem; }
@@ -207,3 +207,24 @@ dialog.hoja { background: var(--surface); border-top: 1px solid var(--borde); }
 .grupo-edicion .segmentado button { min-width: 0; padding-inline: 4px; }
 .grupo-edicion .segmentado button[disabled] { opacity: 0.45; pointer-events: none; }
 .btn.peligro-texto { color: var(--error); justify-content: center; }
+
+/* ---------- Pasada de pulido (Impeccable, 21 dic 2026) ---------- */
+/* Superficies del navegador con la paleta: selección, cursor, controles nativos y barras de desplazamiento. */
+::selection { background: color-mix(in srgb, var(--primary) 32%, transparent); color: var(--on-surface); }
+:root { caret-color: var(--primary); accent-color: var(--primary); scrollbar-color: var(--outline-variant) transparent; }
+/* Citas de la semana y del mes: borde completo del color del estado, sin franja de un solo lado. */
+.semana-cita { border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent); }
+.semana-cita.pendiente { border-color: color-mix(in srgb, var(--brasa) 60%, transparent); }
+.semana-cita.completada { border-color: color-mix(in srgb, #4ade80 45%, transparent); }
+.semana-cita.cancelada, .semana-cita.no_asistio { border: 1px dashed var(--borde); }
+.semana-cita.corta { grid-auto-flow: column; justify-content: start; align-items: center; gap: 6px; padding-block: 2px; }
+.semana-cita.corta small { display: none; }
+.mes-cita { border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent); }
+.mes-cita.pendiente { border-color: color-mix(in srgb, var(--brasa) 60%, transparent); }
+.mes-cita.completada { border-color: color-mix(in srgb, #4ade80 45%, transparent); }
+/* Barra superior con muchas acciones (Agenda): que el título no se corte en celular. */
+@media (max-width: 430px) {
+  .app-bar:has(> .icon-btn:nth-of-type(5)) { gap: 0; }
+  .app-bar:has(> .icon-btn:nth-of-type(5)) > .icon-btn { width: 44px; height: 44px; }
+  .app-bar:has(> .icon-btn:nth-of-type(5)) h1 { font-size: 1.125rem; margin-inline-start: 8px; }
+}
