@@ -97,7 +97,6 @@ fieldset.paso { border: 0; margin: 0; min-width: 0; }
 .bloque {
   display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; min-height: 72px;
   border-radius: var(--shape-lg); background: var(--surface-container-low); text-align: start; color: inherit; width: 100%;
-  border-inline-start: 4px solid var(--primary);
 }
 .bloque .hr { display: grid; font-variant-numeric: tabular-nums; }
 .bloque .hr b { font-size: 1rem; }
@@ -105,11 +104,10 @@ fieldset.paso { border: 0; margin: 0; min-width: 0; }
 .bloque .txt { min-width: 0; display: grid; gap: 2px; }
 .bloque .txt b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bloque .txt small { color: var(--on-surface-variant); font-size: 0.875rem; }
-.bloque.pendiente { border-inline-start-color: var(--tertiary); }
-.bloque.cancelada, .bloque.no_asistio { opacity: 0.55; border-inline-start-color: var(--outline); }
+.bloque.cancelada, .bloque.no_asistio { opacity: 0.55; }
 .bloque.cancelada .txt b { text-decoration: line-through; }
-.bloque.apartado { background: repeating-linear-gradient(135deg, var(--surface-container-low) 0 10px, var(--surface-container) 10px 20px); border-inline-start-color: var(--outline); }
-.bloque.libre { background: none; border: 1px dashed var(--outline-variant); border-inline-start: 4px solid color-mix(in srgb, var(--primary) 45%, transparent); min-height: 56px; padding-block: 8px; color: var(--on-surface-variant); }
+.bloque.apartado { background: repeating-linear-gradient(135deg, var(--surface-container-low) 0 10px, var(--surface-container) 10px 20px); }
+.bloque.libre { background: none; border: 1px dashed var(--outline-variant); min-height: 56px; padding-block: 8px; color: var(--on-surface-variant); }
 .bloque.libre .txt b { color: var(--primary); }
 .bloque.libre .agendar-aqui { display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem; font-weight: 600; color: var(--primary); }
 .bloque.libre .agendar-aqui svg { width: 18px; height: 18px; }
@@ -367,11 +365,11 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
   position: absolute; inset-inline: 3px; overflow: hidden; display: grid; align-content: start; gap: 1px; padding: 4px 6px; text-align: start;
   border-radius: 6px; font-size: 0.75rem; line-height: 1.25;
 }
-.semana-cita { background: var(--primary-container); color: var(--on-primary-container); border-inline-start: 3px solid var(--primary); z-index: 1; }
+.semana-cita { background: var(--primary-container); color: var(--on-primary-container); z-index: 1; }
 .semana-cita b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .semana-cita small { opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.semana-cita.pendiente { background: color-mix(in srgb, var(--brasa) 18%, var(--surface-container-low)); color: var(--on-surface); border-inline-start-color: var(--brasa); }
-.semana-cita.completada { background: var(--surface-container-high); color: var(--on-surface-variant); border-inline-start-color: #4ade80; }
+.semana-cita.pendiente { background: color-mix(in srgb, var(--brasa) 18%, var(--surface-container-low)); color: var(--on-surface); }
+.semana-cita.completada { background: var(--surface-container-high); color: var(--on-surface-variant); }
 .semana-cita.cancelada, .semana-cita.no_asistio { background: transparent; color: var(--on-surface-variant); border: 1px dashed var(--borde); text-decoration: line-through; z-index: 0; }
 .semana-bloqueo { display: flex; align-items: flex-start; gap: 4px; color: var(--on-surface-variant); pointer-events: none;
   background: repeating-linear-gradient(135deg, var(--surface-container-high) 0 6px, transparent 6px 12px); border: 1px solid var(--borde); }
@@ -480,10 +478,10 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
   .mes-total { display: block; }
   .mes-cita {
     display: block; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    background: var(--primary-container); color: var(--on-primary-container); border-inline-start: 3px solid var(--primary);
+    background: var(--primary-container); color: var(--on-primary-container);
   }
-  .mes-cita.pendiente { background: color-mix(in srgb, var(--brasa) 18%, var(--surface-container-low)); color: var(--on-surface); border-inline-start-color: var(--brasa); }
-  .mes-cita.completada { background: var(--surface-container-high); color: var(--on-surface-variant); border-inline-start-color: #4ade80; }
+  .mes-cita.pendiente { background: color-mix(in srgb, var(--brasa) 18%, var(--surface-container-low)); color: var(--on-surface); }
+  .mes-cita.completada { background: var(--surface-container-high); color: var(--on-surface-variant); }
 }
 @media (hover: hover) { .mes-dia:hover { filter: brightness(1.12); } }
 .mes-dia:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; z-index: 1; }

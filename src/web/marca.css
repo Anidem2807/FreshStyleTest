@@ -175,6 +175,13 @@
 .tablero-cab h2 { margin: 0; }
 .acciones-rapidas { display: flex; flex-wrap: wrap; gap: 8px; }
 .acciones-rapidas .btn { min-height: 44px; padding: 0 16px; }
+.tablero-rol { font: 400 0.875rem/1 Inter, sans-serif; color: var(--on-surface-variant); white-space: nowrap; }
+/* En celular, las acciones rápidas caben en una sola fila. */
+@media (max-width: 839px) {
+  .tablero-cab { display: grid; gap: 10px; justify-content: stretch; }
+  .acciones-rapidas { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .acciones-rapidas .btn { padding: 0 8px; gap: 6px; justify-content: center; }
+}
 .acciones-rapidas kbd { display: none; }
 .tablero-kpis { grid-template-columns: repeat(2, 1fr); }
 .tablero-kpis .kpi { text-decoration: none; color: inherit; display: grid; gap: 4px; }

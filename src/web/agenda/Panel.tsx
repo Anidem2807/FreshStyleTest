@@ -1280,7 +1280,7 @@ function Semana({ dia, hoy, recarga, barbero, onCita, onDia, onNueva, onCambiarD
                 return <div key={b.id} class="semana-bloqueo" style={`top:${Math.max(0, ini)}px;height:${Math.max(18, fin - ini)}px`}><Icono n="candado" />{b.motivo || 'Apartado'}</div>;
               })}
               {(d?.citas ?? []).filter((c) => delDia(c.inicio) === x).map((c) => (
-                <button key={c.id} type="button" class={`semana-cita tocable ${c.estado}`} style={`top:${y(c.inicio)}px;height:${alto(c.inicio, c.fin)}px`} onClick={() => onCita(c)}
+                <button key={c.id} type="button" class={`semana-cita tocable ${c.estado}${alto(c.inicio, c.fin) < 40 ? ' corta' : ''}`} style={`top:${y(c.inicio)}px;height:${alto(c.inicio, c.fin)}px`} onClick={() => onCita(c)}
                   aria-label={`${hora24(c.inicio)} ${c.clientes.nombre}, ${c.servicios.nombre}, ${ESTADO[c.estado]}`}>
                   <b>{hora24(c.inicio)} {c.clientes.nombre.split(' ')[0]}</b>
                   <small>{c.servicios.nombre}</small>

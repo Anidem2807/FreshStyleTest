@@ -18,7 +18,7 @@ interface Fin { resumen: { balance: number; ingresos: number; gastos: number }; 
 
 const ESTADO: Record<string, string> = { pendiente: 'Agendada', confirmada: 'Confirmada', completada: 'Atendida', cancelada: 'Cancelada', no_asistio: 'No vino' };
 
-export function Tablero({ permitidos, bajos }: { permitidos: string[]; bajos: number }) {
+export function Tablero({ permitidos, bajos, rol }: { permitidos: string[]; bajos: number; rol?: string }) {
   const pos = permitidos.includes('pos');
   const agenda = permitidos.includes('agenda');
   const admin = permitidos.includes('admin');
@@ -61,7 +61,7 @@ export function Tablero({ permitidos, bajos }: { permitidos: string[]; bajos: nu
   return (
     <section class="tablero" aria-label="Resumen de hoy">
       <header class="tablero-cab">
-        <h2 class="title-m">{hoy.charAt(0).toUpperCase() + hoy.slice(1)}</h2>
+        <h2 class="title-m">{hoy.charAt(0).toUpperCase() + hoy.slice(1)}{rol && <small class="tablero-rol"> · {rol}</small>}</h2>
         <div class="acciones-rapidas">
           {pos && <a class="btn filled tocable" href="/equipo/vender"><Icono n="bolsa" />Vender <kbd>V</kbd></a>}
           {agenda && <a class="btn tonal tocable" href="/equipo/agenda"><Icono n="calendario" />Agenda <kbd>A</kbd></a>}
