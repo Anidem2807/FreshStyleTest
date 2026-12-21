@@ -69,7 +69,7 @@ export function Portada() {
             <p class="chico tenue mt">14 días gratis, sin tarjeta. ¿Sin tiempo? <button class="enlace" disabled={cargando} onClick={() => iniciar(giroDemo)}>{cargando ? 'Preparando…' : 'Entra directo a un ejemplo'}</button>.</p>
           </div>
           <div class="pantalla" aria-hidden="true">
-            <div class="pantalla-barra"><b>Hoy</b><span class="tenue">lun 14 dic</span></div>
+            <div class="pantalla-barra"><b>Hoy</b><span class="tenue">{new Date().toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\.|,| de/g, '')}</span></div>
             {[['10:00', 'Ana López', 'Corte clásico · Alex', 'confirmada'], ['11:00', 'Carlos Ruiz', 'Corte + barba · Dani', 'pendiente'], ['12:30', 'Jorge Vega', 'Arreglo de barba · Sam', 'confirmada'], ['14:00', 'Comida', 'Dani', 'bloqueo']].map(([h, c, s, e]) => (
               <div class={`pantalla-fila${e === 'bloqueo' ? ' bloqueada' : ''}`}><span class="h">{h}</span><span class="crece"><b>{c}</b><br /><small class="tenue">{s}</small></span>{e !== 'bloqueo' && <span class={`etiqueta e-${e}`}>{e === 'pendiente' ? 'Por confirmar' : 'Confirmada'}</span>}</div>
             ))}

@@ -27,7 +27,7 @@ export function Avisos() {
               <b class="crece">{a.para === 'cliente' ? 'Cliente' : a.para} · {EVENTO[a.evento] ?? a.evento}</b>
               <span class={`etiqueta e-${a.estado}`}>{ESTADO[a.estado]}</span>
             </span>
-            <small class="tenue">{a.destino} · {new Date(a.creado_en).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}</small>
+            <small class="tenue">{a.destino ? `${a.destino} · ` : ''}{new Date(a.creado_en).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}</small>
             {abierto === a.id ? <span class="aviso chico" style={{ whiteSpace: 'pre-line' }}>{a.asunto && <b>{a.asunto}{'\n\n'}</b>}{a.cuerpo}</span> : <small>{a.asunto}</small>}
           </button>
         ))}

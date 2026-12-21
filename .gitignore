@@ -5,3 +5,9 @@ dist
 .env
 *.log
 
+
+# Taste Skill local (pesa ~120 MB, no se guarda en el repo)
+.claude/skills/design-taste-frontend/
+.claude/skills/taste-copywriting/
+# Binario de Impeccable que su lanzador baja y verifica
+.claude/skills/impeccable/scripts/bin/

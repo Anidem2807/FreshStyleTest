@@ -257,7 +257,7 @@ export function Registro() {
               <div class="tarjeta columna" aria-label="Vista previa">
                 <small class="tenue">Así se verá tu página</small>
                 <div class="fila"><Logo src={logo} nombre={negocio || 'N'} /><b>{negocio || 'Tu negocio'}</b></div>
-                <div class="cita"><span class="barra" style={{ background: 'var(--acento)' }} /><span class="h">10:00</span><span class="crece">{g?.servicios[0]?.nombre ?? 'Servicio'}</span></div>
+                <div class="cita"><span class="h">10:00</span><span class="crece">{g?.servicios[0]?.nombre ?? 'Servicio'}</span></div>
                 <button type="button" class="boton">Reservar cita</button>
               </div>
             </>

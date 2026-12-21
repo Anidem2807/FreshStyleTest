@@ -67,7 +67,7 @@ export function Finanzas() {
             <div class="kpi"><span class="tenue chico">Servicios cobrados</span><b>{ingresos.filter((m) => m.cita_id).length}</b></div>
           </div>
           <div class="fila">
-            <div class="dos" style={{ flex: 1, minWidth: 260 }} data-tour="registrar">
+            <div class="dos acciones-fin" data-tour="registrar">
               <button class="boton contorno tocable" onClick={() => setNuevo('ingreso')}><Icono n="add" /> Registrar ingreso</button>
               <button class="boton contorno tocable" onClick={() => setNuevo('gasto')}><Icono n="remove" /> Registrar gasto</button>
             </div>
