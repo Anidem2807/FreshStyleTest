@@ -195,14 +195,43 @@
 .tablero-lista li.siguiente em { background: var(--primary); color: var(--on-primary); }
 .tablero-lista li.estado-cancelada, .tablero-lista li.estado-no_asistio { opacity: 0.5; }
 .tablero-lista li.estado-completada em { color: #4ade80; }
+.tablero-kpis .kpi.pendiente b { color: var(--brasa); }
+/* Agenda del día: cada renglón abre la cita en la Agenda. */
+.tablero-agenda li { display: block; padding: 0; }
+.tablero-agenda li > a { display: grid; grid-template-columns: 72px 1fr auto; align-items: center; gap: 12px; padding: 12px 8px; margin: 0 -8px; border-radius: var(--shape-sm); color: inherit; text-decoration: none; }
+.tablero-agenda li > a:hover { background: var(--surface-container); }
+.tablero-agenda li > a:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.tablero-agenda li.siguiente > a { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.tablero-agenda time { color: var(--on-surface); font-weight: 600; }
+.tablero-agenda li.estado-pendiente em { color: var(--brasa); background: color-mix(in srgb, var(--brasa) 14%, transparent); }
+.tablero-agenda li.estado-confirmada em { color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.tablero-agenda li.siguiente em { color: var(--on-primary); background: var(--primary); }
+.tablero-agenda li.estado-cancelada b, .tablero-agenda li.estado-no_asistio b { text-decoration: line-through; }
+.tablero-agenda .quien { display: inline-flex; align-items: center; gap: 4px; margin-inline-end: 6px; color: var(--on-surface); font-weight: 500; }
+.tablero-agenda .quien i { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--primary); }
+.tablero-agenda .quien.t1 i { background: var(--brasa); }
+.tablero-agenda .quien.t2 i { background: #4ade80; }
+.tablero-agenda .quien.t3 i { background: var(--tertiary); }
+.esqueleto-renglon { block-size: 52px; border-radius: var(--shape-sm); background: var(--surface-container); }
+@media (prefers-reduced-motion: no-preference) {
+  .esqueleto-renglon { animation: late 1.2s ease-in-out infinite alternate; }
+  @keyframes late { to { opacity: 0.45; } }
+}
+.tablero-kpis > :last-child:nth-child(odd) { grid-column: span 2; }
+@media (min-width: 840px) {
+  .kpis.tablero-kpis { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .tablero-kpis > :last-child:nth-child(odd) { grid-column: auto; }
+}
+.tablero-lado { display: grid; gap: 16px; align-content: start; }
+.tablero-lado:empty { display: none; }
 .titulo-modulos { margin: 8px 0 12px; }
 @media (min-width: 840px) {
   .tablero-kpis { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
   .acciones-rapidas kbd { display: inline-grid; margin-inline-start: 4px; }
 }
-@media (min-width: 1200px) {
-  .tablero-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tablero-cols:not(:has(.tablero-grafica)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1024px) {
+  .tablero-cols:has(.tablero-agenda):has(.tablero-lado > *) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; }
+  .tablero-cols:not(:has(.tablero-agenda)) .tablero-lado { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Datos de prueba (solo admin): discreto, al final del inicio del equipo */
