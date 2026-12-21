@@ -155,7 +155,7 @@ function ConectarWhatsApp() {
 }
 
 type EstadoAviso = {
-  configurado: boolean; contacto: string | null; plantilla: { estado: string; categoria: string; cuerpo: string | null } | null; texto: { cuerpo: string; pie: string; botonEnlace: string; botonContacto: string };
+  configurado: boolean; waba: boolean; contacto: string | null; plantilla: { estado: string; categoria: string; cuerpo: string | null } | null; texto: { cuerpo: string; pie: string; botonEnlace: string; botonContacto: string };
   total: number; enviados: number; fallidos: number; pendientes: number;
 };
 const ESTADO_PLANTILLA: Record<string, string> = { APPROVED: 'aprobada', PENDING: 'en revisión', REJECTED: 'rechazada', PAUSED: 'pausada', DISABLED: 'desactivada' };
@@ -168,17 +168,29 @@ function AvisoWhatsApp() {
   const [tanda, setTanda] = useState(200);
   const [prueba, setPrueba] = useState('');
   const [contacto, setContacto] = useState('');
+  const [waba, setWaba] = useState('');
   const [preguntar, setPreguntar] = useState(false);
   const cargar = () => api<EstadoAviso>('/api/whatsapp/aviso').then(setEst).catch(() => setEst(null));
   useEffect(() => { cargar(); }, []);
   if (!est || !est.configurado || !est.total) return null;
   const aprobada = est.plantilla?.estado === 'APPROVED';
+  // Sin la cuenta de Meta no se puede revisar la plantilla: se deja enviar igual (la prueba dice si está aprobada).
+  const puedeEnviar = aprobada || !est.waba;
 
   async function crear() {
     setOcupado('plantilla');
     try {
       await api('/api/whatsapp/aviso/plantilla', { method: 'POST' });
       toast('Plantilla enviada a revisión de Meta');
+      await cargar();
+    } catch (e) { toast((e as Error).message); } finally { setOcupado(''); }
+  }
+  async function guardarWaba() {
+    setOcupado('waba');
+    try {
+      await api('/api/whatsapp/aviso/waba', { method: 'POST', json: { waba } });
+      toast('Cuenta guardada');
+      setWaba('');
       await cargar();
     } catch (e) { toast((e as Error).message); } finally { setOcupado(''); }
   }
@@ -222,7 +234,7 @@ function AvisoWhatsApp() {
           {est.fallidos ? ` · ${est.fallidos} no se pudieron enviar` : ''}
         </small>
         <small>
-          Plantilla: {est.plantilla ? `${ESTADO_PLANTILLA[est.plantilla.estado] ?? est.plantilla.estado}, ${CATEGORIA[est.plantilla.categoria] ?? est.plantilla.categoria}` : 'sin dar de alta'}
+          Plantilla: {est.plantilla ? `${ESTADO_PLANTILLA[est.plantilla.estado] ?? est.plantilla.estado}, ${CATEGORIA[est.plantilla.categoria] ?? est.plantilla.categoria}` : est.waba ? 'sin dar de alta' : 'no se pudo revisar en Meta'}
         </small>
       </span>
       <details>
@@ -236,10 +248,19 @@ function AvisoWhatsApp() {
         </label>
         <button type="button" class="btn tonal tocable" disabled={!!ocupado || contacto.length !== 10} onClick={guardarContacto}>{ocupado === 'contacto' ? 'Guardando…' : 'Guardar'}</button>
       </div>
-      {!est.plantilla && (
+      {!est.waba && (
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+          <label class="campo" style="flex:1;min-width:160px">
+            <span>ID de la cuenta de WhatsApp Business (para ver la plantilla)</span>
+            <input inputMode="numeric" autocomplete="off" value={waba} onInput={(e) => setWaba(e.currentTarget.value.replace(/\D/g, ''))} />
+          </label>
+          <button type="button" class="btn tonal tocable" disabled={!!ocupado || waba.length < 6} onClick={guardarWaba}>{ocupado === 'waba' ? 'Guardando…' : 'Guardar'}</button>
+        </div>
+      )}
+      {est.waba && !est.plantilla && (
         <button type="button" class="btn tonal tocable" disabled={!!ocupado} onClick={crear}>{ocupado === 'plantilla' ? 'Un momento…' : 'Dar de alta la plantilla'}</button>
       )}
-      {aprobada && (
+      {puedeEnviar && (
         <>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
             <label class="campo" style="flex:1;min-width:160px">

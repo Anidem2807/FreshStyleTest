@@ -212,7 +212,11 @@ async function graphGet(env: Env, ruta: string) {
 }
 
 /** La cuenta de WhatsApp Business (WABA) que tiene el número configurado en el Worker. */
+// Si el token no deja ver sus cuentas (pasa con tokens de usuario del sistema), el admin guarda el ID en Equipo.
+const WABA = 'whatsapp_waba';
 async function wabaDelNumero(env: Env): Promise<string | null> {
+  const { data } = await supabaseAdmin(env).from('ajustes').select('valor').eq('clave', WABA).maybeSingle();
+  if (typeof data?.valor === 'string' && data.valor) return data.valor;
   const dbg = await graphGet(env, `debug_token?input_token=${encodeURIComponent(env.WHATSAPP_TOKEN!)}`);
   const ids = new Set<string>();
   for (const sc of (dbg.j.data?.granular_scopes ?? []) as { scope: string; target_ids?: string[] }[])
@@ -261,15 +265,24 @@ whatsapp.get('/whatsapp/aviso', requiere('admin'), async (c) => {
   const env = c.env;
   const conteo = await conteoAviso(env);
   let plantilla: { estado: string; categoria: string; cuerpo: string | null } | null = null;
+  let waba: string | null = null;
   if (waConfigurado(env)) {
-    const waba = await wabaDelNumero(env);
+    waba = await wabaDelNumero(env).catch(() => null);
     if (waba) {
       const r = await graphGet(env, `${waba}/message_templates?name=${PLANTILLAS.avisoEnlace}&fields=name,status,category,language,components`);
       const t = (r.j.data ?? []).find((x: { name: string; language: string }) => x.name === PLANTILLAS.avisoEnlace && x.language === IDIOMA);
       if (t) plantilla = { estado: t.status, categoria: t.category, cuerpo: (t.components ?? []).find((x: { type: string }) => x.type === 'BODY')?.text ?? null };
     }
   }
-  return c.json({ configurado: waConfigurado(env), plantilla, texto: AVISO_ENLACE, contacto: await leerContacto(env), ...conteo });
+  return c.json({ configurado: waConfigurado(env), waba: Boolean(waba), plantilla, texto: AVISO_ENLACE, contacto: await leerContacto(env), ...conteo });
+});
+
+whatsapp.post('/whatsapp/aviso/waba', requiere('admin'), async (c) => {
+  const b = await c.req.json<{ waba?: string }>().catch(() => ({}) as { waba?: string });
+  const id = String(b.waba ?? '').trim();
+  if (!/^\d{6,20}$/.test(id)) return c.json({ error: 'Escribe el ID de la cuenta: solo números.' }, 400);
+  await supabaseAdmin(c.env).from('ajustes').upsert({ clave: WABA, valor: id, actualizado: new Date().toISOString() });
+  return c.json({ ok: true });
 });
 
 whatsapp.post('/whatsapp/aviso/plantilla', requiere('admin'), async (c) => {
