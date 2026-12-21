@@ -40,12 +40,13 @@ export function TarjetaCita({ c, equipo, zona, abrir }: { c: Cita; equipo: Miemb
   const m = equipo?.find((x) => x.id === c.miembro_id);
   return (
     <button class={`cita tocable ${c.estado}`} onClick={abrir}>
-      <span class="barra" style={{ background: m?.color ?? 'var(--acento)' }} />
       <span class="h">{hora(c.inicio, zona)}</span>
       <span class="crece">
         <b>{c.cliente}</b>
-        <br />
-        <small class="tenue">{c.servicio}{m ? ` · ${corto(m.nombre)}` : ''}{c.origen === 'en_linea' ? ' · en línea' : ''}</small>
+        <small class="tenue cita-detalle">
+          {m && <span class="cita-quien"><i style={{ background: m.color }} aria-hidden="true" />{corto(m.nombre)}</span>}
+          <span>{c.servicio}{c.origen === 'en_linea' ? ' · en línea' : ''}</span>
+        </small>
       </span>
       <span class={`etiqueta e-${c.estado}`}>{ETIQUETA_ESTADO[c.estado]}</span>
     </button>

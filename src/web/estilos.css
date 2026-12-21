@@ -706,3 +706,46 @@ dialog { background: var(--superficie); }
 .planes-portada .plan .boton { align-self: end; }
 @media (max-width: 759px) { .plan-sello:empty, .plan-extra:empty { display: none; } .planes-portada .tarjeta.plan { grid-row: auto; grid-template-rows: none; } }
 .planes-portada .plan ul { align-content: start; }
+
+/* ---------- Pasada de diseño (Impeccable, 21 dic 2026): mismos colores y estilo, detalles pulidos ---------- */
+/* Superficies del navegador con la paleta del negocio */
+::selection { background: color-mix(in oklab, var(--primario) 18%, transparent); color: var(--texto); }
+html { scrollbar-color: color-mix(in oklab, var(--texto) 22%, transparent) transparent; }
+input, textarea { caret-color: var(--primario); }
+a { text-underline-offset: 3px; }
+/* Citas en lista: sin barra de lado; quién atiende va con su punto de color */
+.cita { align-items: flex-start; }
+.cita .h { padding-top: 1px; }
+.cita b { display: block; font-weight: 600; }
+.cita-detalle { display: block; margin-top: 2px; line-height: 1.4; }
+.cita-quien { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; color: var(--texto); }
+.cita-quien i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.cita .h { white-space: nowrap; }
+/* Agenda por horas: tinte completo con borde del color del profesional, sin franja lateral */
+.ra-cita { box-shadow: none; border: 1px solid color-mix(in oklab, var(--c) 38%, transparent); }
+.ra-cita.pendiente { box-shadow: none; border-style: dashed; border-color: color-mix(in oklab, var(--c) 60%, transparent); }
+.ra-cita.arrastrando { box-shadow: 0 8px 24px rgb(40 28 18 / .25); }
+/* Selects con la misma flecha en toda la app */
+select { appearance: none; padding-right: 40px !important; background-image: linear-gradient(45deg, transparent 50%, var(--texto-2) 50%), linear-gradient(135deg, var(--texto-2) 50%, transparent 50%); background-position: calc(100% - 20px) 52%, calc(100% - 15px) 52%; background-size: 5px 5px; background-repeat: no-repeat; }
+/* Barra inferior: iconos a tamaño de lectura */
+.nav .icono { font-size: 24px; }
+/* Encabezado del panel: más lugar para el nombre del negocio en celular */
+@media (max-width: 600px) { .barra-sup { gap: 4px; padding-inline: 12px; } .barra-sup .marca { margin-right: 4px; font-size: 1.05rem; } }
+/* Finanzas: botones de registro del tamaño de su texto en pantallas grandes */
+@media (min-width: 760px) { .acciones-fin { flex: none; width: min(440px, 100%); } }
+@media (max-width: 759px) { .acciones-fin { flex: 1 1 100%; } }
+.barra-grafica { height: 6px; border-radius: 3px; }
+/* Agenda en compu: la tira de días no se estira a todo lo ancho */
+@media (min-width: 900px) { .semana-nav { max-width: 720px; } }
+/* Reserva en compu: el pie del lado izquierdo alineado con el resto */
+@media (min-width: 900px) { .reserva-lado .centro { text-align: left; } }
+/* Barra fija del registro: se funde con el fondo real de la página */
+.pegajoso-abajo { background: linear-gradient(transparent, var(--superficie) 30%); }
+/* Estado "simulado" en gris neutro, dentro de la paleta */
+.e-simulado::before { background: var(--acento); }
+/* Cinta de demostración en una sola línea en celular */
+.cinta-demo { line-height: 1.35; padding-block: 7px; }
+/* Texto chico en bloque: interlineado propio, no el del cuerpo */
+.opcion small, .item small, .tarjeta small { line-height: 1.45; }
+.opcion small { display: block; margin-top: 4px; }
+li, small, .sub { text-wrap: pretty; }

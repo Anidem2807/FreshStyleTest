@@ -24,7 +24,7 @@ function CintaDemo({ expira }: { expira: string }) {
   const min = Math.max(0, Math.round(resta / 60000));
   return (
     <div class="cinta-demo" role="status">
-      Demostración · se borra en {min} min · nada se envía de verdad: revisa la <a href="/panel/avisos">Bandeja de avisos</a> · <a href="/registro">Crear mi negocio</a>
+      <span class="solo-movil">Demo</span><span class="solo-escritorio">Demostración</span> · se borra en {min} min<span class="solo-escritorio"> · nada se envía de verdad: revisa la</span> · <a href="/panel/avisos"><span class="solo-movil">Avisos</span><span class="solo-escritorio">Bandeja de avisos</span></a> · <a href="/registro">Crear mi negocio</a>
     </div>
   );
 }
