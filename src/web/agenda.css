@@ -187,6 +187,17 @@ label.btn.deshabilitado { opacity: 0.6; pointer-events: none; }
 .celda.lleno b { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--on-surface-variant); }
 .celda:has(input:checked) { background: var(--primary); color: var(--on-primary); }
 .celda:has(input:checked) small { color: inherit; }
+/* Tira de días de la reserva: mismos días que la agenda del panel, con los horarios que quedan. */
+.elegir-dia-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.elegir-dia-cab h2 { margin: 0; font: 600 1rem/1.5rem Inter, sans-serif; }
+.elegir-dia-cab .btn { color: var(--primary); padding-inline: 12px; margin-inline-end: -12px; }
+.dias-reserva { align-items: center; }
+.dia .quedan { font: 500 0.6875rem/1 Inter, sans-serif; min-height: 0.6875rem; color: var(--on-surface-variant); }
+.dia:has(input:checked) :is(.quedan, .marca-precio) { color: inherit; }
+.dia-elegido { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin: 4px -8px 12px; text-align: center; }
+.dia-elegido h2 { margin: 0; }
+.dia-elegido .icon-btn:disabled { opacity: 0.38; }
+.voltear { transform: scaleX(-1); }
 .leyenda-cal { margin: 0; font-size: 0.8125rem; }
 /* Con quién: elegir barbero o "el primero con lugar" (solo con más de un barbero). */
 .con-quien { display: grid; gap: 8px; margin-bottom: 20px; }
@@ -431,8 +442,7 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
 .precios-dia { display: grid; gap: 12px; padding: 12px 0 0; border-top: 1px solid var(--outline-variant); }
 .precios-dia .campo span small { font-weight: 400; }
 .precio-especial { display: inline-flex; align-items: center; gap: 6px; }
-.celda:has(.marca-precio) { position: relative; }
-.celda .marca-precio { position: absolute; top: 4px; right: 6px; font-size: .625rem; font-weight: 700; color: var(--tertiary); }
+:is(.celda, .dia) .marca-precio { position: absolute; top: 4px; right: 6px; font-size: .625rem; font-weight: 700; color: var(--tertiary); }
 
 /* Avisos al celular de citas nuevas */
 .invitar-avisos { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 4px 12px; margin: 0 0 12px; padding: 10px 8px 10px 14px; }
