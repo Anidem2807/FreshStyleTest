@@ -1,4 +1,5 @@
 export type Rol = 'admin' | 'barbero' | 'vendedor';
+export const NOMBRE_ROL: Record<Rol, string> = { admin: 'Administrador', barbero: 'Barbero', vendedor: 'Vendedor' };
 
 export interface Perfil {
   id: string;

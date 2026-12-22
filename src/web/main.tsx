@@ -16,6 +16,7 @@ import { activarPistasDeDesborde } from './components/desborde';
 import { Inicio } from './pages/Inicio';
 import { Entrar } from './pages/Entrar';
 import { Equipo } from './pages/Equipo';
+import { Cuenta } from './pages/Cuenta';
 import { Usuarios } from './pages/Usuarios';
 import { CatalogoAdmin } from './pages/CatalogoAdmin';
 import { Reservar } from './agenda/Reservar';
@@ -93,6 +94,7 @@ function Protegida({ roles, permiso, children }: { roles?: Rol[]; permiso?: stri
 const equipo = (roles: Rol[] | undefined, el: () => preact.JSX.Element) => () => <Protegida roles={roles}>{el()}</Protegida>;
 
 const REquipo = equipo(undefined, () => <Equipo />);
+const RCuenta = equipo(undefined, () => <Cuenta />);
 const RVender = equipo(['vendedor'], () => <Vender />);
 const RVentas = equipo(['vendedor'], () => <Ventas />);
 const RUsuarios = equipo(['admin'], () => <Usuarios />);
@@ -115,6 +117,7 @@ function App() {
         <Route path="/cita/:token" component={Cita} />
         <Route path="/entrar" component={Entrar} />
         <Route path="/equipo" component={REquipo} />
+        <Route path="/equipo/cuenta" component={RCuenta} />
         <Route path="/equipo/vender" component={RVender} />
         <Route path="/equipo/ventas" component={RVentas} />
         <Route path="/equipo/usuarios" component={RUsuarios} />

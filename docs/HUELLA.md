@@ -15,7 +15,7 @@ Supabase marca esta función como experimental. Si se apaga en su panel, el bot�
 
 ## Uso
 
-- **Activar**: entrar con contraseña → menú del equipo (abajo de Módulos) → *Entrar con huella o Face ID* → *Activar en este dispositivo*. Se hace una vez por dispositivo.
+- **Activar**: entrar con contraseña → *Mi cuenta* (abajo de Módulos) → *Entrar con huella o Face ID* → *Activar en este dispositivo*. Se hace una vez por dispositivo.
 - **Entrar**: en `/entrar`, tocar *Entrar con huella o Face ID*.
 - **Celular perdido**: entrar desde otro dispositivo y tocar *Quitar*. Eso impide volver a entrar con esa huella, pero no
   cierra una sesión que ya estuviera abierta en ese celular; tocar *Salir* cierra la sesión en todos los dispositivos.

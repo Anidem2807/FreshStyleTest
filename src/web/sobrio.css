@@ -208,6 +208,24 @@ dialog.hoja { background: var(--surface); border-top: 1px solid var(--borde); }
 .grupo-edicion .segmentado button[disabled] { opacity: 0.45; pointer-events: none; }
 .btn.peligro-texto { color: var(--error); justify-content: center; }
 
+/* ---------- Mi cuenta ---------- */
+.contenido.cuenta { max-width: 552px; }
+.cuenta-quien { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+.cuenta-quien .lead { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: var(--shape-full); background: var(--surface-container-highest); color: var(--on-surface); }
+.cuenta-quien .txt { min-width: 0; }
+.cuenta-quien .txt b, .cuenta-quien .txt small { display: block; overflow-wrap: anywhere; }
+.cuenta-quien .txt b { font-weight: 600; }
+.cuenta-quien .txt small { color: var(--on-surface-variant); font-size: 0.875rem; }
+.cuenta-clave { padding-top: 20px; border-top: 1px solid var(--borde); }
+.cuenta-clave h2, .cuenta .nota { margin: 0; }
+.cuenta .nota { font-size: 0.8125rem; }
+.cuenta .nota a { color: var(--primary); }
+.cuenta-ver { justify-self: start; margin-inline-start: -12px; padding-inline: 12px; }
+.cuenta-ver[aria-pressed='true'] { background: var(--surface-container-high); }
+.cuenta-listo { margin: 0; font-weight: 500; }
+.cuenta-listo:empty { display: none; }
+.cuenta-salir { display: grid; gap: 8px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--borde); text-align: center; }
+
 /* ---------- Pasada de pulido (Impeccable, 21 dic 2026) ---------- */
 /* Superficies del navegador con la paleta: selección, cursor, controles nativos y barras de desplazamiento. */
 ::selection { background: color-mix(in srgb, var(--primary) 32%, transparent); color: var(--on-surface); }
