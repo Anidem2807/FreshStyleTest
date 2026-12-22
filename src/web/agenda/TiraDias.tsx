@@ -24,7 +24,7 @@ export function TiraDias({ dias, dia, onDia, onMes }: Props & { onMes: () => voi
           <Fragment key={d.dia}>
             {i > 0 && d.dia.endsWith('-01') && <span class="mes-dias" aria-hidden="true">{capital(mesCorto(d.dia))}</span>}
             <label class={`dia opcion tocable ${i === 0 ? 'hoy' : ''} ${d.lleno ? 'lleno' : ''}`}>
-              <input type="radio" name="dia" value={d.dia} disabled={!sePuedeElegir(d)} checked={dia === d.dia} onChange={() => onDia(d.dia)}
+              <input type="radio" name="dia-tira" value={d.dia} disabled={!sePuedeElegir(d)} checked={dia === d.dia} onChange={() => onDia(d.dia)}
                 aria-label={`${diaLargo(d.dia)}${d.libres ? `, ${d.libres} ${d.libres === 1 ? 'horario' : 'horarios'}` : d.lleno ? ', lleno, lista de espera' : ', sin lugar'}${d.precio !== undefined ? `, precio especial ${dinero(d.precio)}` : ''}`} />
               {d.precio !== undefined && sePuedeElegir(d) && <span class="marca-precio" aria-hidden="true">$</span>}
               <small>{i === 0 ? 'Hoy' : diaCorto(d.dia)}</small>

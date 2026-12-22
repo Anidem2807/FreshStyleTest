@@ -26,12 +26,9 @@ export const diaLargoDe = (iso: string) => capital(fLargo.format(new Date(iso)))
 export interface DiaReserva { dia: string; libres: number; lleno?: boolean; precio?: number }
 export const sePuedeElegir = (d: DiaReserva) => d.libres > 0 || !!d.lleno;
 
-/** Día con el que abre la reserva: el que ya estaba elegido, el que pide el enlace, el primero con lugar o el primero con lista de espera. */
+/** Día que sigue elegido al cargar: el que ya estaba, si todavía se puede, o el que pide el enlace del correo. Si no, lo escoge el cliente. */
 export function diaInicial(dias: DiaReserva[], elegido = '', pedido = '') {
-  return (dias.find((d) => d.dia === elegido && sePuedeElegir(d))
-    ?? dias.find((d) => d.dia === pedido && d.libres > 0)
-    ?? dias.find((d) => d.libres > 0)
-    ?? dias.find(sePuedeElegir))?.dia ?? '';
+  return (dias.find((d) => d.dia === elegido && sePuedeElegir(d)) ?? dias.find((d) => d.dia === pedido && d.libres > 0))?.dia ?? '';
 }
 
 /** Días a los lados del elegido, saltando los cerrados y los que ya no tienen lugar ni lista de espera. */
