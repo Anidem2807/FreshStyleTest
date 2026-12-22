@@ -4,6 +4,7 @@ import { Barra } from '../components/Barra';
 import { Icono } from '../components/Icono';
 import { Compartir } from '../components/Compartir';
 import { Tablero } from './Tablero';
+import { HuellaAcceso } from '../components/HuellaAcceso';
 import { TemaToggle } from '../components/Tema';
 import { Confirmar } from '../components/Hoja';
 import { toast } from '../components/toast';
@@ -65,6 +66,7 @@ export function Equipo() {
           <span><b>QR para el tianguis</b><small>Portada, catálogo de perfumes o reservas, para escanear, copiar o imprimir</small></span>
           <Icono n="siguiente" />
         </button>
+        <HuellaAcceso />
         {p.rol === 'admin' && <AltaWhatsApp />}
         {p.rol === 'admin' && <ConectarWhatsApp />}
         {p.rol === 'admin' && <AvisoWhatsApp />}
