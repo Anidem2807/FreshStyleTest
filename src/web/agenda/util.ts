@@ -22,6 +22,25 @@ export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const diaLargo = (dia: string) => capital(fLargo.format(mediodia(dia)));
 export const diaLargoDe = (iso: string) => capital(fLargo.format(new Date(iso)));
 
+/** Día de la reserva en línea: cuántos horarios quedan y, si está lleno, si hay lista de espera. */
+export interface DiaReserva { dia: string; libres: number; lleno?: boolean; precio?: number }
+export const sePuedeElegir = (d: DiaReserva) => d.libres > 0 || !!d.lleno;
+
+/** Día con el que abre la reserva: el que ya estaba elegido, el que pide el enlace, el primero con lugar o el primero con lista de espera. */
+export function diaInicial(dias: DiaReserva[], elegido = '', pedido = '') {
+  return (dias.find((d) => d.dia === elegido && sePuedeElegir(d))
+    ?? dias.find((d) => d.dia === pedido && d.libres > 0)
+    ?? dias.find((d) => d.libres > 0)
+    ?? dias.find(sePuedeElegir))?.dia ?? '';
+}
+
+/** Días a los lados del elegido, saltando los cerrados y los que ya no tienen lugar ni lista de espera. */
+export function diasVecinos(dias: DiaReserva[], dia: string) {
+  const l = dias.filter(sePuedeElegir).map((d) => d.dia);
+  const i = l.indexOf(dia);
+  return i < 0 ? {} : { anterior: l[i - 1] as string | undefined, siguiente: l[i + 1] as string | undefined };
+}
+
 /** "2027-01-04" + "14:30" → instante ISO. */
 export const instante = (dia: string, hhmm: string) => new Date(Date.parse(inicioDelDia(dia, ZONA)) + aMinutos(hhmm) * 60000).toISOString();
 

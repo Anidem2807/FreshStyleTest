@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { api, perfil } from '../api';
 import { Barra, Cargando } from '../components/Barra';
 import { Confirmar, Hoja } from '../components/Hoja';
-import { useDeslizar } from '../components/deslizar';
+import { useDeslizar, useSeguirDia } from '../components/deslizar';
 import { Icono } from '../components/Icono';
 import { toast } from '../components/toast';
 import { dinero } from '../formato';
@@ -162,17 +162,8 @@ export function AgendaPanel() {
     anterior: dia === hoy ? undefined : () => setDia(sumarDias(dia, -1)),
     siguiente: dia === dias[dias.length - 1] ? undefined : () => setDia(sumarDias(dia, 1)),
   });
-  // La tira de días sigue al día elegido cuando queda fuera de la vista (se ve también el día anterior).
   const tira = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const t = tira.current;
-    const el = t?.querySelector<HTMLElement>('.dia:has(input:checked)');
-    if (!t || !el || !t.clientWidth) return;
-    const caja = t.getBoundingClientRect();
-    const d = el.getBoundingClientRect();
-    if (d.left >= caja.left && d.right <= caja.right) return;
-    t.scrollTo({ left: t.scrollLeft + d.left - caja.left - d.width - 24, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-  }, [dia, vista]);
+  useSeguirDia(tira, [dia, vista]);
   const agendarEn = (iso: string) => { setHoraNueva(hora24(iso)); setNuevo('cita'); };
 
   async function estado(c: CitaPanel, e: string) {

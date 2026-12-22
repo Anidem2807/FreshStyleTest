@@ -8,6 +8,8 @@ import type { RefObject } from 'preact';
 /** Franja pegada a la orilla que se deja libre: ahí viven los gestos de regresar de iPhone y Android. */
 const ORILLA = 24;
 const INICIO = 10;
+/** Ancho del desvanecido de la tira (--fade-size). */
+const BORDE = 48;
 
 /** ¿Alcanza el gesto? Cuenta la distancia (un cuarto del ancho) o un movimiento corto pero rápido. */
 export function alcanza(distancia: number, ms: number, tamano: number) {
@@ -15,6 +17,19 @@ export function alcanza(distancia: number, ms: number, tamano: number) {
 }
 
 const sinMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** La tira de días sigue al día elegido cuando queda fuera de la vista o bajo el borde desvanecido (se ve también el día anterior). */
+export function useSeguirDia(ref: RefObject<HTMLElement>, cambios: unknown[]) {
+  useEffect(() => {
+    const t = ref.current;
+    const el = t?.querySelector<HTMLElement>('.dia:has(input:checked)');
+    if (!t || !el || !t.clientWidth) return;
+    const caja = t.getBoundingClientRect();
+    const d = el.getBoundingClientRect();
+    if (d.left >= caja.left + BORDE && d.right <= caja.right - BORDE) return;
+    t.scrollTo({ left: t.scrollLeft + d.left - caja.left - d.width - 24, behavior: sinMovimiento() ? 'instant' : 'smooth' });
+  }, cambios);
+}
 
 /** Sin `anterior` o `siguiente` no hay a dónde ir: el contenido cede un poco y regresa. */
 export function useDeslizar(ref: RefObject<HTMLElement>, acciones: { anterior?: () => void; siguiente?: () => void }) {

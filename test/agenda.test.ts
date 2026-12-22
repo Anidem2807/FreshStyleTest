@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { diaInicial, diasVecinos } from '../src/web/agenda/util';
 import { espaciosLibres, turnosLibres, horarioDeFecha, horariosLibres, separacionTurnos, sumarDias, diaSemana, turnosDeFecha } from '../src/shared/agenda';
 
 // 2027-01-04 es lunes. México: UTC−6 todo el año.
@@ -159,5 +160,29 @@ describe('turnos libres de 45 min', () => {
   it('hoy no muestra turnos que ya empezaron', () => {
     const l = turnosLibres({ dia: LUNES, horario: H, ahora: new Date(`${LUNES}T17:40:00-06:00`), turnos });
     expect(ver(l)).toEqual(['18:15']);
+  });
+});
+
+describe('día de la reserva en línea', () => {
+  const dias = [
+    { dia: '2026-12-22', libres: 0 },
+    { dia: '2026-12-23', libres: 0, lleno: true },
+    { dia: '2026-12-24', libres: 3 },
+    { dia: '2026-12-25', libres: 0 },
+    { dia: '2026-12-26', libres: 5 },
+  ];
+  it('abre en el primer día con lugar', () => expect(diaInicial(dias)).toBe('2026-12-24'));
+  it('respeta el día del enlace y el que ya estaba elegido', () => {
+    expect(diaInicial(dias, '', '2026-12-26')).toBe('2026-12-26');
+    expect(diaInicial(dias, '2026-12-23', '2026-12-26')).toBe('2026-12-23');
+  });
+  it('cambia de día si el elegido ya no se puede', () => expect(diaInicial(dias, '2026-12-25')).toBe('2026-12-24'));
+  it('sin lugares ofrece la lista de espera, y sin nada no elige', () => {
+    expect(diaInicial(dias.slice(0, 2))).toBe('2026-12-23');
+    expect(diaInicial(dias.slice(0, 1))).toBe('');
+  });
+  it('al deslizar salta los días sin lugar', () => {
+    expect(diasVecinos(dias, '2026-12-24')).toEqual({ anterior: '2026-12-23', siguiente: '2026-12-26' });
+    expect(diasVecinos(dias, '2026-12-26').siguiente).toBeUndefined();
   });
 });
