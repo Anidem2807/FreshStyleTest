@@ -12,18 +12,17 @@ import { vibrar } from '../components/ripple';
 import { dinero } from '../formato';
 import type { Servicio } from '../../shared/tipos';
 import { normalizarTelefono } from '../../shared/telefono';
-import { diaSemana } from '../../shared/agenda';
+import { CalendarioDias } from './CalendarioDias';
 import { TiraDias, ZonaDia } from './TiraDias';
-import { capital, diaCorto, diaInicial, diaLargo, duracionTxt, horaCita, horaDe, numDia } from './util';
+import { capital, diaCorto, diaInicial, diaLargo, duracionTxt, horaCita, horaDe, numDia, sePuedeElegir } from './util';
 import type { DiaReserva } from './util';
 
-// Reserva pública por páginas: servicio → día y hora → tus datos. Sin cuenta.
+// Reserva pública por páginas: servicio → día (calendario) → hora → tus datos. Sin cuenta.
 // Cada paso es una entrada del historial (el gesto de regresar del teléfono vuelve al paso anterior).
 interface Foto { id: string; imagen: string; servicio_id: string | null; descripcion: string }
-type Paso = 1 | 2 | 3;
+type Paso = 1 | 2 | 3 | 4;
 const FRANJA_ICONO: Record<string, string> = { Mañana: 'manana', Tarde: 'tarde', Noche: 'noche' };
-const TITULOS = ['Elige el servicio', 'Elige día y hora', 'Tus datos'];
-const SEMANA_CORTA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const TITULOS = ['Elige el servicio', 'Elige el día', 'Elige la hora', 'Tus datos'];
 
 interface BarberoOpcion { id: string; nombre: string }
 const primerNombre = (n: string) => n.trim().split(/\s+/)[0] || n;
@@ -73,8 +72,8 @@ export function Reservar() {
   const diaPedido = useRef(query.dia);
 
   // El paso sale de la URL, pero nunca se salta uno sin completar.
-  const pedido = Math.min(3, Math.max(1, Number(query.paso) || 1)) as Paso;
-  const paso: Paso = !servicio ? 1 : pedido >= 3 && (!dia || !inicio) ? 2 : pedido;
+  const pedido = Math.min(4, Math.max(1, Number(query.paso) || 1)) as Paso;
+  const paso: Paso = !servicio ? 1 : pedido >= 3 && !dia ? 2 : pedido >= 4 && !inicio ? 3 : pedido;
 
   const ir = (n: Paso, conBarbero = barbero) => {
     const q = new URLSearchParams({ ...(query.servicio ? { servicio: query.servicio } : {}), ...(conBarbero ? { barbero: conBarbero } : {}), paso: String(n) });
@@ -113,7 +112,11 @@ export function Reservar() {
         if (barbero && !lista.some((b) => b.id === barbero)) return ir(2, '');
         setCerrada(!lista.length);
         setDias(r.dias);
-        setDia((d) => diaInicial(r.dias, d, diaPedido.current));
+        const inicial = diaInicial(r.dias, dia, diaPedido.current);
+        // Con el día del correo se pasa directo a la hora (una sola vez).
+        if (!dia && inicial) route(`/reservar?servicio=${servicio.id}${barbero ? `&barbero=${barbero}` : ''}&paso=3`, true);
+        diaPedido.current = '';
+        setDia(inicial);
       })
       .catch((e) => toast(e.message));
     return () => { vigente = false; };
@@ -164,17 +167,6 @@ export function Reservar() {
     return g.filter(([, l]) => l.length);
   }, [horas]);
 
-  // Calendario por mes, semanas de lunes a domingo.
-  const meses = useMemo(() => {
-    const m = new Map<string, (DiaReserva | null)[]>();
-    for (const d of dias ?? []) {
-      const k = d.dia.slice(0, 7);
-      if (!m.has(k)) m.set(k, Array.from({ length: (diaSemana(d.dia) + 6) % 7 }, () => null));
-      m.get(k)!.push(d);
-    }
-    return [...m.entries()];
-  }, [dias]);
-
   // Fotos del servicio elegido primero.
   const trabajos = useMemo(
     () => (servicio ? [...fotos].sort((a, z) => Number(z.servicio_id === servicio.id) - Number(a.servicio_id === servicio.id)) : fotos),
@@ -209,7 +201,7 @@ export function Reservar() {
     } catch (err) {
       toast((err as Error).message);
       // Si alguien ganó el horario, regresa a elegir hora con la lista al día.
-      if ((err as { status?: number }).status === 409) { setRecarga((n) => n + 1); ir(2); }
+      if ((err as { status?: number }).status === 409) { setRecarga((n) => n + 1); ir(3); }
     } finally {
       setEnviando(false);
     }
@@ -258,11 +250,11 @@ export function Reservar() {
         <button type="button" class="icon-btn tocable" aria-label="Compartir enlace para reservar" onClick={() => setQr(true)}><Icono n="compartir" /></button>
       </Barra>
       <Compartir abierta={qr} onCerrar={() => setQr(false)} inicial="reservar" />
-      <div class="progreso-pasos" role="progressbar" aria-label="Avance de la reserva" aria-valuemin={1} aria-valuemax={3} aria-valuenow={paso}>
-        <span style={`width:${(paso / 3) * 100}%`} />
+      <div class="progreso-pasos" role="progressbar" aria-label="Avance de la reserva" aria-valuemin={1} aria-valuemax={4} aria-valuenow={paso}>
+        <span style={`width:${paso * 25}%`} />
       </div>
       <div class="contenido paso-reserva con-deslizar">
-        <p class={paso === 1 ? 'sr' : 'paso-de'}>Paso {paso} de 3</p>
+        <p class={paso === 1 ? 'sr' : 'paso-de'}>Paso {paso} de 4</p>
         <h1 class={paso === 1 ? 'sr' : 'title-l'} style="margin:0 0 16px" tabIndex={-1}>{TITULOS[paso - 1]}</h1>
         {error && <p class="aviso error">{error}</p>}
 
@@ -274,8 +266,8 @@ export function Reservar() {
                 <Icono n="clientes" />{nombreBarbero ? primerNombre(nombreBarbero) : 'Cualquiera'}
               </button>
             )}
-            {paso > 2 && dia && <button type="button" class="chip tocable" onClick={() => ir(2)} aria-label={`Día: ${diaLargo(dia)}. Cambiar`}><Icono n="calendario" />{capital(diaCorto(dia))} {numDia(dia)}</button>}
-            {paso > 2 && inicio && <button type="button" class="chip tocable" onClick={() => ir(2)} aria-label={`Hora: ${horaCita(inicio)}. Cambiar`}><Icono n="reloj" />{horaCita(inicio)}</button>}
+            {paso > 3 && dia && <button type="button" class="chip tocable" onClick={() => ir(2)} aria-label={`Día: ${diaLargo(dia)}. Cambiar`}><Icono n="calendario" />{capital(diaCorto(dia))} {numDia(dia)}</button>}
+            {paso > 3 && inicio && <button type="button" class="chip tocable" onClick={() => ir(3)} aria-label={`Hora: ${horaCita(inicio)}. Cambiar`}><Icono n="reloj" />{horaCita(inicio)}</button>}
           </div>
         )}
 
@@ -298,8 +290,16 @@ export function Reservar() {
                 </div>
               </section>
             )}
+            {!dias && <div class="calendario">{Array.from({ length: 21 }, (_, i) => <div key={i} class="esqueleto" style="aspect-ratio:1" />)}</div>}
+            {dias && !cerrada && <CalendarioDias dias={dias} dia={dia} nombre="dia" onDia={(d) => { setDia(d); ir(3); }} />}
+            {dias && !dias.some(sePuedeElegir) && !cerrada && <p class="vacio">No hay lugares en los próximos {dias.length} días.</p>}
+          </>
+        )}
+
+        {paso === 3 && (
+          <>
             {!dias && <div class="dias" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <div key={i} class="dia esqueleto" />)}</div>}
-            {dias && !cerrada && dia && (
+            {dias && dia && (
               <>
                 <TiraDias dias={dias} dia={dia} onDia={setDia} onMes={() => setVerMes(true)} />
                 <ZonaDia dias={dias} dia={dia} onDia={setDia} detalle={horas?.length ? `${horas.length} ${horas.length === 1 ? 'horario' : 'horarios'}` : ''}>
@@ -328,7 +328,7 @@ export function Reservar() {
                         <div class="horas" role="radiogroup" aria-label={nombre}>
                           {lista.map((h) => (
                             <label key={h} class="hora opcion tocable">
-                              <input type="radio" name="hora" value={h} checked={inicio === h} onClick={() => { setInicio(h); ir(3); }} />
+                              <input type="radio" name="hora" value={h} checked={inicio === h} onClick={() => { setInicio(h); ir(4); }} />
                               {horaCita(h)}
                             </label>
                           ))}
@@ -339,11 +339,10 @@ export function Reservar() {
                 </ZonaDia>
               </>
             )}
-            {dias && !dia && !cerrada && <p class="vacio">No hay lugares en los próximos {dias.length} días.</p>}
           </>
         )}
 
-        {paso === 3 && servicio && (
+        {paso === 4 && servicio && (
           <form class="form" id="reserva" onSubmit={reservar}>
             <div class="boleto">
               <span class="title-m">{diaLargo(dia)}</span>
@@ -367,7 +366,7 @@ export function Reservar() {
         )}
       </div>
 
-      {paso === 3 && servicio && (
+      {paso === 4 && servicio && (
         <div class="resumen-cita">
           <div class="txt">
             <b>{capital(diaCorto(dia))} {numDia(dia)} · {horaCita(inicio)}</b>
@@ -380,27 +379,7 @@ export function Reservar() {
       )}
 
       <Hoja abierta={verMes} onCerrar={() => setVerMes(false)} titulo="Elige el día">
-        {dias && meses.map(([mes, celdas]) => (
-          <section key={mes} class="mes" aria-label={capital(new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: 'UTC' }).format(new Date(`${mes}-15T12:00:00Z`)))}>
-            <h2 class="title-s">{capital(new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: 'UTC' }).format(new Date(`${mes}-15T12:00:00Z`)))}</h2>
-            <div class="calendario" role="radiogroup">
-              {SEMANA_CORTA.map((s, i) => <span key={i} class="cab" aria-hidden="true">{s}</span>)}
-              {celdas.map((d, i) =>
-                d ? (
-                  <label key={d.dia} class={`celda opcion tocable ${d.lleno ? 'lleno' : ''} ${d.libres ? 'con-lugar' : ''}`}>
-                    <input type="radio" name="dia-mes" value={d.dia} disabled={!d.libres && !d.lleno} checked={dia === d.dia}
-                      onClick={() => { setDia(d.dia); setVerMes(false); }}
-                      aria-label={`${diaLargo(d.dia)}${d.libres ? `, ${d.libres} horarios` : d.lleno ? ', lleno, lista de espera' : ', sin lugar'}${d.precio !== undefined ? `, precio especial ${dinero(d.precio)}` : ''}`} />
-                    {d.precio !== undefined && (d.libres > 0 || d.lleno) && <span class="marca-precio" aria-hidden="true">$</span>}
-                    <b>{numDia(d.dia)}</b>
-                    <small>{d.lleno ? 'Lleno' : d.libres ? `${d.libres}` : ''}</small>
-                  </label>
-                ) : <span key={`v${i}`} />,
-              )}
-            </div>
-          </section>
-        ))}
-        {dias && <p class="muted leyenda-cal">El número es cuántos horarios quedan. “Lleno” te deja anotarte en la lista de espera.{dias.some((d) => d.precio !== undefined && (d.libres > 0 || d.lleno)) ? ' “$” marca un día con precio especial.' : ''}</p>}
+        {dias && <CalendarioDias dias={dias} dia={dia} nombre="dia-mes" onDia={(d) => { setDia(d); setVerMes(false); }} />}
       </Hoja>
 
       <Hoja abierta={!!verFoto} onCerrar={() => setVerFoto(null)} titulo={verFoto?.descripcion || 'Trabajo de la barbería'}>
