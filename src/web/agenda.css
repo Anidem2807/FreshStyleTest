@@ -485,3 +485,15 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
 }
 @media (hover: hover) { .mes-dia:hover { filter: brightness(1.12); } }
 .mes-dia:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; z-index: 1; }
+
+/* ---------- Gestos ---------- */
+/* El dedo baja y sube la página como siempre; el movimiento a los lados lo atiende components/deslizar.ts. */
+.deslizable { touch-action: pan-y pinch-zoom; scroll-margin-top: calc(72px + var(--safe-t)); }
+.con-deslizar { overflow-x: clip; }
+.zona-dia { min-height: 60dvh; }
+.fila-vista { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.fila-vista .selector-vista { flex: 1; min-width: 0; margin-bottom: 0; }
+.solo-tacto { display: none; }
+@media (pointer: coarse) { .solo-tacto { display: revert; } .solo-teclas { display: none; } p.solo-tacto { text-align: center; font-size: 0.8125rem; } }
+@media (min-width: 840px) { .fila-vista .solo-dia { display: none; } }
+@media (max-width: 839px) { .hoja .jalar { touch-action: none; } }
