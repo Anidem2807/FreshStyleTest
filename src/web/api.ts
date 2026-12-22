@@ -21,7 +21,7 @@ export function supabase(): Promise<SupabaseClient> {
     configPublica(),
   ]).then(([{ createClient }, { supabaseUrl, supabaseAnonKey }]) => {
     if (!supabaseUrl || !supabaseAnonKey) throw new Error('No se puede entrar por ahora. Avísale a soporte.');
-    return createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+    return createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, experimental: { passkey: true } } });
   });
   return cliente;
 }
