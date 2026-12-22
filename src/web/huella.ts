@@ -35,13 +35,13 @@ type Falla = { name?: string; code?: string; message?: string };
 export function explicarFalla(e: Falla, al: 'entrar' | 'activar'): { cancelado: boolean; mensaje: string } {
   const di = (mensaje: string, cancelado = false) => ({ cancelado, mensaje });
   if (e.name === 'NotAllowedError' || e.name === 'AbortError' || e.code === 'ERROR_CEREMONY_ABORTED')
-    return di(al === 'entrar' ? 'No se usó la huella. Si aún no la activas, entra con tu contraseña y actívala desde el menú del equipo.' : 'No se activó. Intenta de nuevo cuando quieras.', true);
+    return di(al === 'entrar' ? 'No se usó la huella. Si aún no la activas, entra con tu contraseña y actívala desde Mi cuenta.' : 'No se activó. Intenta de nuevo cuando quieras.', true);
   switch (e.code) {
     case 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED':
     case 'webauthn_credential_exists':
       return di('Este dispositivo ya tiene tu huella o Face ID activado.');
     case 'webauthn_credential_not_found':
-      return di('Esa huella ya no está activa. Entra con tu contraseña y actívala de nuevo desde el menú del equipo.');
+      return di('Esa huella ya no está activa. Entra con tu contraseña y actívala de nuevo desde Mi cuenta.');
     case 'webauthn_challenge_expired':
     case 'webauthn_challenge_not_found':
       return di('Se tardó demasiado. Intenta de nuevo.');

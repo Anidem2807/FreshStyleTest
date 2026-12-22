@@ -4,11 +4,10 @@ import { Barra } from '../components/Barra';
 import { Icono } from '../components/Icono';
 import { Compartir } from '../components/Compartir';
 import { Tablero } from './Tablero';
-import { HuellaAcceso } from '../components/HuellaAcceso';
 import { TemaToggle } from '../components/Tema';
 import { Confirmar } from '../components/Hoja';
 import { toast } from '../components/toast';
-import { permisosDe } from '../../shared/tipos';
+import { NOMBRE_ROL, permisosDe } from '../../shared/tipos';
 
 const MODULOS = [
   { id: 'pos', href: '/equipo/vender', icono: 'bolsa', titulo: 'Vender perfumes', sub: 'Punto de venta', clase: 'perfumeria', fase: '' },
@@ -21,8 +20,6 @@ const MODULOS = [
   { id: 'admin', href: '/equipo/supervision', icono: 'ojo', titulo: 'Supervisión', sub: 'Ventas por vendedor y bitácora', clase: '', fase: '' },
   { id: 'admin', href: '/equipo/usuarios', icono: 'usuarios', titulo: 'Equipo', sub: 'Cuentas y roles', clase: '', fase: '' },
 ];
-
-const ROL: Record<string, string> = { admin: 'Administrador', barbero: 'Barbero', vendedor: 'Vendedor' };
 
 export function Equipo() {
   const p = perfil.value!;
@@ -44,7 +41,7 @@ export function Equipo() {
         </button>
       </Barra>
       <div class="contenido entra">
-        <Tablero permitidos={permitidos} bajos={bajos} rol={ROL[p.rol]} />
+        <Tablero permitidos={permitidos} bajos={bajos} rol={NOMBRE_ROL[p.rol]} />
         <h2 class="title-s titulo-modulos">Módulos</h2>
         <div class="mosaicos">
           {MODULOS.filter((m) => permitidos.includes(m.id)).map((m) => (
@@ -66,7 +63,13 @@ export function Equipo() {
           <span><b>QR para el tianguis</b><small>Portada, catálogo de perfumes o reservas, para escanear, copiar o imprimir</small></span>
           <Icono n="siguiente" />
         </button>
-        <HuellaAcceso />
+        <div class="lista" style="margin-top:24px">
+          <a class="item tocable" href="/equipo/cuenta">
+            <Icono n="clientes" />
+            <span class="txt"><b>Mi cuenta</b><small>Tu contraseña, huella o Face ID</small></span>
+            <Icono n="siguiente" />
+          </a>
+        </div>
         {p.rol === 'admin' && <AltaWhatsApp />}
         {p.rol === 'admin' && <ConectarWhatsApp />}
         {p.rol === 'admin' && <AvisoWhatsApp />}

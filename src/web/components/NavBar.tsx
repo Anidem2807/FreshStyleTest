@@ -30,6 +30,7 @@ export function NavBar() {
     puede.includes('admin') && { href: '/equipo/finanzas', icono: 'grafica', texto: 'Finanzas', tecla: 'f', extra: true },
     puede.includes('admin') && { href: '/equipo/supervision', icono: 'ojo', texto: 'Supervisión', tecla: 'u', extra: true },
     puede.includes('admin') && { href: '/equipo/usuarios', icono: 'usuarios', texto: 'Equipo', tecla: 'e', extra: true },
+    { href: '/equipo/cuenta', icono: 'candado', texto: 'Mi cuenta', tecla: 'm', extra: true },
   ].filter(Boolean) as Destino[]);
 
   // Atajos: una letra lleva a cada módulo, "/" enfoca la búsqueda y "?" muestra la lista.
