@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { api, perfil } from '../api';
 import { Barra, Cargando } from '../components/Barra';
 import { Confirmar, Hoja } from '../components/Hoja';
+import { useDeslizar } from '../components/deslizar';
 import { Icono } from '../components/Icono';
 import { toast } from '../components/toast';
 import { dinero } from '../formato';
@@ -67,6 +68,9 @@ export function AgendaPanel() {
     return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= hoy && d < sumarDias(hoy, DIAS_AGENDA) ? d : hoy;
   });
   const [datos, setDatos] = useState<DatosPanel | null>(null);
+  // Día al que pertenecen las citas de `datos`: al cambiar de día no se muestran las del anterior mientras llegan las nuevas.
+  const [diaDatos, setDiaDatos] = useState('');
+  const pedido = useRef(0);
   const [error, setError] = useState('');
   const [cita, setCita] = useState<CitaPanel | null>(null);
   const [cobrando, setCobrando] = useState(false);
@@ -95,17 +99,21 @@ export function AgendaPanel() {
 
   const cargar = () => {
     setRecarga((n) => n + 1);
+    // Al pasar varios días seguidos, solo cuenta la última respuesta pedida.
+    const este = ++pedido.current;
     return api<DatosPanel>(conBarbero(`/api/agenda/panel?desde=${dia}`)).then((d) => {
+      if (este !== pedido.current) return;
       // El servidor dice de quién es la agenda que mandó (él mismo, o el elegido por el administrador).
       if (d.barbero && d.barbero !== barberoAbierto) { barberoAbierto = d.barbero; setBarbero(d.barbero); }
       setDatos(d);
+      setDiaDatos(dia);
       setError('');
       if (citaPedida) {
         const c = d.citas.find((x) => x.id === citaPedida);
         citaPedida = '';
         if (c) setCita(c);
       }
-    }).catch((e) => setError(e.message));
+    }).catch((e) => { if (este === pedido.current) setError(e.message); });
   };
   useEffect(() => { cargar(); }, [dia, barbero]);
   // Las reservas llegan desde la página pública: al volver a la pestaña y cada minuto se trae lo nuevo.
@@ -122,30 +130,49 @@ export function AgendaPanel() {
   const dias = useMemo(() => Array.from({ length: DIAS_AGENDA }, (_, i) => sumarDias(hoy, i)), [hoy]);
   const abierto = horarioDelDia(datos, dia);
   const especial = datos?.fechas?.find((f) => f.fecha === dia);
-  const activas = (datos?.citas ?? []).filter((c) => ['pendiente', 'confirmada', 'completada'].includes(c.estado));
+  const delDia = datos && diaDatos === dia ? datos : null;
+  const activas = (delDia?.citas ?? []).filter((c) => ['pendiente', 'confirmada', 'completada'].includes(c.estado));
   const ingreso = activas.reduce((s, c) => s + Number(c.precio), 0);
 
   // Turnos de 45 min donde todavía cabe alguien (sin citas activas ni horarios apartados; lo que ya pasó no cuenta).
   // Siguen las horas de inicio del día si Snoop las tiene puestas.
   const libres = useMemo(() => {
-    if (!datos) return [];
+    if (!datos || !delDia) return [];
     const fijos = especial ? (especial.turnos?.length ? especial.turnos : null) : datos.turnos?.[diaSemana(dia)];
     const turnos = fijos?.length || (especial && datos.turnos?.[diaSemana(dia)]?.length)
       ? turnosDeFecha(dia, new Map(datos.horario.map((h) => [h.dia, h])), datos.turnos ?? {}, new Map((datos.fechas ?? []).map((f) => [f.fecha, f])))
       : null;
     return turnosLibres({ dia, zona: ZONA, horario: abierto, turnos, ocupados: [...activas, ...datos.bloqueos] });
-  }, [datos, dia, recarga]);
+  }, [datos, delDia, dia, recarga]);
   const inicioDe = (x: Renglon) => (x.tipo === 'cita' ? x.c.inicio : x.tipo === 'bloqueo' ? x.b.inicio : x.l.inicio);
 
   // Citas, horarios apartados y espacios libres en una sola línea de tiempo.
   const linea = useMemo(() => {
     const l: Renglon[] = [
-      ...(datos?.citas ?? []).map((c) => ({ tipo: 'cita' as const, c })),
-      ...(datos?.bloqueos ?? []).map((b) => ({ tipo: 'bloqueo' as const, b })),
+      ...(delDia?.citas ?? []).map((c) => ({ tipo: 'cita' as const, c })),
+      ...(delDia?.bloqueos ?? []).map((b) => ({ tipo: 'bloqueo' as const, b })),
       ...libres.map((l) => ({ tipo: 'libre' as const, l })),
     ];
     return l.sort((a, z) => inicioDe(a).localeCompare(inicioDe(z)));
-  }, [datos, libres]);
+  }, [delDia, libres]);
+
+  // Deslizar a los lados cambia de día, sin salirse de los días que se pueden agendar.
+  const zonaDia = useRef<HTMLDivElement>(null);
+  useDeslizar(zonaDia, {
+    anterior: dia === hoy ? undefined : () => setDia(sumarDias(dia, -1)),
+    siguiente: dia === dias[dias.length - 1] ? undefined : () => setDia(sumarDias(dia, 1)),
+  });
+  // La tira de días sigue al día elegido cuando queda fuera de la vista (se ve también el día anterior).
+  const tira = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const t = tira.current;
+    const el = t?.querySelector<HTMLElement>('.dia:has(input:checked)');
+    if (!t || !el || !t.clientWidth) return;
+    const caja = t.getBoundingClientRect();
+    const d = el.getBoundingClientRect();
+    if (d.left >= caja.left && d.right <= caja.right) return;
+    t.scrollTo({ left: t.scrollLeft + d.left - caja.left - d.width - 24, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }, [dia, vista]);
   const agendarEn = (iso: string) => { setHoraNueva(hora24(iso)); setNuevo('cita'); };
 
   async function estado(c: CitaPanel, e: string) {
@@ -206,7 +233,7 @@ export function AgendaPanel() {
           <Icono n="reloj" />
         </button>
       </Barra>
-      <div class={`contenido ${vista !== 'dia' ? 'con-semana' : ''} ${vista === 'mes' ? 'con-mes' : ''}`}>
+      <div class={`contenido con-deslizar ${vista !== 'dia' ? 'con-semana' : ''} ${vista === 'mes' ? 'con-mes' : ''}`}>
         {varios && (
           <div class="chips selector-barbero" role="group" aria-label="Agenda de">
             {datos!.barberos!.map((b) => (
@@ -216,10 +243,13 @@ export function AgendaPanel() {
             ))}
           </div>
         )}
+        <div class="fila-vista">
         <div class="segmentado compacto selector-vista" role="group" aria-label="Vista">
           <button type="button" class="tocable" aria-pressed={vista === 'dia'} onClick={() => setVista('dia')}><Icono n="check" class="check" />Día</button>
           <button type="button" class="tocable solo-ancho" aria-pressed={vista === 'semana'} onClick={() => setVista('semana')}><Icono n="check" class="check" />Semana</button>
           <button type="button" class="tocable" aria-pressed={vista === 'mes'} onClick={() => setVista('mes')}><Icono n="check" class="check" />Mes</button>
+        </div>
+        {vista !== 'mes' && dia !== hoy && <button type="button" class={`btn tonal tocable ${vista === 'semana' ? 'solo-dia' : ''}`} onClick={() => setDia(hoy)}>Hoy</button>}
         </div>
         {vista === 'mes' && (
           <Mes dia={dia} hoy={hoy} recarga={recarga} barbero={barbero} onDia={(d) => { setDia(d); setVista('dia'); }} onCambiarDia={setDia} />
@@ -229,7 +259,7 @@ export function AgendaPanel() {
             onNueva={(d) => { setDia(d); setHoraNueva(''); setNuevo('cita'); }} onCambiarDia={setDia} />
         )}
         <div class={`vista-dia ${vista === 'mes' ? 'oculta' : ''}`} hidden={vista !== 'dia'}>
-        <div class="dias" role="radiogroup" aria-label="Día">
+        <div class="dias" role="radiogroup" aria-label="Día" ref={tira}>
           {dias.map((d, i) => (
             <label key={d} class={`dia opcion tocable ${i === 0 ? 'hoy' : ''}`}>
               <input type="radio" name="dia-panel" value={d} checked={dia === d} onChange={() => setDia(d)} aria-label={diaLargo(d)} />
@@ -244,9 +274,10 @@ export function AgendaPanel() {
         {datos?.sinBarbero && <p class="aviso info">Aún nadie atiende citas. En Equipo, abre la cuenta de quien da los cortes y activa “Atiende citas”.</p>}
         {error && <p class="aviso error">{error}</p>}
 
+        <div class="deslizable zona-dia" ref={zonaDia}>
         <div class="resumen-dia">
           <h1 class="title-m" style="margin:0" tabIndex={-1}>{dia === hoy ? 'Hoy, ' : ''}{diaLargo(dia).replace(/^\w+, /, (m) => (dia === hoy ? '' : m))}</h1>
-          <span class="muted">{activas.length} {activas.length === 1 ? 'cita' : 'citas'}{ingreso ? ` · ${dinero(ingreso)}` : ''}</span>
+          <span class="muted">{delDia && `${activas.length} ${activas.length === 1 ? 'cita' : 'citas'}`}{ingreso ? ` · ${dinero(ingreso)}` : ''}</span>
         </div>
         {datos && (
           <p class="horario-del-dia muted">
@@ -259,7 +290,7 @@ export function AgendaPanel() {
           </p>
         )}
 
-        {!datos && !error && <Cargando />}
+        {!delDia && !error && <Cargando />}
         <div class="linea-dia">
           {linea.map((x) =>
             x.tipo === 'libre' ? (
@@ -290,14 +321,14 @@ export function AgendaPanel() {
               </div>
             ),
           )}
-          {datos && !linea.length && <p class="vacio">{abierto ? 'Sin citas este día.' : 'Día cerrado.'}</p>}
+          {delDia && !linea.length && <p class="vacio">{abierto ? 'Sin citas este día.' : 'Día cerrado.'}</p>}
         </div>
 
-        {!!datos?.espera?.length && (
+        {!!delDia?.espera?.length && (
           <section class="card" style="display:grid;gap:8px;margin-top:16px" aria-label="Lista de espera">
-            <b style="display:flex;gap:8px;align-items:center"><Icono n="espera" /> Lista de espera · {datos.espera.length}</b>
+            <b style="display:flex;gap:8px;align-items:center"><Icono n="espera" /> Lista de espera · {delDia.espera.length}</b>
             <small class="muted">Si cancelas o liberas un horario, les avisamos por correo solos.</small>
-            {datos.espera.map((e) => (
+            {delDia.espera.map((e) => (
               <div key={e.id} class="item" style="padding:8px 0">
                 <span class="txt"><b>{e.clientes.nombre}</b><small>{e.servicios.nombre}{e.estado === 'avisada' ? ' · Ya le avisamos' : ''}</small></span>
                 <a class="icon-btn tocable" target="_blank" rel="noopener" aria-label={`WhatsApp a ${e.clientes.nombre}`}
@@ -308,6 +339,8 @@ export function AgendaPanel() {
             ))}
           </section>
         )}
+        <p class="muted solo-tacto">Desliza a los lados para cambiar de día.</p>
+        </div>
         </div>
       </div>
 
@@ -1232,6 +1265,9 @@ function Semana({ dia, hoy, recarga, barbero, onCita, onDia, onNueva, onCambiarD
     return () => removeEventListener('keydown', f);
   }, [lunes, hoy]);
 
+  const zona = useRef<HTMLElement>(null);
+  useDeslizar(zona, { anterior: () => onCambiarDia(sumarDias(lunes, -7)), siguiente: () => onCambiarDia(sumarDias(lunes, 7)) });
+
   const horario = dias.map((x) => horarioDelDia(d, x)).filter((h): h is HorarioFila => !!h);
   // La rejilla abarca el horario y también cualquier cita que quede fuera de él, para que ninguna se esconda.
   const deCitas = (d?.citas ?? []).flatMap((c) => [minutos(hora24(c.inicio)), diaEn(new Date(c.fin), ZONA) === diaEn(new Date(c.inicio), ZONA) ? minutos(hora24(c.fin)) : 1440]);
@@ -1250,7 +1286,7 @@ function Semana({ dia, hoy, recarga, barbero, onCita, onDia, onNueva, onCambiarD
   const activas = (d?.citas ?? []).filter((c) => ['pendiente', 'confirmada', 'completada'].includes(c.estado));
 
   return (
-    <section class="semana-agenda" aria-label="Semana">
+    <section class="semana-agenda deslizable" aria-label="Semana" ref={zona}>
       <header class="semana-cab">
         <div class="semana-nav">
           <button type="button" class="icon-btn tocable" aria-label="Semana anterior" aria-keyshortcuts="ArrowLeft" onClick={() => onCambiarDia(sumarDias(lunes, -7))}><Icono n="atras" /></button>
@@ -1334,6 +1370,8 @@ function Mes({ dia, hoy, recarga, barbero, onDia, onCambiarDia }: {
 
   const delDia = (iso: string) => diaEn(new Date(iso), ZONA);
   const esActiva = (c: CitaPanel) => ['pendiente', 'confirmada', 'completada'].includes(c.estado);
+  const zona = useRef<HTMLElement>(null);
+  useDeslizar(zona, { anterior: () => irA(sigMes(primero, -1)), siguiente: () => irA(sigMes(primero, 1)) });
   const porDia = new Map<string, CitaPanel[]>();
   for (const c of d?.citas ?? []) { const k = delDia(c.inicio); porDia.set(k, [...(porDia.get(k) ?? []), c]); }
   const delMes = (d?.citas ?? []).filter((c) => esActiva(c) && delDia(c.inicio) >= primero && delDia(c.inicio) <= ultimo);
@@ -1341,7 +1379,7 @@ function Mes({ dia, hoy, recarga, barbero, onDia, onCambiarDia }: {
   const titulos = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
   return (
-    <section class="mes-agenda" aria-label="Mes">
+    <section class="mes-agenda deslizable" aria-label="Mes" ref={zona}>
       <header class="semana-cab">
         <div class="semana-nav">
           <button type="button" class="icon-btn tocable" aria-label="Mes anterior" aria-keyshortcuts="ArrowLeft" onClick={() => irA(sigMes(primero, -1))}><Icono n="atras" /></button>
@@ -1383,7 +1421,7 @@ function Mes({ dia, hoy, recarga, barbero, onDia, onCambiarDia }: {
         })}
       </div>
       {!d && <Cargando />}
-      <p class="muted semana-ayuda">Toca un día para ver su agenda. Teclas: ← → cambian de mes, T vuelve a hoy.</p>
+      <p class="muted semana-ayuda">Toca un día para ver su agenda. <span class="solo-tacto">Desliza a los lados para cambiar de mes.</span><span class="solo-teclas">Teclas: ← → cambian de mes, T vuelve a hoy.</span></p>
     </section>
   );
 }
