@@ -196,5 +196,14 @@ set local role anon;
 do $$ begin assert (select count(*) from pagos) = 0, 'el público no ve pagos'; end $$;
 reset role;
 
+-- Visitas: suma por día y página; el público no lee ni suma.
+select sumar_visita('2026-12-22', 'catalogo', true);
+select sumar_visita('2026-12-22', 'catalogo', false);
+do $$ begin
+  assert (select visitas = 2 and personas = 1 from visitas where dia = '2026-12-22' and pagina = 'catalogo'), 'dos visitas de una persona';
+  assert not has_function_privilege('anon', 'public.sumar_visita(date, text, boolean)', 'execute'), 'el público no suma directo';
+  assert not has_table_privilege('anon', 'public.visitas', 'select'), 'el público no ve visitas';
+end $$;
+
 rollback;
 \echo 'OK: comportamiento del esquema'

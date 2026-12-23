@@ -191,6 +191,18 @@ button.fila-perfume { width: 100%; padding: 8px 16px 8px 12px; gap: 12px; text-a
 
 /* Catálogo público: bienvenida, ubicaciones y redes */
 .fab-lugares { position: fixed; right: max(16px, calc(50% - 364px)); bottom: calc(16px + var(--safe-b)); z-index: 24; }
+/* Color de brasa de FreshStyle, con un halo que late cada pocos segundos para que se note sin estorbar. */
+.fab.fab-lugares { background: #f2894a; color: #1c0d05; font-weight: 700; border-radius: var(--shape-full); padding: 0 22px 0 18px; box-shadow: 0 8px 28px -4px rgb(242 137 74 / 0.6), 0 2px 6px rgb(0 0 0 / 0.35); }
+.fab-lugares:focus-visible { outline: 3px solid var(--on-surface); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .fab.fab-lugares { animation: halo 3.6s ease-out infinite; }
+  .fab-lugares svg.i { animation: pin 3.6s ease-in-out infinite; }
+}
+@keyframes halo {
+  0%, 50% { box-shadow: 0 8px 28px -4px rgb(242 137 74 / 0.6), 0 2px 6px rgb(0 0 0 / 0.35), 0 0 0 0 rgb(242 137 74 / 0.6); }
+  100% { box-shadow: 0 8px 28px -4px rgb(242 137 74 / 0.6), 0 2px 6px rgb(0 0 0 / 0.35), 0 0 0 16px rgb(242 137 74 / 0); }
+}
+@keyframes pin { 0%, 55%, 85%, 100% { translate: 0 0; } 65% { translate: 0 -6px; } 75% { translate: 0 1px; } }
 .pantalla.sin-nav:has(.fab-lugares) { padding-bottom: calc(96px + var(--safe-b)); }
 /* Con pedido en curso, el botón sube para no tapar la barra del pedido. */
 .pantalla.sin-nav:has(.barra-carrito) .fab-lugares { bottom: calc(96px + var(--safe-b)); }

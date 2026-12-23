@@ -16,6 +16,9 @@ interface Cita {
 }
 interface Fin { resumen: { balance: number; ingresos: number; gastos: number }; tendencia: { mes: string; perfumeria: number; barberia: number; gastos: number }[] }
 
+interface Conteo { visitas: number; personas: number }
+interface Visitas { hoy: Conteo; semana: Conteo; mes: Conteo }
+
 const ESTADO: Record<string, string> = { pendiente: 'Agendada', confirmada: 'Confirmada', completada: 'Atendida', cancelada: 'Cancelada', no_asistio: 'No vino' };
 
 export function Tablero({ permitidos, bajos, rol }: { permitidos: string[]; bajos: number; rol?: string }) {
@@ -26,10 +29,12 @@ export function Tablero({ permitidos, bajos, rol }: { permitidos: string[]; bajo
   const [citas, setCitas] = useState<Cita[] | null>(null);
   const [barberos, setBarberos] = useState<{ id: string; nombre: string }[]>([]);
   const [fin, setFin] = useState<Fin | null>(null);
+  const [visitas, setVisitas] = useState<Visitas | null>(null);
 
   useEffect(() => {
     if (pos) api<Venta[]>('/api/ventas').then(setVentas).catch(() => setVentas([]));
     if (admin) api<Fin>('/api/finanzas').then(setFin).catch(() => {});
+    if (admin) api<Visitas>('/api/visitas').then(setVisitas).catch(() => {});
   }, []);
   // La agenda del día se refresca sola (cada minuto y al volver a la pestaña), igual que en la Agenda.
   useEffect(() => {
@@ -96,6 +101,14 @@ export function Tablero({ permitidos, bajos, rol }: { permitidos: string[]; bajo
             <small>Balance del mes</small>
             <b class={fin && fin.resumen.balance < 0 ? 'neg' : ''}>{fin ? dinero(fin.resumen.balance) : '…'}</b>
             <small>{fin ? `${dinero(fin.resumen.ingresos)} entraron` : 'Cargando'}</small>
+          </a>
+        )}
+        {admin && visitas && (
+          <a class="kpi tocable" href="/catalogo">
+            <small>Visitas al catálogo hoy</small>
+            <b>{visitas.hoy.visitas.toLocaleString('es-MX')}</b>
+            <small>{visitas.hoy.personas.toLocaleString('es-MX')} {visitas.hoy.personas === 1 ? 'persona' : 'personas'}</small>
+            <small>7 días {visitas.semana.visitas.toLocaleString('es-MX')} · Mes {visitas.mes.visitas.toLocaleString('es-MX')}</small>
           </a>
         )}
         {permitidos.includes('inventario') && (
