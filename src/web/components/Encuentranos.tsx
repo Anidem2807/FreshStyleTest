@@ -18,18 +18,6 @@ const REDES = [
   { icono: 'tiktok', nombre: 'TikTok', url: 'https://www.tiktok.com/@fresh.style.perfumeria' },
 ];
 
-const VISTA = 'ss.bienvenida-fresh';
-/** La bienvenida sale una sola vez por teléfono. Si no se puede guardar, no se muestra para no repetirla siempre. */
-export function tocaBienvenida(): boolean {
-  try {
-    if (localStorage.getItem(VISTA)) return false;
-    localStorage.setItem(VISTA, '1');
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function Encuentranos({ abierta, onCerrar, bienvenida }: { abierta: boolean; onCerrar: () => void; bienvenida: boolean }) {
   return (
     <Hoja abierta={abierta} onCerrar={onCerrar} titulo={bienvenida ? 'Te damos la bienvenida' : 'Dónde encontrarnos'}

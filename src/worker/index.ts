@@ -15,6 +15,7 @@ import { pagos } from './routes/pagos';
 import { whatsapp } from './routes/whatsapp';
 import { respaldo } from './routes/respaldo';
 import { avisosCelular } from './routes/avisosCelular';
+import { visitas } from './routes/visitas';
 import { respaldar } from './lib/respaldo';
 
 // El respaldo usa el mismo cron de cada 15 min (el plan gratis permite pocos crons por cuenta): la vuelta de las
@@ -44,6 +45,7 @@ app.route('/', pagos);
 app.route('/', whatsapp);
 app.route('/', respaldo);
 app.route('/', avisosCelular);
+app.route('/', visitas);
 app.route('/', demo);
 
 app.notFound((c) => c.json({ error: 'No encontrado' }, 404));

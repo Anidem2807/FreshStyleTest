@@ -4,7 +4,7 @@ import { Barra, Cargando } from '../components/Barra';
 import { Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
 import { Compartir } from '../components/Compartir';
-import { Encuentranos, tocaBienvenida } from '../components/Encuentranos';
+import { Encuentranos } from '../components/Encuentranos';
 import { toast } from '../components/toast';
 import { vibrar } from '../components/ripple';
 import { dinero } from '../formato';
@@ -12,6 +12,7 @@ import { buscarPerfumes } from '../../shared/busqueda';
 import type { Perfume } from '../../shared/tipos';
 import { catalogo, catalogoError, cargarCatalogo, presentaciones } from '../pos/cola';
 import { precioDe } from '../pos/Vender';
+import { contarVisita } from '../visitas';
 
 // Catálogo público: el cliente arma su pedido y lo manda por WhatsApp a quien lo atiende.
 const CONTACTOS = [
@@ -50,7 +51,8 @@ export function CatalogoPublico() {
   const cerrarLugares = useCallback(() => setLugares(''), []);
 
   useEffect(() => void cargarCatalogo(), []);
-  useEffect(() => { if (tocaBienvenida()) setLugares('bienvenida'); }, []);
+  useEffect(() => setLugares('bienvenida'), []); // cada vez que alguien entra
+  useEffect(contarVisita, []);
   const c = catalogo.value;
   const lista = useMemo(() => {
     if (!c) return [];
