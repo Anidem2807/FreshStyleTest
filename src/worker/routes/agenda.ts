@@ -517,6 +517,11 @@ agenda.patch('/agenda/citas/:id', panel, async (c) => {
     await avisarCancelacion(c.env, datosDe(cita, await direccion(sb)));
     despues(c, avisarEspera(c.env, diaEn(new Date(cita.inicio), c.env.ZONA_HORARIA)));
   }
+  // Aviso al celular de "Cita cancelada" al barbero de la cita y a los admins que reciben todas (a quien la canceló, no).
+  if (estado === 'cancelada' && ACTIVAS.includes(cita.estado) && Date.parse(cita.inicio) > Date.now())
+    despues(c, avisarEquipo(c.env, sb, cita.barbero_id, avisoCitaNueva(c.env.ZONA_HORARIA,
+      { cliente: cita.clientes.nombre, servicio: cita.servicios.nombre, inicio: cita.inicio, barbero: cita.barbero?.nombre ?? null, token: cita.token },
+      cita.barbero_id, 'Cita cancelada'), c.get('perfil').id));
   return c.json({ ok: true });
 });
 
