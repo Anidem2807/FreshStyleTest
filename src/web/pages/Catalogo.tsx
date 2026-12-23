@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import { signal, computed } from '@preact/signals';
 import { Barra, Cargando } from '../components/Barra';
 import { Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
 import { Compartir } from '../components/Compartir';
+import { Encuentranos, tocaBienvenida } from '../components/Encuentranos';
 import { toast } from '../components/toast';
 import { vibrar } from '../components/ripple';
 import { dinero } from '../formato';
@@ -45,8 +46,11 @@ export function CatalogoPublico() {
   const [detalle, setDetalle] = useState<Perfume | null>(null);
   const [verPedido, setVerPedido] = useState(false);
   const [late, setLate] = useState(0);
+  const [lugares, setLugares] = useState<'' | 'bienvenida' | 'ubicaciones'>('');
+  const cerrarLugares = useCallback(() => setLugares(''), []);
 
   useEffect(() => void cargarCatalogo(), []);
+  useEffect(() => { if (tocaBienvenida()) setLugares('bienvenida'); }, []);
   const c = catalogo.value;
   const lista = useMemo(() => {
     if (!c) return [];
@@ -106,6 +110,9 @@ export function CatalogoPublico() {
           </div>
         )}
       </div>
+
+      <button type="button" class="fab fab-lugares tocable" onClick={() => setLugares('ubicaciones')}><Icono n="lugar" /> Ubicaciones</button>
+      <Encuentranos abierta={!!lugares} onCerrar={cerrarLugares} bienvenida={lugares === 'bienvenida'} />
 
       {piezasPedido.value > 0 && (
         <div class={`barra-carrito sin-nav ${late ? 'late' : ''}`} key={late}>
