@@ -7,7 +7,7 @@ import { ZONA, horaCita } from '../agenda/util';
 import { diaEn } from '../../shared/fechas';
 
 // Lo importante de hoy a la vista: primero la agenda del día completa (de todos los barberos para el
-// administrador), luego ventas, balance del mes y existencia baja, con acciones a un toque.
+// administrador), luego lo que entró hoy en cada negocio (barbería y perfumes por separado), balance del mes y existencia baja, con acciones a un toque.
 // Cada cita abre la agenda en esa cita para cobrarla, confirmarla o moverla ahí mismo.
 interface Venta { folio: string; fecha: string; vendedor_nombre: string; total: number; metodo: string; estado: string }
 interface Cita {
@@ -16,10 +16,19 @@ interface Cita {
 }
 interface Fin { resumen: { balance: number; ingresos: number; gastos: number }; tendencia: { mes: string; perfumeria: number; barberia: number; gastos: number }[] }
 
+/** Lo que entró hoy en la barbería (cobros con propina). */
+interface Barberia { barberia: number; cortes: number; propinas: number }
+
 interface Conteo { visitas: number; personas: number }
 interface Visitas { hoy: Conteo; semana: Conteo; mes: Conteo }
 
 const ESTADO: Record<string, string> = { pendiente: 'Agendada', confirmada: 'Confirmada', completada: 'Atendida', cancelada: 'Cancelada', no_asistio: 'No vino' };
+
+/** Debajo del monto: cuántos cortes, y la propina si hubo. Sin cortes puede haber anticipos o citas de otro día. */
+function textoBarberia({ barberia, cortes, propinas }: Barberia) {
+  if (!cortes) return barberia ? 'De anticipos o citas de otro día' : 'Aún sin cobros';
+  return `${cortes} ${cortes === 1 ? 'corte' : 'cortes'}${propinas ? ` · ${dinero(propinas)} de propina` : ''}`;
+}
 
 export function Tablero({ permitidos, bajos, rol }: { permitidos: string[]; bajos: number; rol?: string }) {
   const pos = permitidos.includes('pos');
@@ -29,12 +38,23 @@ export function Tablero({ permitidos, bajos, rol }: { permitidos: string[]; bajo
   const [citas, setCitas] = useState<Cita[] | null>(null);
   const [barberos, setBarberos] = useState<{ id: string; nombre: string }[]>([]);
   const [fin, setFin] = useState<Fin | null>(null);
+  const [barberia, setBarberia] = useState<Barberia | null>(null);
   const [visitas, setVisitas] = useState<Visitas | null>(null);
 
   useEffect(() => {
     if (pos) api<Venta[]>('/api/ventas').then(setVentas).catch(() => setVentas([]));
     if (admin) api<Fin>('/api/finanzas').then(setFin).catch(() => {});
     if (admin) api<Visitas>('/api/visitas').then(setVisitas).catch(() => {});
+  }, []);
+  // Lo cobrado hoy en la barbería se refresca al mismo ritmo que la agenda. Si falla, se queda el último dato.
+  useEffect(() => {
+    if (!admin) return;
+    const cargar = () => api<Barberia>('/api/finanzas/hoy').then(setBarberia).catch(() => {});
+    cargar();
+    const alVolver = () => { if (document.visibilityState === 'visible') cargar(); };
+    const cada = setInterval(alVolver, 60_000);
+    document.addEventListener('visibilitychange', alVolver);
+    return () => { clearInterval(cada); document.removeEventListener('visibilitychange', alVolver); };
   }, []);
   // La agenda del día se refresca sola (cada minuto y al volver a la pestaña), igual que en la Agenda.
   useEffect(() => {
@@ -75,6 +95,20 @@ export function Tablero({ permitidos, bajos, rol }: { permitidos: string[]; bajo
       </header>
 
       <div class="kpis tablero-kpis">
+        {admin && (
+          <a class="kpi tocable" href="/equipo/finanzas?dia=hoy">
+            <small>Barbería hoy</small>
+            <b>{barberia ? dinero(barberia.barberia) : '…'}</b>
+            <small>{barberia ? textoBarberia(barberia) : 'Cargando'}</small>
+          </a>
+        )}
+        {pos && (
+          <a class="kpi tocable" href="/equipo/ventas">
+            <small>Perfumes hoy</small>
+            <b>{ventas ? dinero(totalHoy) : '…'}</b>
+            <small>{ventas ? `${pagadas.length} ${pagadas.length === 1 ? 'venta' : 'ventas'}` : 'Cargando'}</small>
+          </a>
+        )}
         {agenda && (
           <a class="kpi tocable" href="/equipo/agenda">
             <small>Citas de hoy</small>
@@ -87,13 +121,6 @@ export function Tablero({ permitidos, bajos, rol }: { permitidos: string[]; bajo
             <small>Por confirmar</small>
             <b>{citas ? porConfirmar : '…'}</b>
             <small>{citas ? (porConfirmar ? 'Agendadas sin confirmar' : 'Todo confirmado') : 'Cargando'}</small>
-          </a>
-        )}
-        {pos && (
-          <a class="kpi tocable" href="/equipo/ventas">
-            <small>Ventas de hoy</small>
-            <b>{ventas ? dinero(totalHoy) : '…'}</b>
-            <small>{ventas ? `${pagadas.length} ${pagadas.length === 1 ? 'venta' : 'ventas'}` : 'Cargando'}</small>
           </a>
         )}
         {admin && (

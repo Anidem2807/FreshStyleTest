@@ -34,8 +34,10 @@ export function Finanzas() {
   const hoyMes = diaEn(new Date(), ZONA).slice(0, 7);
   const hoy = diaEn(new Date(), ZONA);
   const [mes, setMes] = useState(hoyMes);
-  const [modo, setModo] = useState<'mes' | 'rango'>('mes');
-  const [desde, setDesde] = useState(sumarDias(hoy, -29));
+  // Desde el inicio se llega con ?dia=hoy para ver solo lo de hoy.
+  const [soloHoy] = useState(() => new URLSearchParams(location.search).get('dia') === 'hoy');
+  const [modo, setModo] = useState<'mes' | 'rango'>(soloHoy ? 'rango' : 'mes');
+  const [desde, setDesde] = useState(soloHoy ? hoy : sumarDias(hoy, -29));
   const [hasta, setHasta] = useState(hoy);
   const [d, setD] = useState<Datos | null>(null);
   const [error, setError] = useState('');
@@ -67,19 +69,19 @@ export function Finanzas() {
   return (
     <main class="pantalla">
       <Barra titulo="Finanzas" atras="/equipo" />
-      <div class="contenido entra" style="display:grid;gap:16px">
+      <div class="contenido entra" style="display:grid;grid-template-columns:minmax(0,1fr);gap:16px">
         <div class="segmentado compacto" role="group" aria-label="Periodo">
           <button type="button" class="tocable" aria-pressed={modo === 'mes'} onClick={() => setModo('mes')}><Icono n="check" class="check" />Por mes</button>
           <button type="button" class="tocable" aria-pressed={modo === 'rango'} onClick={() => setModo('rango')}><Icono n="check" class="check" />Rango de fechas</button>
         </div>
         {modo === 'rango' ? (
-          <div style="display:grid;gap:8px">
+          <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:8px">
             <div class="fila-2">
               <label class="campo"><span>Desde</span><input type="date" value={desde} max={hasta || hoy} onChange={(e) => setDesde(e.currentTarget.value)} /></label>
               <label class="campo"><span>Hasta</span><input type="date" value={hasta} min={desde} max={hoy} onChange={(e) => setHasta(e.currentTarget.value)} /></label>
             </div>
-            <div class="chips">
-              {([[7, '7 días'], [30, '30 días'], [90, '90 días']] as const).map(([n, t]) => (
+            <div class="chips envolver">
+              {([[1, 'Hoy'], [7, '7 días'], [30, '30 días'], [90, '90 días']] as const).map(([n, t]) => (
                 <button key={n} type="button" class="chip tocable" aria-pressed={desde === sumarDias(hoy, -(n - 1)) && hasta === hoy} onClick={() => atajo(n)}>{t}</button>
               ))}
               <button type="button" class="chip tocable" aria-pressed={desde === `${hoy.slice(0, 4)}-01-01` && hasta === hoy} onClick={() => { setDesde(`${hoy.slice(0, 4)}-01-01`); setHasta(hoy); }}>Este año</button>
@@ -98,7 +100,7 @@ export function Finanzas() {
         {r && (
           <>
             <div class="kpis">
-              <div class="kpi ancho"><small>{modo === 'mes' ? 'Balance del mes' : `Balance · ${fechaCorta(d!.desde)} al ${fechaCorta(d!.hasta)}`}</small><b class={r.balance < 0 ? 'neg' : ''}>{dinero(r.balance)}</b><small>{dinero(r.ingresos)} de ingresos − {dinero(r.gastos)} de gastos</small></div>
+              <div class="kpi ancho"><small>{modo === 'mes' ? 'Balance del mes' : d!.desde === d!.hasta ? `Balance · ${fechaCorta(d!.desde)}` : `Balance · ${fechaCorta(d!.desde)} al ${fechaCorta(d!.hasta)}`}</small><b class={r.balance < 0 ? 'neg' : ''}>{dinero(r.balance)}</b><small>{dinero(r.ingresos)} de ingresos − {dinero(r.gastos)} de gastos</small></div>
               <div class="kpi"><small>Perfumería · {r.ventas} ventas</small><b>{dinero(r.perfumeria)}</b></div>
               <div class="kpi"><small>Barbería · {r.cortes} cortes</small><b>{dinero(r.barberia)}</b></div>
               <div class="kpi"><small>Gastos</small><b>{dinero(r.gastos)}</b></div>

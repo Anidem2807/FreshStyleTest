@@ -184,7 +184,7 @@
 }
 .acciones-rapidas kbd { display: none; }
 .tablero-kpis { grid-template-columns: repeat(2, 1fr); }
-.tablero-kpis .kpi { text-decoration: none; color: inherit; display: grid; gap: 4px; }
+.tablero-kpis .kpi { text-decoration: none; color: inherit; display: grid; gap: 4px; align-content: start; }
 .tablero-kpis .kpi.alerta { border-color: color-mix(in srgb, var(--error) 45%, var(--borde)); }
 .tablero-kpis .kpi.alerta b { color: var(--error); }
 .tablero-cols { display: grid; gap: 16px; }
