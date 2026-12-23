@@ -9,7 +9,9 @@ La agenda de Renew Style manda avisos por **WhatsApp Cloud API de Meta** (direct
 | Snoop cancela la cita | Plantilla `cita_cancelada` con botón **Reservar otra cita** | Sí |
 | El cliente toca Confirmar / Cancelar | La cita cambia en la agenda y le contestamos con un texto (gratis) | — |
 
-Encuestas, "ya te toca tu corte" y lista de espera siguen solo por correo: Meta los cuenta como marketing y cuestan más.
+Recordatorio de regreso (21 días después de la última visita): por WhatsApp con `recordatorio_solicitado` **solo a quien marcó la casilla al reservar**; a los demás, y si el WhatsApp no sale, por correo.
+
+Las encuestas siguen solo por correo.
 
 **Si WhatsApp no está configurado, o Meta rechaza un mensaje, no pasa nada:** la cita se guarda y el correo sale igual. `/api/salud` muestra `whatsapp.envio` y `whatsapp.webhook`.
 
@@ -63,6 +65,22 @@ Las tres: categoría **Utilidad**, idioma **Español (MEX)**, nombre exacto como
   ```
   Ejemplos: `Ana`, `Lunes, 4 de enero`, `11:00 a.m.`
 - Botón **Visitar sitio web** → texto `Reservar otra cita`, URL **estática** `https://somosstyle.com/reservar`
+
+**`recordatorio_solicitado`**
+- Cuerpo:
+  ```
+  Hola {{1}}, este es el recordatorio que pediste al agendar en Renew Style.
+
+  Servicio: {{2}}
+  Última cita: {{3}}
+  Días transcurridos: {{4}}
+
+  Si necesitas otra cita, el enlace abre la agenda con ese servicio.
+  ```
+  Ejemplos: `Ana`, `Corte clásico`, `Martes, 22 de diciembre`, `21`
+- Pie: `Renew Style`
+- Botón **Visitar sitio web** → texto `Ver horarios`, URL **dinámica** `https://somosstyle.com/reservar?servicio={{1}}`, ejemplo `00000000-0000-4000-8000-000000000101`
+- Es Utilidad solo porque el cliente lo pidió. No la mandes a quien no marcó la casilla ni le agregues promociones: Meta la pasaría a Marketing y puede limitar todas las plantillas de Utilidad.
 
 ### 3. Token permanente
 1. https://business.facebook.com/settings → **Usuarios del sistema** → **Agregar** (rol Administrador).

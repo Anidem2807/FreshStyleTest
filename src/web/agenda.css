@@ -507,3 +507,8 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
 @media (pointer: coarse) { .solo-tacto { display: revert; } .solo-teclas { display: none; } p.solo-tacto { text-align: center; font-size: 0.8125rem; } }
 @media (min-width: 840px) { .fila-vista .solo-dia { display: none; } }
 @media (max-width: 839px) { .hoja .jalar { touch-action: none; } }
+
+/* Reserva: pedir el recordatorio de regreso por WhatsApp */
+.recordar-regreso { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+.recordar-regreso input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--primary); }
+.recordar-regreso small { color: var(--on-surface-variant); }

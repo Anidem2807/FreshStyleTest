@@ -13,6 +13,7 @@ export const PLANTILLAS = {
   confirmacion: 'cita_agendada', // {{1}} nombre, {{2}} fecha, {{3}} hora, {{4}} servicio, {{5}} dirección · botón URL /cita/{{1}}
   recordatorio: 'cita_recordatorio', // {{1}} nombre, {{2}} hora, {{3}} servicio · respuestas rápidas Confirmar / Cancelar
   cancelacion: 'cita_cancelada', // {{1}} nombre, {{2}} fecha, {{3}} hora · botón URL fijo /reservar
+  regreso: 'recordatorio_solicitado', // {{1}} nombre, {{2}} servicio, {{3}} fecha de la última cita, {{4}} días · botón URL /reservar?servicio={{1}}. Solo a quien lo pidió al reservar.
   avisoEnlace: 'aviso_nuevo_enlace_1', // {{1}} nombre · botones URL fijos: /reservar y /whatsapp (redirige al chat con Snoop)
 } as const;
 
@@ -81,6 +82,14 @@ export function waRecordatorio(env: Env, d: DatosCita) {
   return enviarPlantilla(env, d.telefono, PLANTILLAS.recordatorio, [primerNombre(d.cliente), hora, servicioCon(d)], [
     { tipo: 'respuesta', indice: 0, valor: `confirmar:${d.token}` },
     { tipo: 'respuesta', indice: 1, valor: `cancelar:${d.token}` },
+  ]);
+}
+
+export function waRegreso(env: Env, p: { nombre: string; telefono?: string; servicio: string; servicio_id: string; ultima: string }, ahora = new Date()) {
+  const { fecha } = fechaLarga(p.ultima, env.ZONA_HORARIA);
+  const dias = Math.floor((ahora.getTime() - Date.parse(p.ultima)) / 864e5);
+  return enviarPlantilla(env, p.telefono, PLANTILLAS.regreso, [primerNombre(p.nombre), p.servicio, fecha, String(dias)], [
+    { tipo: 'url', indice: 0, valor: p.servicio_id },
   ]);
 }
 
