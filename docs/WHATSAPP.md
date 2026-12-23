@@ -157,7 +157,7 @@ Graba la pantalla de la computadora, sin audio, con subtítulos o notas en ingl�
 
 ## Lista de espera por turnos
 
-Código en `src/worker/routes/espera.ts`; tabla `espera_ofertas` (migración `20261223000000_turnos_espera.sql`).
+Código en `src/worker/routes/espera.ts`; tabla `espera_ofertas` (migración `20261223010000_turnos_espera.sql`).
 
 1. Se libera un horario (cancelan, se mueve una cita, se quita un bloqueo o cambia el horario). Se le aparta a la primera
    persona de la fila que quepa, por orden de llegada, y le llegan el WhatsApp y el correo. Cada horario se ofrece a una sola persona.
