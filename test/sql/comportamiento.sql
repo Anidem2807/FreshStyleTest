@@ -155,6 +155,29 @@ do $$ begin
   exception when unique_violation then null; end;
 end $$;
 
+-- Turnos de la lista de espera: un horario se le ofrece a una sola persona a la vez y cada quien tiene un turno abierto.
+insert into espera_ofertas (lista_id, barbero_id, inicio, fin, vence)
+select id, '11111111-1111-4111-8111-111111111111', '2026-12-20 17:00+00', '2026-12-20 17:45+00', '2026-12-20 15:00+00' from lista_espera where dia = '2026-12-20';
+insert into clientes (id, nombre, telefono) values ('77777777-7777-4777-8777-777777777778', 'Otra persona', '3300000078');
+insert into lista_espera (cliente_id, servicio_id, dia) values ('77777777-7777-4777-8777-777777777778', '00000000-0000-4000-8000-000000000101', '2026-12-20');
+do $$
+declare primera uuid; segunda uuid;
+begin
+  select id into primera from lista_espera where cliente_id = '77777777-7777-4777-8777-777777777777' and dia = '2026-12-20';
+  select id into segunda from lista_espera where cliente_id = '77777777-7777-4777-8777-777777777778' and dia = '2026-12-20';
+  begin
+    insert into espera_ofertas (lista_id, barbero_id, inicio, fin, vence) values (segunda, '11111111-1111-4111-8111-111111111111', '2026-12-20 17:30+00', '2026-12-20 18:15+00', '2026-12-20 15:00+00');
+    assert false, 'el mismo horario ofrecido a dos personas';
+  exception when exclusion_violation then null; end;
+  begin
+    insert into espera_ofertas (lista_id, barbero_id, inicio, fin, vence) values (primera, '11111111-1111-4111-8111-111111111111', '2026-12-20 20:00+00', '2026-12-20 20:45+00', '2026-12-20 15:00+00');
+    assert false, 'dos turnos abiertos para la misma persona';
+  exception when unique_violation then null; end;
+  update espera_ofertas set estado = 'vencida' where lista_id = primera;
+  insert into espera_ofertas (lista_id, barbero_id, inicio, fin, vence) values (segunda, '11111111-1111-4111-8111-111111111111', '2026-12-20 17:00+00', '2026-12-20 17:45+00', '2026-12-20 15:15+00');
+  assert not has_table_privilege('anon', 'public.espera_ofertas', 'select'), 'el público no ve los turnos';
+end $$;
+
 -- Portafolio: el público solo ve lo activo.
 insert into portafolio (imagen, ruta, activo) values ('https://x/a.webp', 'a.webp', true), ('https://x/b.webp', 'b.webp', false);
 set local role anon;

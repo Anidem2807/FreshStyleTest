@@ -1,13 +1,16 @@
 import { Hono } from 'hono';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv, Env } from '../env';
 import { supabaseAdmin } from '../lib/supabase';
 import { requiere } from '../lib/auth';
 import { AVISO_ENLACE, IDIOMA, PLANTILLAS, VERSION_GRAPH, enviarTexto, firmaMetaValida, respuestasDe, waAvisoEnlace, waConfigurado } from '../lib/whatsapp';
 import { normalizarTelefono, telefonoWhatsApp } from '../../shared/telefono';
 import { fechaLarga } from '../lib/correos';
-import { accionDelCliente } from './agenda';
+import { accionDelCliente, type ConContexto } from './agenda';
+import { pasarLugar, tomarLugar } from './espera';
 
-// Webhook de WhatsApp: Meta avisa aquí cuando el cliente toca "Confirmar" o "Cancelar" en el recordatorio.
+// Webhook de WhatsApp: Meta avisa aquí cuando el cliente toca un botón: Confirmar o Cancelar en el
+// recordatorio, Confirmar cita o No puedo en el turno de la lista de espera.
 export const whatsapp = new Hono<AppEnv>();
 
 // Verificación al registrar el webhook en Meta: devuelve el challenge si la palabra coincide.
@@ -36,6 +39,12 @@ whatsapp.post('/whatsapp/webhook', async (c) => {
       const tel = normalizarTelefono(r.de);
       if (!tel) continue;
       try {
+        if (r.accion === 'tomar' || r.accion === 'pasar') {
+          const { texto, resultado } = await responderTurno(c, sb, r.accion, r.token, tel);
+          const envio = texto && waConfigurado(c.env) ? await enviarTexto(c.env, r.de, texto) : false;
+          await anotarDiag(c.env, { respuesta: r.accion, resultado, envio });
+          continue;
+        }
         const res = await accionDelCliente(c.env, sb, r.token, r.accion, tel);
         let texto: string;
         if ('error' in res) {
@@ -61,6 +70,22 @@ whatsapp.post('/whatsapp/webhook', async (c) => {
   try { c.executionCtx.waitUntil(Promise.all([trabajo, diag])); } catch { await Promise.all([trabajo, diag]); }
   return c.json({ ok: true });
 });
+
+/** Respuesta al turno de la lista de espera. Sin texto: ya le llegó la confirmación de la cita por WhatsApp. */
+async function responderTurno(c: ConContexto, sb: SupabaseClient, accion: 'tomar' | 'pasar', token: string, tel: string): Promise<{ texto: string | null; resultado: string }> {
+  const url = c.env.APP_URL;
+  if (accion === 'pasar') {
+    const r = await pasarLugar(c, sb, token, tel);
+    if ('error' in r) return { texto: `${r.error}${'cita' in r && r.cita ? `: ${url}/cita/${r.cita}` : '.'}`, resultado: r.error ?? 'error' };
+    return { texto: 'Gracias por avisarnos. Si se libera otra hora ese día, te escribimos.', resultado: 'pasó' };
+  }
+  const r = await tomarLugar(c, sb, token, tel);
+  if ('error' in r) return { texto: 'cita' in r && r.cita ? `${r.error}: ${url}/cita/${r.cita}` : `${r.error}. Puedes ver otros horarios aquí: ${url}/reservar`, resultado: r.error ?? 'error' };
+  if (r.pago_url) return { texto: `Tu lugar está apartado. Para confirmarlo falta pagar el anticipo: ${url}/cita/${r.token}`, resultado: 'anticipo' };
+  if (r.whatsapp) return { texto: null, resultado: 'agendada' };
+  const { fecha, hora } = fechaLarga(r.inicio, c.env.ZONA_HORARIA);
+  return { texto: `Listo, tu cita del ${fecha} a las ${hora} quedó agendada. Aquí la puedes ver: ${url}/cita/${r.token}`, resultado: 'agendada' };
+}
 
 const SINCRONIZACION = new Set(['history', 'smb_app_state_sync', 'smb_message_echoes']);
 

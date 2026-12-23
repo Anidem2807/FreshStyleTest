@@ -13,7 +13,8 @@ import { DIAS_AGENDA, HORA_VALIDA, aMinutos, correoValido, horarioDeFecha, horar
 import { diaEn, inicioDelDia } from '../../shared/fechas';
 import { normalizarTelefono } from '../../shared/telefono';
 import { listaNombres } from '../../shared/tipos';
-import { avisarEspera, lealtadDe } from './barberia';
+import { lealtadDe } from './barberia';
+import { avisarEspera, salirPorReserva } from './espera';
 import { datosCliente, guardarCliente } from './clientes';
 import { historialCliente, iniciarAnticipo, liberarVencidos, pagosDeCitas } from './pagos';
 
@@ -49,20 +50,23 @@ export const hacenServicio = (l: Barbero[], s: { barberos?: string[] | null }) =
 
 /** Todo lo que hace falta para calcular horarios libres en un rango de días. */
 export async function datosAgenda(sb: SupabaseClient, barbero: string, desde: string, hasta: string, excluirCita?: string) {
-  const [h, d, b, c, t, f] = await Promise.all([
+  const [h, d, b, c, t, f, o] = await Promise.all([
     sb.from('horario_semanal').select('dia, abre, cierra').eq('barbero_id', barbero),
     sb.from('descansos').select('dia, inicio, fin').eq('barbero_id', barbero),
     sb.from('bloqueos').select('inicio, fin').eq('barbero_id', barbero).lt('inicio', hasta).gt('fin', desde),
     sb.from('citas').select('id, inicio, fin').eq('barbero_id', barbero).in('estado', ACTIVAS).lt('inicio', hasta).gt('fin', desde),
     leerTurnos(sb, barbero),
     leerFechas(sb, barbero, diaEn(new Date(desde)), diaEn(new Date(hasta))),
+    // Horarios apartados unos minutos para alguien de la lista de espera. El margen cubre lo que tarda el cron en
+    // pasárselo a quien sigue. Si la tabla aún no existe, no hay ninguno.
+    sb.from('espera_ofertas').select('inicio, fin').eq('barbero_id', barbero).eq('estado', 'abierta').gt('vence', new Date(Date.now() - 2 * 60e3).toISOString()).lt('inicio', hasta).gt('fin', desde),
   ]);
   const error = h.error || d.error || b.error || c.error;
   if (error) throw new Error(error.message);
   const horario = new Map<number, HorarioDia>((h.data ?? []).map((r) => [r.dia, { abre: r.abre, cierra: r.cierra }]));
   const especiales = new Map(f.map((x) => [x.fecha, x]));
   const bloqueos: Rango[] = b.data ?? [];
-  const ocupados: Rango[] = [...bloqueos, ...(c.data ?? []).filter((x) => x.id !== excluirCita)];
+  const ocupados: Rango[] = [...bloqueos, ...(c.data ?? []).filter((x) => x.id !== excluirCita), ...(o.data ?? [])];
   // Horario del día: el especial de esa fecha (otro horario o cerrado) o el de su día de la semana.
   const horarioDe = (dia: string) => horarioDeFecha(dia, horario, especiales);
   // Horas fijas de inicio del día (las que puso el barbero, o una cada hora desde que abre).
@@ -150,8 +154,10 @@ async function barberosPara(sb: SupabaseClient, s: { barberos?: string[] | null 
 
 const hoy = (env: Env) => diaEn(new Date(), env.ZONA_HORARIA);
 
+export type ConContexto = { env: Env; executionCtx: { waitUntil(p: Promise<unknown>): void } };
+
 /** Corre algo después de responder (correos). En pruebas sin contexto de ejecución, solo se deja correr. */
-function despues(c: { executionCtx: { waitUntil(p: Promise<unknown>): void } }, p: Promise<unknown>) {
+export function despues(c: Pick<ConContexto, 'executionCtx'>, p: Promise<unknown>) {
   const seguro = p.catch((e) => console.error('segundo plano', e));
   try { c.executionCtx.waitUntil(seguro); } catch { /* sin contexto */ }
 }
@@ -206,8 +212,8 @@ agenda.get('/agenda/horarios', async (c) => {
 
 interface Reserva { servicio_id?: string; barbero_id?: string | null; inicio?: string; nombre?: string; telefono?: string; email?: string; notas?: string; sitio?: string }
 
-/** Revisa que el horario siga libre, guarda cliente y cita. Lo usan la reserva pública y el panel. */
-async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web' | 'panel') {
+/** Revisa que el horario siga libre, guarda cliente y cita. Lo usan la reserva pública, la lista de espera y el panel. */
+export async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web' | 'panel', op: { sinCorreo?: boolean } = {}) {
   const s = await servicioActivo(sb, b.servicio_id);
   if (!s) return { error: 'Elige un servicio', status: 400 } as const;
   const nombre = (b.nombre ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
@@ -215,7 +221,7 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
   const telefono = normalizarTelefono(b.telefono ?? '');
   if (!telefono) return { error: 'El teléfono debe tener 10 dígitos', status: 400 } as const;
   const email = (b.email ?? '').trim().toLowerCase() || null;
-  if (origen === 'web' && !email) return { error: 'Escribe tu correo para mandarte la confirmación', status: 400 } as const;
+  if (origen === 'web' && !email && !op.sinCorreo) return { error: 'Escribe tu correo para mandarte la confirmación', status: 400 } as const;
   if (email && !correoValido(email)) return { error: 'Revisa tu correo', status: 400 } as const;
   const inicio = new Date(b.inicio ?? '');
   if (Number.isNaN(inicio.getTime())) return { error: 'Elige un horario', status: 400 } as const;
@@ -235,7 +241,7 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
     // "El primero con lugar": le toca a quien tenga libre esa hora y más lugar ese día.
     const { quien } = await libresDelDia(env, sb, lista, dia, s.duracion_min);
     const elegido = quien[inicio.toISOString()];
-    if (!elegido) return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409 } as const;
+    if (!elegido) return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409, ocupado: true } as const;
     barbero = elegido;
   }
 
@@ -257,15 +263,17 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
     .select('id, token, cliente_id, barbero_id')
     .single();
   if (e2) {
-    if (e2.code === '23P01') return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409 } as const; // choque de citas
+    if (e2.code === '23P01') return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409, ocupado: true } as const; // choque de citas
     throw new Error(e2.message);
   }
+  // Si esperaba lugar ese día, ya lo tiene.
+  await salirPorReserva(sb, cliente.id, dia).catch((e) => console.error('lista de espera', e));
   const datos: DatosCita = { token: cita.token, inicio: inicio.toISOString(), fin: fin.toISOString(), cliente: nombre, email, telefono, servicio: s.nombre, precio, direccion: await direccion(sb), barbero: barbero.nombre };
   return { cita, datos } as const;
 }
 
 /** Aviso al celular de una cita nueva, después de responder (no hace esperar al cliente). */
-function avisarCitaNueva(c: { env: Env; executionCtx: { waitUntil(p: Promise<unknown>): void } }, sb: SupabaseClient, barberoId: string, d: DatosCita, excepto?: string) {
+function avisarCitaNueva(c: ConContexto, sb: SupabaseClient, barberoId: string, d: DatosCita, excepto?: string) {
   despues(c, avisarEquipo(c.env, sb, barberoId, avisoCitaNueva(c.env.ZONA_HORARIA, d, barberoId), excepto));
 }
 
@@ -281,15 +289,20 @@ agenda.post('/citas', captcha, async (c) => {
   await liberarVencidos(sb);
   const r = await crearCita(c.env, sb, b, 'web');
   if ('error' in r) return c.json({ error: r.error }, r.status);
+  return c.json(await completarReserva(c, sb, r), 201);
+});
+
+/** Lo que sigue a una cita que hizo el cliente: cobrar el anticipo si le toca, o confirmarle y avisar al barbero. */
+export async function completarReserva(c: ConContexto, sb: SupabaseClient, r: Exclude<Awaited<ReturnType<typeof crearCita>>, { error: string }>) {
   // Con anticipo activo, el correo de confirmación sale cuando Mercado Pago avisa que se pagó.
   const anticipo = await iniciarAnticipo(c.env, sb, r.cita, r.datos).catch(() => null);
   // Aviso al celular del barbero: ya, o cuando se pague el anticipo (pagos.ts).
   if (!anticipo) avisarCitaNueva(c, sb, r.cita.barbero_id, r.datos);
-  if (anticipo) return c.json({ token: r.cita.token, pago_url: anticipo.url, anticipo: anticipo.monto, vence: anticipo.vence }, 201);
+  if (anticipo) return { token: r.cita.token, pago_url: anticipo.url, anticipo: anticipo.monto, vence: anticipo.vence };
   const enviado = await avisarConfirmacion(c.env, r.datos);
   if (enviado.alguno) await sb.from('citas').update({ correo_confirmacion_en: new Date().toISOString() }).eq('id', r.cita.id);
-  return c.json({ token: r.cita.token, correo: enviado.correo, whatsapp: enviado.whatsapp }, 201);
-});
+  return { token: r.cita.token, correo: enviado.correo, whatsapp: enviado.whatsapp };
+}
 
 const SELECT_CITA = 'id, token, inicio, fin, estado, precio, notas, origen, servicio_id, cliente_id, barbero_id, servicios(nombre, duracion_min), clientes(nombre, telefono, email, sin_correos), barbero:perfiles!citas_barbero_id_fkey(nombre)';
 type CitaFila = {
@@ -445,9 +458,9 @@ agenda.get('/agenda/panel', panel, async (c) => {
 
 /** Lista de espera de esos días para este barbero (o con cualquiera). Si la tabla aún no existe, vacía. */
 async function listaEsperaDe(sb: SupabaseClient, barbero: string, desde: string, hasta: string) {
-  const q = (conBarbero: boolean) => {
-    const b = sb.from('lista_espera').select('id, estado, creado, servicios(nombre), clientes(nombre, telefono)').gte('dia', desde).lte('dia', hasta).in('estado', ['activa', 'avisada']).order('creado');
-    return conBarbero ? b.or(`barbero_id.is.null,barbero_id.eq.${barbero}`) : b;
+  const q = (completa: boolean) => {
+    const b = sb.from('lista_espera').select(`id, estado, creado, servicios(nombre), clientes(nombre, telefono)${completa ? ', espera_ofertas(inicio, vence, estado)' : ''}`).gte('dia', desde).lte('dia', hasta).in('estado', ['activa', 'avisada']).order('creado');
+    return completa ? b.or(`barbero_id.is.null,barbero_id.eq.${barbero}`) : b;
   };
   let r = await q(true);
   if (r.error) r = await q(false);
@@ -817,7 +830,7 @@ function validarServicio(b: Record<string, unknown>, nuevo: boolean): Record<str
   return out;
 }
 
-// ---------------------------------------------------------------- Tareas programadas (cron cada 15 min)
+// ---------------------------------------------------------------- Tareas programadas (cada 15 min)
 
 const datosDe = (cita: CitaFila, dir: string): DatosCita => ({
   token: cita.token, inicio: cita.inicio, fin: cita.fin, cliente: cita.clientes.nombre, email: cita.clientes.email,

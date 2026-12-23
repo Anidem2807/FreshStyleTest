@@ -13,6 +13,7 @@ export const PLANTILLAS = {
   confirmacion: 'cita_agendada', // {{1}} nombre, {{2}} fecha, {{3}} hora, {{4}} servicio, {{5}} dirección · botón URL /cita/{{1}}
   recordatorio: 'cita_recordatorio', // {{1}} nombre, {{2}} hora, {{3}} servicio · respuestas rápidas Confirmar / Cancelar
   cancelacion: 'cita_cancelada', // {{1}} nombre, {{2}} fecha, {{3}} hora · botón URL fijo /reservar
+  espera: 'lista_espera_turno', // {{1}} nombre, {{2}} fecha, {{3}} hora, {{4}} servicio, {{5}} hora límite ("9:45 a.m. de hoy") · respuestas rápidas Confirmar cita / No puedo
   avisoEnlace: 'aviso_nuevo_enlace_1', // {{1}} nombre · botones URL fijos: /reservar y /whatsapp (redirige al chat con Snoop)
 } as const;
 
@@ -84,6 +85,15 @@ export function waRecordatorio(env: Env, d: DatosCita) {
   ]);
 }
 
+/** Lista de espera: se le apartó un horario unos minutos. Los botones llevan el token de ese turno, no el de la persona. */
+export function waEspera(env: Env, telefono: string, d: { nombre: string; servicio: string; barbero?: string | null; inicio: string; vence: string; oferta: string }) {
+  const { fecha, hora } = fechaLarga(d.inicio, env.ZONA_HORARIA);
+  return enviarPlantilla(env, telefono, PLANTILLAS.espera, [primerNombre(d.nombre), fecha, hora, servicioCon(d), `${fechaLarga(d.vence, env.ZONA_HORARIA).hora} de hoy`], [
+    { tipo: 'respuesta', indice: 0, valor: `tomar:${d.oferta}` },
+    { tipo: 'respuesta', indice: 1, valor: `pasar:${d.oferta}` },
+  ]);
+}
+
 export function waAvisoEnlace(env: Env, nombre: string, telefono: string) {
   return enviarPlantilla(env, telefono, PLANTILLAS.avisoEnlace, [primerNombre(nombre)]);
 }
@@ -105,7 +115,7 @@ export async function firmaMetaValida(secreto: string, cuerpo: string, cabecera:
 }
 
 /** Botón tocado en una plantilla ("button") o en un mensaje interactivo ("interactive"). */
-export interface Respuesta { de: string; accion: 'confirmar' | 'cancelar'; token: string }
+export interface Respuesta { de: string; accion: 'confirmar' | 'cancelar' | 'tomar' | 'pasar'; token: string }
 
 export function respuestasDe(cuerpo: unknown): Respuesta[] {
   const out: Respuesta[] = [];
@@ -114,7 +124,7 @@ export function respuestasDe(cuerpo: unknown): Respuesta[] {
     for (const ch of e.changes ?? [])
       for (const m of (ch.value?.messages ?? []) as { from?: string; type?: string; button?: { payload?: string }; interactive?: { button_reply?: { id?: string } } }[]) {
         const valor = m.type === 'button' ? m.button?.payload : m.type === 'interactive' ? m.interactive?.button_reply?.id : undefined;
-        const r = /^(confirmar|cancelar):([0-9a-f-]{36})$/i.exec(valor ?? '');
+        const r = /^(confirmar|cancelar|tomar|pasar):([0-9a-f-]{36})$/i.exec(valor ?? '');
         if (r && m.from) out.push({ de: m.from, accion: r[1].toLowerCase() as Respuesta['accion'], token: r[2].toLowerCase() });
       }
   return out;

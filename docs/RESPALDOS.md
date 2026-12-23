@@ -65,4 +65,4 @@ Los pasos quedan por si se monta en otra cuenta o proyecto.
    este cambio: el despliegue falla si `wrangler.jsonc` liga un bucket que no existe.
 2. En Supabase, aplica la migración `supabase/migrations/20261219010000_respaldo.sql` (crea `respaldo_tablas()`, que solo la
    llave secreta puede usar).
-3. Publica. La vuelta de las 9:00 UTC del cron de cada 15 min hace el resto (sin cron propio: el plan gratis permite pocos crons por cuenta).
+3. Publica. La vuelta de las 9:00 UTC del cron hace el resto (sin cron propio: el plan gratis permite pocos crons por cuenta).

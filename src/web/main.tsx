@@ -21,6 +21,7 @@ import { Usuarios } from './pages/Usuarios';
 import { CatalogoAdmin } from './pages/CatalogoAdmin';
 import { Reservar } from './agenda/Reservar';
 import { Cita } from './agenda/Cita';
+import { Lugar } from './agenda/Lugar';
 import { AgendaPanel } from './agenda/Panel';
 import { Clientes } from './pages/Clientes';
 import { CatalogoPublico } from './pages/Catalogo';
@@ -115,6 +116,7 @@ function App() {
         <Route path="/catalogo" component={CatalogoPublico} />
         <Route path="/reservar" component={Reservar} />
         <Route path="/cita/:token" component={Cita} />
+        <Route path="/lugar/:token" component={Lugar} />
         <Route path="/entrar" component={Entrar} />
         <Route path="/equipo" component={REquipo} />
         <Route path="/equipo/cuenta" component={RCuenta} />
