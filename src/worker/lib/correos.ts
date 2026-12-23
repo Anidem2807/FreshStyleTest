@@ -138,18 +138,23 @@ export function correoCancelacion(env: Env, d: DatosCita) {
   return enviar(env, d.email, 'Tu cita fue cancelada', cuerpo);
 }
 
-/** Lista de espera: se liberó lugar el día que pidió. El primero que reserve se lo queda. */
-export function correoEspera(env: Env, p: { nombre: string; email: string; dia: string; servicio: string; servicio_id: string; token: string; primera: string; barbero_id?: string | null }) {
-  const url = `${env.APP_URL}/reservar?servicio=${p.servicio_id}&dia=${p.dia}${p.barbero_id ? `&barbero=${p.barbero_id}` : ''}`;
-  const salir = `${env.APP_URL}/reservar?espera=${p.token}`;
-  const { fecha, hora } = fechaLarga(p.primera, env.ZONA_HORARIA);
+/** Lista de espera: se le apartó un horario unos minutos. El botón abre la página donde lo toma. */
+export function correoEspera(env: Env, para: string, d: { nombre: string; servicio: string; barbero?: string | null; inicio: string; vence: string; oferta: string; lista: string }) {
+  const url = `${env.APP_URL}/lugar/${d.oferta}`;
+  const salir = `${env.APP_URL}/reservar?espera=${d.lista}`;
+  const { fecha, hora } = fechaLarga(d.inicio, env.ZONA_HORARIA);
+  const limite = fechaLarga(d.vence, env.ZONA_HORARIA).hora;
   const html = `<!doctype html><html lang="es"><body style="margin:0;background:#f8f9ff;color:#191c20;font:16px/1.5 Arial,sans-serif">
 <div style="max-width:520px;margin:0 auto;padding:28px 20px">
   <p style="margin:0 0 4px;color:#35618d;font-weight:700;letter-spacing:.08em">RENEW STYLE</p>
-  <h1 style="margin:0 0 12px;font-size:24px">${esc(p.nombre.split(' ')[0])}, se liberó un lugar</h1>
-  <p style="margin:0 0 20px">Hay horario para tu ${esc(p.servicio.toLowerCase())} el ${esc(fecha)}, desde las ${esc(hora)}. Avisamos a todos los de la lista: el primero que reserve se lo queda.</p>
-  <a href="${url}" style="display:inline-block;padding:14px 22px;border-radius:999px;background:#35618d;color:#ffffff;font:600 16px/1 Arial,sans-serif;text-decoration:none">Reservar ahora</a>
+  <h1 style="margin:0 0 12px;font-size:24px">${esc(d.nombre.split(' ')[0])}, se liberó un lugar para ti</h1>
+  <div style="background:#eceef4;border-radius:16px;padding:18px 20px;margin-bottom:20px">
+    <p style="margin:0;font-size:20px;font-weight:700">${esc(fecha)}, ${esc(hora)}</p>
+    <p style="margin:6px 0 0">${esc(servicioCon(d))}</p>
+  </div>
+  <p style="margin:0 0 20px">Te lo guardamos hasta las <b>${esc(limite)} de hoy</b>. Después le toca a la siguiente persona de la lista.</p>
+  <a href="${url}" style="display:inline-block;padding:14px 22px;border-radius:999px;background:#35618d;color:#ffffff;font:600 16px/1 Arial,sans-serif;text-decoration:none">Ver y confirmar</a>
   <p style="margin:28px 0 0;color:#5b616b;font-size:12px">¿Ya no lo necesitas? <a href="${salir}" style="color:#5b616b">Salir de la lista</a>.</p>
 </div></body></html>`;
-  return enviar(env, p.email, `Se liberó un lugar el ${fecha}`, { html, text: `Se liberó un lugar el ${fecha} desde las ${hora}. Reserva: ${url}\nSalir de la lista: ${salir}\n` });
+  return enviar(env, para, `Se liberó un lugar: ${fecha}, ${hora}`, { html, text: `Se liberó un lugar para ti: ${fecha}, ${hora}\nTe lo guardamos hasta las ${limite} de hoy. Confírmalo aquí: ${url}\nSalir de la lista: ${salir}\n` });
 }

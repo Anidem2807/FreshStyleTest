@@ -68,7 +68,7 @@ export function Reservar() {
   // Barbero elegido ('' = el primero con lugar). Va en la URL para que sobreviva al regresar.
   const barbero = query.barbero ?? '';
   const guardado = useMemo(leerCliente, []);
-  // El correo de la lista de espera trae el día en el enlace.
+  // Un enlace puede traer el día (por ejemplo, desde un correo).
   const diaPedido = useRef(query.dia);
 
   // El paso sale de la URL, pero nunca se salta uno sin completar.
@@ -85,7 +85,7 @@ export function Reservar() {
     api<Servicio[]>('/api/servicios')
       .then((l) => {
         setServicios(l);
-        // "Reservar de nuevo", "ya te toca" y la lista de espera llegan con el servicio elegido.
+        // "Reservar de nuevo" y "ya te toca" llegan con el servicio elegido.
         const previo = l.find((s) => s.id === query.servicio);
         if (previo) {
           setServicio(previo);
@@ -311,12 +311,12 @@ export function Reservar() {
                   {diaLleno && (anotado === dia ? (
                     <div class="espera-card" role="status">
                       <b><Icono n="check" /> Estás en la lista del {diaLargo(dia).toLowerCase()}</b>
-                      <span>Si alguien cancela, te mandamos un correo para que apartes el lugar. Mientras, puedes elegir otro día.</span>
+                      <span>Si se libera un lugar y es tu turno, te avisamos por WhatsApp o correo y te lo guardamos 15 minutos. Mientras, puedes elegir otro día.</span>
                     </div>
                   ) : (
                     <form class="espera-card" onSubmit={anotarme}>
                       <b><Icono n="espera" /> Este día está lleno</b>
-                      <span>Anótate en la lista de espera y te avisamos por correo si se libera un lugar.</span>
+                      <span>Anótate en la lista de espera. Si se libera un lugar, te avisamos por WhatsApp o correo y te lo guardamos 15 minutos.</span>
                       {camposCliente}
                       <button class="btn filled tocable" disabled={enviando}>{enviando ? 'Anotando…' : 'Avisarme si se libera'}</button>
                     </form>

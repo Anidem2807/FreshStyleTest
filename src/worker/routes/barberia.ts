@@ -4,7 +4,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv, Env } from '../env';
 import { requiere } from '../lib/auth';
 import { anotar } from '../lib/bitacora';
-import { correoEspera } from '../lib/correos';
 import { supabaseAdmin } from '../lib/supabase';
 import { fallo } from '../lib/fallo';
 import { DIAS_AGENDA, correoValido, diaSemana, horarioDeFecha, horariosLibres, sumarDias, type HorarioDia, type HorarioFecha } from '../../shared/agenda';
@@ -13,7 +12,7 @@ import { normalizarTelefono } from '../../shared/telefono';
 import { barberos, datosAgenda, direccion, hacenServicio, leerFechas } from './agenda';
 import { guardarCliente } from './clientes';
 
-// Portafolio de Snoop, tarjeta de lealtad y lista de espera.
+// Portafolio de Snoop y tarjeta de lealtad.
 export const barberia = new Hono<AppEnv>();
 const panel = requiere('barbero');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -188,76 +187,3 @@ barberia.post('/agenda/clientes/:id/canjear', panel, async (c) => {
   await anotar(sb, c.get('perfil'), 'lealtad.canjear', { cliente_id: id, premio: l.premio });
   return c.json(await lealtadDe(sb, id));
 });
-
-// ---------------------------------------------------------------- Lista de espera
-
-interface Anotarse { servicio_id?: string; barbero_id?: string | null; dia?: string; nombre?: string; telefono?: string; email?: string; sitio?: string }
-
-barberia.post('/lista-espera', captcha, async (c) => {
-  const b = await c.req.json<Anotarse>().catch(() => ({}) as Anotarse);
-  if (b.sitio) return c.json({ ok: true }); // trampa para bots
-  const nombre = (b.nombre ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
-  const telefono = normalizarTelefono(b.telefono ?? '');
-  const email = (b.email ?? '').trim().toLowerCase();
-  const dia = b.dia ?? '';
-  if (nombre.length < 2) return c.json({ error: 'Escribe tu nombre' }, 400);
-  if (!telefono) return c.json({ error: 'El teléfono debe tener 10 dígitos' }, 400);
-  if (!correoValido(email)) return c.json({ error: 'Escribe tu correo para avisarte' }, 400);
-  const hoy = diaEn(new Date(), c.env.ZONA_HORARIA);
-  if (!DIA.test(dia) || dia < hoy || dia >= sumarDias(hoy, DIAS_AGENDA)) return c.json({ error: 'Ese día no está disponible' }, 400);
-  const sb = supabaseAdmin(c.env);
-  const { data: s } = await sb.from('servicios').select('id').eq('id', UUID.test(b.servicio_id ?? '') ? b.servicio_id! : '00000000-0000-0000-0000-000000000000').eq('activo', true).maybeSingle();
-  if (!s) return c.json({ error: 'Elige un servicio' }, 400);
-  const cliente = await guardarCliente(sb, { telefono, nombre, email }, false);
-  // Con un barbero en particular, o con cualquiera (null).
-  const barbero_id = UUID.test(b.barbero_id ?? '') && (await barberos(sb)).some((x) => x.id === b.barbero_id) ? b.barbero_id! : null;
-  const { data, error } = await sb.from('lista_espera').insert({ cliente_id: cliente.id, servicio_id: s.id, dia, ...(barbero_id ? { barbero_id } : {}) }).select('token').single();
-  if (error) return error.code === '23505' ? c.json({ error: 'Ya estás en la lista de ese día. Te avisamos por correo.' }, 409) : fallo(c, error);
-  return c.json({ token: data.token }, 201);
-});
-
-barberia.post('/lista-espera/:token/salir', async (c) => {
-  const token = c.req.param('token');
-  if (!UUID.test(token)) return c.json({ error: 'Enlace inválido' }, 400);
-  await supabaseAdmin(c.env).from('lista_espera').update({ estado: 'cancelada' }).eq('token', token).in('estado', ['activa', 'avisada']);
-  return c.json({ ok: true });
-});
-
-/**
- * Se libera un lugar ese día: avisa por correo a quienes esperan y ahora sí caben.
- * Se avisa a todos a la vez; el primero que reserve se queda el horario.
- */
-export async function avisarEspera(env: Env, dia: string) {
-  const sb = supabaseAdmin(env);
-  const leer = (extra: string) => sb.from('lista_espera')
-    .select(`id, token, servicio_id, servicios(nombre, duracion_min${extra}), clientes(nombre, email, sin_correos)${extra ? ', barbero_id' : ''}`)
-    .eq('dia', dia).eq('estado', 'activa');
-  let r = await leer(', barberos');
-  if (r.error) r = await leer('');
-  const filas = (r.data ?? []) as unknown as {
-    id: string; token: string; servicio_id: string; barbero_id?: string | null;
-    servicios: { nombre: string; duracion_min: number; barberos?: string[] | null }; clientes: { nombre: string; email: string | null; sin_correos: boolean };
-  }[];
-  if (!filas.length) return 0;
-  const equipo = await barberos(sb);
-  if (!equipo.length) return 0;
-  const agendas = new Map(await Promise.all(equipo.map(async (b) =>
-    [b.id, await datosAgenda(sb, b.id, inicioDelDia(dia, env.ZONA_HORARIA), inicioDelDia(sumarDias(dia, 1), env.ZONA_HORARIA))] as const)));
-  let avisados = 0;
-  for (const f of filas) {
-    if (!f.clientes.email) continue;
-    // Con quien pidió, o con cualquiera que haga el servicio: la primera hora libre entre ellos.
-    const quienes = hacenServicio(equipo, f.servicios).filter((b) => !f.barbero_id || b.id === f.barbero_id);
-    const libres = quienes.flatMap((b) => {
-      const d = agendas.get(b.id)!;
-      return horariosLibres({ dia, zona: env.ZONA_HORARIA, horario: d.horarioDe(dia), descansos: d.descansos, ocupados: d.ocupados, duracion: f.servicios.duracion_min, turnos: d.turnosDe(dia) });
-    }).sort();
-    if (!libres.length) continue;
-    const ok = await correoEspera(env, { nombre: f.clientes.nombre, email: f.clientes.email, dia, servicio: f.servicios.nombre, servicio_id: f.servicio_id, token: f.token, primera: libres[0], barbero_id: f.barbero_id ?? null }).catch(() => false);
-    if (ok) {
-      await sb.from('lista_espera').update({ estado: 'avisada', avisada_en: new Date().toISOString() }).eq('id', f.id);
-      avisados++;
-    }
-  }
-  return avisados;
-}

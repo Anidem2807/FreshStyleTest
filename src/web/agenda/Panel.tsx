@@ -26,7 +26,7 @@ const porCobrar = (c: CitaPanel) => Math.max(0, Number(c.precio) - anticipoPagad
 const ANTICIPO: Record<string, string> = { aprobado: 'Anticipo pagado', pendiente: 'Esperando anticipo', vencido: 'Anticipo vencido', reembolsado: 'Anticipo reembolsado', rechazado: 'Anticipo rechazado' };
 interface Bloqueo { id: string; inicio: string; fin: string; motivo: string }
 interface HorarioFila { dia: number; abre: string; cierra: string }
-interface EnEspera { id: string; estado: 'activa' | 'avisada'; servicios: { nombre: string }; clientes: { nombre: string; telefono: string } }
+interface EnEspera { espera_ofertas?: { inicio: string; vence: string; estado: string }[]; id: string; estado: 'activa' | 'avisada'; servicios: { nombre: string }; clientes: { nombre: string; telefono: string } }
 interface BarberoPanel { id: string; nombre: string }
 interface DatosPanel {
   citas: CitaPanel[]; bloqueos: Bloqueo[]; horario: HorarioFila[]; fechas?: HorarioFecha[]; precios?: Record<string, Record<string, number>>; porDia: Record<string, number>; sinBarbero?: boolean; espera?: EnEspera[]; turnos?: Record<number, string[]>;
@@ -52,6 +52,13 @@ function horarioDelDia(d: DatosPanel | null | undefined, dia: string): HorarioFi
   const e = d?.fechas?.find((f) => f.fecha === dia);
   if (e) return e.abre && e.cierra ? { dia: diaSemana(dia), abre: e.abre, cierra: e.cierra } : undefined;
   return d?.horario.find((h) => h.dia === diaSemana(dia));
+}
+
+/** Cómo va cada quien en la lista de espera: con un horario apartado, sin responder o esperando. */
+function estadoEspera(e: EnEspera) {
+  const abierto = e.espera_ofertas?.find((o) => o.estado === 'abierta' && Date.parse(o.vence) > Date.now());
+  if (abierto) return ` · Le guardamos las ${horaCita(abierto.inicio)} hasta las ${horaCita(abierto.vence)}`;
+  return e.estado === 'avisada' ? ' · Le avisamos y no lo tomó' : '';
 }
 
 export function AgendaPanel() {
@@ -318,10 +325,10 @@ export function AgendaPanel() {
         {!!delDia?.espera?.length && (
           <section class="card" style="display:grid;gap:8px;margin-top:16px" aria-label="Lista de espera">
             <b style="display:flex;gap:8px;align-items:center"><Icono n="espera" /> Lista de espera · {delDia.espera.length}</b>
-            <small class="muted">Si cancelas o liberas un horario, les avisamos por correo solos.</small>
+            <small class="muted">Si se libera un horario, le avisamos a cada quien en orden, por WhatsApp o correo, y se lo guardamos 15 minutos. Los avisos salen de 8 a.m. a 9 p.m.</small>
             {delDia.espera.map((e) => (
               <div key={e.id} class="item" style="padding:8px 0">
-                <span class="txt"><b>{e.clientes.nombre}</b><small>{e.servicios.nombre}{e.estado === 'avisada' ? ' · Ya le avisamos' : ''}</small></span>
+                <span class="txt"><b>{e.clientes.nombre}</b><small>{e.servicios.nombre}{estadoEspera(e)}</small></span>
                 <a class="icon-btn tocable" target="_blank" rel="noopener" aria-label={`WhatsApp a ${e.clientes.nombre}`}
                   href={`https://wa.me/${telefonoWhatsApp(e.clientes.telefono)}?text=${encodeURIComponent(`Hola ${e.clientes.nombre.split(' ')[0]}, te escribo de Renew Style: se liberó un lugar el ${diaLargo(dia).toLowerCase()}.`)}`}>
                   <Icono n="wa" />

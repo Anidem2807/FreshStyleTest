@@ -7,9 +7,10 @@ La agenda de Renew Style manda avisos por **WhatsApp Cloud API de Meta** (direct
 | Cita agendada (web, panel o anticipo pagado) | Plantilla `cita_agendada` con botón **Ver mi cita** | Sí, siempre (trae el botón de calendario) |
 | Recordatorio 3 h antes | Plantilla `cita_recordatorio` con botones **Confirmar** / **Cancelar cita** | Solo si el WhatsApp no salió |
 | Snoop cancela la cita | Plantilla `cita_cancelada` con botón **Reservar otra cita** | Sí |
+| Se libera un horario y le toca a alguien de la lista de espera | Plantilla `lista_espera_turno` con botones **Confirmar cita** / **No puedo** | Sí, con enlace a la página del turno |
 | El cliente toca Confirmar / Cancelar | La cita cambia en la agenda y le contestamos con un texto (gratis) | — |
 
-Encuestas, "ya te toca tu corte" y lista de espera siguen solo por correo: Meta los cuenta como marketing y cuestan más.
+Encuestas y "ya te toca tu corte" siguen solo por correo.
 
 **Si WhatsApp no está configurado, o Meta rechaza un mensaje, no pasa nada:** la cita se guarda y el correo sale igual. `/api/salud` muestra `whatsapp.envio` y `whatsapp.webhook`.
 
@@ -63,6 +64,23 @@ Las tres: categoría **Utilidad**, idioma **Español (MEX)**, nombre exacto como
   ```
   Ejemplos: `Ana`, `Lunes, 4 de enero`, `11:00 a.m.`
 - Botón **Visitar sitio web** → texto `Reservar otra cita`, URL **estática** `https://somosstyle.com/reservar`
+
+**`lista_espera_turno`** (también Utilidad y Español (MEX))
+- Cuerpo:
+  ```
+  Hola {{1}}, esta es la actualización de tu solicitud en la lista de espera de Renew Style.
+
+  Horario asignado a tu solicitud:
+  📅 {{2}}, {{3}}
+  ✂️ {{4}}
+
+  Queda apartado a tu nombre hasta las {{5}}. Si no recibimos respuesta, pasa a la siguiente persona de la lista.
+  ```
+  Ejemplos: `Ana`, `Lunes, 4 de enero`, `11:00 a.m.`, `Corte clásico`, `9:45 a.m. de hoy`
+- Pie: `Renew Style`
+- Botones **Respuesta rápida**, en este orden: `Confirmar cita`, `No puedo`
+- La categoría final la decide Meta. Si la pasa a Marketing sigue funcionando, pero cuesta más; se puede pedir revisión durante 60 días.
+- Mientras no esté aprobada, el aviso de la lista de espera sale solo por correo.
 
 ### 3. Token permanente
 1. https://business.facebook.com/settings → **Usuarios del sistema** → **Agregar** (rol Administrador).
@@ -136,3 +154,19 @@ Graba la pantalla de la computadora, sin audio, con subtítulos o notas en ingl�
 6. Las plantillas viven en cada cuenta: si la cuenta es nueva, crea otra vez `cita_agendada`, `cita_recordatorio` y `cita_cancelada`
    (sección de arriba) y espera la aprobación antes de apagar el número temporal.
 7. Agrega un método de pago a la cuenta nueva en WhatsApp Manager (como Tech Provider no se comparte línea de crédito).
+
+## Lista de espera por turnos
+
+Código en `src/worker/routes/espera.ts`; tabla `espera_ofertas` (migración `20261223000000_turnos_espera.sql`).
+
+1. Se libera un horario (cancelan, se mueve una cita, se quita un bloqueo o cambia el horario). Se le aparta a la primera
+   persona de la fila que quepa, por orden de llegada, y le llegan el WhatsApp y el correo. Cada horario se ofrece a una sola persona.
+2. Mientras está apartado (15 minutos, `MINUTOS_TURNO`) no aparece en la reserva pública. Desde el panel sí se puede agendar encima.
+3. **Confirmar cita** crea la cita y manda la confirmación de siempre (con anticipo, manda el enlace para pagarlo).
+4. **No puedo**, o 15 minutos sin respuesta: pasa a la siguiente persona. Quien dijo que no puede sigue en la fila para otra
+   hora de ese día; quien no contestó sale de la fila y puede volver a anotarse.
+5. Si contesta tarde y el horario sigue libre, se le da. Si ya se ocupó, regresa a la fila.
+6. Si nadie lo toma, el horario vuelve a la reserva pública.
+
+Los avisos salen de 8:00 a 21:00; lo que se libera de noche se avisa a las 8. Solo se ofrecen horarios a más de 75 minutos.
+Máximo 3 avisos por persona y día. El cron corre cada minuto para vencer los turnos.
