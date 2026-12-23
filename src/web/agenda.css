@@ -507,3 +507,27 @@ html:active-view-transition-type(atras)::view-transition-new(paso-reserva) { ani
 @media (pointer: coarse) { .solo-tacto { display: revert; } .solo-teclas { display: none; } p.solo-tacto { text-align: center; font-size: 0.8125rem; } }
 @media (min-width: 840px) { .fila-vista .solo-dia { display: none; } }
 @media (max-width: 839px) { .hoja .jalar { touch-action: none; } }
+
+/* ---------- Ayuda de la reserva (solo si la tocan) ---------- */
+.app-bar .btn-ayuda { min-height: 48px; padding-inline: 10px; gap: 6px; color: var(--on-surface-variant); flex: none; }
+.app-bar .btn-ayuda svg.i { width: 22px; height: 22px; }
+.ayuda-pistas { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.ayuda-pistas li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start; line-height: 1.5rem; }
+.ayuda-pistas svg.i { width: 22px; height: 22px; margin-top: 1px; color: var(--primary); }
+.ayuda-dudas { border-top: 1px solid var(--borde); padding-top: 16px; }
+.ayuda-dudas h2 { margin: 0 0 4px; font: 600 1rem/1.5rem Inter, sans-serif; }
+.ayuda-dudas details + details { border-top: 1px solid var(--borde); }
+.ayuda-dudas summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; cursor: pointer; list-style: none; font-weight: 500; }
+.ayuda-dudas summary::-webkit-details-marker { display: none; }
+.ayuda-dudas summary svg.i { width: 20px; height: 20px; flex: none; color: var(--on-surface-variant); rotate: 90deg; }
+.ayuda-dudas details[open] summary svg.i { rotate: -90deg; }
+.ayuda-dudas details p { margin: 0 0 14px; color: var(--on-surface-variant); line-height: 1.5rem; }
+/* En el teléfono el nombre se ve completo junto al botón: sin las flores de lis. */
+@media (max-width: 480px) {
+  .app-bar:has(> .btn-ayuda) .logo .lis { display: none; }
+  .app-bar:has(> .btn-ayuda) h1 { margin-inline-start: 4px; }
+}
+@media (max-width: 359px) {
+  .app-bar:has(> .btn-ayuda) .logo { font-size: 1.3rem; }
+  .app-bar .btn-ayuda { padding-inline: 4px; }
+}

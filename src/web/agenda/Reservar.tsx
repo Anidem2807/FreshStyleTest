@@ -13,6 +13,7 @@ import { dinero } from '../formato';
 import type { Servicio } from '../../shared/tipos';
 import { normalizarTelefono } from '../../shared/telefono';
 import { CalendarioDias } from './CalendarioDias';
+import { BotonAyuda } from './Ayuda';
 import { TiraDias, ZonaDia } from './TiraDias';
 import { capital, diaCorto, diaInicial, diaLargo, duracionTxt, horaCita, horaDe, numDia, sePuedeElegir } from './util';
 import type { DiaReserva } from './util';
@@ -247,6 +248,10 @@ export function Reservar() {
   return (
     <main class="pantalla sin-nav">
       <Barra titulo="Reserva tu cita" marca="renew" onAtras={atras}>
+        <BotonAyuda paso={paso} titulo={TITULOS[paso - 1]} contexto={{
+          lleno: diaLleno, variosBarberos: barberos.length > 1, precioEspecial: dias?.some((d) => d.precio !== undefined && sePuedeElegir(d)),
+          anticipo: !anticipo?.activo ? 'no' : anticipo.para === 'todos' ? 'seguro' : 'posible', montoAnticipo: calculado,
+        }} />
         <button type="button" class="icon-btn tocable" aria-label="Compartir enlace para reservar" onClick={() => setQr(true)}><Icono n="compartir" /></button>
       </Barra>
       <Compartir abierta={qr} onCerrar={() => setQr(false)} inicial="reservar" />
