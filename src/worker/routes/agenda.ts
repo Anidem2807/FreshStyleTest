@@ -7,7 +7,7 @@ import { supabaseAdmin } from '../lib/supabase';
 import { fallo } from '../lib/fallo';
 import { correoEncuesta, correoRegreso, type DatosCita } from '../lib/correos';
 import { avisarCancelacion, avisarConfirmacion, avisarRecordatorio, avisarRecordatorioCanal } from '../lib/avisos';
-import { waConfigurado } from '../lib/whatsapp';
+import { waConfigurado, waRegreso } from '../lib/whatsapp';
 import { avisarEquipo, avisoCitaNueva } from '../lib/push';
 import { DIAS_AGENDA, HORA_VALIDA, aMinutos, correoValido, horarioDeFecha, horariosLibres, sumarDias, turnosDeFecha, type Descanso, type HorarioDia, type HorarioFecha, type Rango } from '../../shared/agenda';
 import { diaEn, inicioDelDia } from '../../shared/fechas';
@@ -204,7 +204,7 @@ agenda.get('/agenda/horarios', async (c) => {
   return c.json({ horarios: r.horarios, quien: Object.fromEntries(Object.entries(r.quien).map(([h, b]) => [h, b.nombre])) });
 });
 
-interface Reserva { servicio_id?: string; barbero_id?: string | null; inicio?: string; nombre?: string; telefono?: string; email?: string; notas?: string; sitio?: string }
+interface Reserva { servicio_id?: string; barbero_id?: string | null; inicio?: string; nombre?: string; telefono?: string; email?: string; notas?: string; sitio?: string; recordar?: boolean }
 
 /** Revisa que el horario siga libre, guarda cliente y cita. Lo usan la reserva pública y el panel. */
 async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web' | 'panel') {
@@ -260,6 +260,8 @@ async function crearCita(env: Env, sb: SupabaseClient, b: Reserva, origen: 'web'
     if (e2.code === '23P01') return { error: 'Ese horario se acaba de ocupar. Elige otro.', status: 409 } as const; // choque de citas
     throw new Error(e2.message);
   }
+  // Pidió el recordatorio de regreso por WhatsApp. Aparte, para que un fallo aquí nunca tumbe la reserva.
+  if (b.recordar === true) await sb.from('citas').update({ recordar_regreso: true }).eq('id', cita.id);
   const datos: DatosCita = { token: cita.token, inicio: inicio.toISOString(), fin: fin.toISOString(), cliente: nombre, email, telefono, servicio: s.nombre, precio, direccion: await direccion(sb), barbero: barbero.nombre };
   return { cita, datos } as const;
 }
@@ -870,16 +872,22 @@ export async function enviarEncuestas(env: Env, ahora = new Date()) {
   return enviados;
 }
 
-/** "Ya te toca tu corte" a las 4 semanas de la última visita, sin cita futura. Máximo 20 por corrida. */
-export async function enviarRegresos(env: Env) {
+/** Días después de la última visita en que sale el recordatorio de regreso. */
+export const DIAS_REGRESO = 21;
+interface Regreso { cliente_id: string; nombre: string; email: string | null; telefono?: string; pidio_whatsapp?: boolean; servicio_id: string; servicio: string; ultima: string; token: string }
+
+/** Recordatorio de regreso, sin cita futura y una vez por visita. Por WhatsApp si lo pidió al reservar; si no sale, o no lo pidió, por correo. Máximo 20 por corrida. */
+export async function enviarRegresos(env: Env, ahora = new Date()) {
   const sb = supabaseAdmin(env);
-  const { data, error } = await sb.rpc('clientes_para_regreso', { dias: 28 });
-  if (error) throw new Error(error.message);
+  let r = await sb.rpc('regresos_pendientes', { dias: DIAS_REGRESO });
+  if (r.error) r = await sb.rpc('clientes_para_regreso', { dias: DIAS_REGRESO }); // sin la migración: solo correo
+  if (r.error) throw new Error(r.error.message);
   let enviados = 0;
-  for (const r of ((data ?? []) as { cliente_id: string; nombre: string; email: string; servicio_id: string; servicio: string; token: string }[]).slice(0, 20)) {
-    const ok = await correoRegreso(env, r).catch(() => false);
+  for (const p of ((r.data ?? []) as Regreso[]).slice(0, 20)) {
+    let ok = p.pidio_whatsapp ? await waRegreso(env, p, ahora).catch(() => false) : false;
+    if (!ok && p.email) ok = await correoRegreso(env, { ...p, email: p.email }).catch(() => false);
     if (ok) {
-      await sb.from('clientes').update({ aviso_regreso_en: new Date().toISOString() }).eq('id', r.cliente_id);
+      await sb.from('clientes').update({ aviso_regreso_en: ahora.toISOString() }).eq('id', p.cliente_id);
       enviados++;
     }
   }
@@ -894,7 +902,7 @@ export async function tareasAgenda(env: Env, ahora = new Date()) {
   const [recordatorios, encuestas, regresos] = await Promise.all([
     enviarRecordatorios(env, ahora),
     diurno ? enviarEncuestas(env, ahora) : 0,
-    diurno && h === 11 ? enviarRegresos(env) : 0,
+    diurno && h === 11 ? enviarRegresos(env, ahora) : 0,
   ]);
   return { recordatorios, encuestas, regresos };
 }

@@ -191,7 +191,7 @@ export function Reservar() {
       const res = await conCaptcha((headers) => api<{ token: string; pago_url?: string }>('/api/citas', {
         method: 'POST',
         headers,
-        json: { servicio_id: servicio.id, barbero_id: barbero || null, inicio, ...r.datos, notas: String(r.f.get('notas') ?? ''), sitio: String(r.f.get('sitio') ?? '') },
+        json: { servicio_id: servicio.id, barbero_id: barbero || null, inicio, ...r.datos, notas: String(r.f.get('notas') ?? ''), sitio: String(r.f.get('sitio') ?? ''), recordar: r.f.get('recordar') === 'si' },
       }));
       recordar(r.datos);
       vibrar(30);
@@ -352,6 +352,10 @@ export function Reservar() {
             </div>
             {camposCliente}
             <small class="ayuda" style="margin-top:-8px">Te mandamos la confirmación y un recordatorio unas horas antes.</small>
+            <label class="recordar-regreso">
+              <input type="checkbox" name="recordar" value="si" />
+              <span>Recuérdame por WhatsApp a los 21 días para agendar otra vez <small>(opcional)</small></span>
+            </label>
             {posibleAnticipo > 0 && (
               <p class="aviso-anticipo"><Icono n="candado" /><span>{quienes}, para apartar se pide un anticipo de <b>{dinero(posibleAnticipo)}</b> con Mercado Pago (tarjeta, OXXO o saldo). Si te toca, te llevamos a pagarlo al reservar; el resto lo pagas en la barbería.</span></p>
             )}

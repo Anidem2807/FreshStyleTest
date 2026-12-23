@@ -57,8 +57,17 @@ do $$ begin
 end $$;
 update citas set estado = 'cancelada' where estado = 'pendiente';
 do $$ begin assert (select count(*) from clientes_para_regreso(28)) = 1, 'regreso: candidato'; end $$;
+-- El nuevo recordatorio: sin correo solo entra quien lo pidió por WhatsApp.
+do $$ begin assert (select pidio_whatsapp = false and email = 'juan@x.mx' from regresos_pendientes(21)), 'regreso: por correo si no lo pidió'; end $$;
+update clientes set sin_correos = true where id = '44444444-4444-4444-8444-444444444444';
+do $$ begin assert (select count(*) from regresos_pendientes(21)) = 0, 'regreso: respeta la baja'; end $$;
+update citas set recordar_regreso = true where estado = 'completada';
+do $$ begin assert (select pidio_whatsapp and email is null from regresos_pendientes(21)), 'regreso: lo pidió por WhatsApp'; end $$;
+do $$ begin assert (select count(*) from regresos_pendientes(31)) = 0, 'regreso: aún no se cumplen los días'; end $$;
+do $$ begin assert not has_function_privilege('anon', 'public.regresos_pendientes(integer)', 'execute'), 'regreso: privado'; end $$;
+update clientes set sin_correos = false where id = '44444444-4444-4444-8444-444444444444';
 update clientes set aviso_regreso_en = now() where id = '44444444-4444-4444-8444-444444444444';
-do $$ begin assert (select count(*) from clientes_para_regreso(28)) = 0, 'regreso: solo un aviso'; end $$;
+do $$ begin assert (select count(*) from clientes_para_regreso(28)) + (select count(*) from regresos_pendientes(21)) = 0, 'regreso: solo un aviso'; end $$;
 insert into encuestas (cita_id, calificacion) select id, 5 from citas where estado = 'completada';
 do $$ begin
   begin insert into encuestas (cita_id, calificacion) select id, 9 from citas where estado = 'cancelada' limit 1; raise exception 'calificación fuera de rango';
