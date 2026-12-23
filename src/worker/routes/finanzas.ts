@@ -131,6 +131,17 @@ finanzas.get('/finanzas', admin, async (c) => {
   }
 });
 
+// Lo que entró hoy en la barbería, para el inicio. Mismas reglas que /finanzas, sin cargar los 6 meses.
+finanzas.get('/finanzas/hoy', admin, async (c) => {
+  const dia = diaEn(new Date(), c.env.ZONA_HORARIA);
+  try {
+    const r = resumir(await datos(supabaseAdmin(c.env), c.env, dia, dia));
+    return c.json({ dia, barberia: r.barberia, cortes: r.cortes, propinas: r.propinas });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
 const mesAnterior = (m: string) => { const [a, n] = m.split('-').map(Number); return n === 1 ? `${a - 1}-12` : `${a}-${String(n - 1).padStart(2, '0')}`; };
 const ultimoDia = (m: string) => new Date(Date.parse(`${mesSiguiente(m)}-01T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
 
