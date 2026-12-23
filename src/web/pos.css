@@ -188,3 +188,25 @@ button.fila-perfume { width: 100%; padding: 8px 16px 8px 12px; gap: 12px; text-a
 .vista-importar details > summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 .vista-importar details.aviso ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .vista-importar .item small { white-space: normal; }
+
+/* Catálogo público: bienvenida, ubicaciones y redes */
+.fab-lugares { position: fixed; right: max(16px, calc(50% - 364px)); bottom: calc(16px + var(--safe-b)); z-index: 24; }
+.pantalla.sin-nav:has(.fab-lugares) { padding-bottom: calc(96px + var(--safe-b)); }
+/* Con pedido en curso, el botón sube para no tapar la barra del pedido. */
+.pantalla.sin-nav:has(.barra-carrito) .fab-lugares { bottom: calc(96px + var(--safe-b)); }
+.pantalla.sin-nav:has(.barra-carrito):has(.fab-lugares) { padding-bottom: calc(168px + var(--safe-b)); }
+.hoja .banda-marca { padding: 18px 12px 16px; }
+.hoja .banda-marca .logo { font-size: clamp(1.9rem, 9vw, 2.5rem); }
+.bienvenida-txt { margin: 0; }
+@media (min-width: 840px) { .fab-lugares { right: 24px; } }
+.lugares { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--borde); border-radius: var(--shape-lg); overflow: hidden; }
+.lugares li + li { border-top: 1px solid var(--borde); }
+.lugares a { display: flex; align-items: flex-start; gap: 12px; padding: 12px 12px 12px 16px; color: inherit; text-decoration: none; }
+.lugares a:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.lugares svg.i:first-child { flex: none; color: var(--brasa); }
+.lugares .txt { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 0.9375rem; }
+.lugares .txt b { font-weight: 600; font-size: 1rem; }
+.lugares small { color: var(--on-surface-variant); font-size: 0.8125rem; }
+.lugares .flecha { align-self: center; color: var(--on-surface-variant); }
+.lugares .ir { color: var(--primary); font-weight: 600; font-size: 0.875rem; }
+.redes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
